@@ -1,0 +1,127 @@
+"""Stage 5: the agent's shot sheets (background, props, contacts, overrides) and machine contact suggestions."""
+from __future__ import annotations
+
+import statistics
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+from pydantic import ValidationError
+
+from clip2d.jsonio import atomic_write_json
+from clip2d.result import Result
+from clip2d.schemas import Cast, Clip, Contact, ShotSheet, Track, load
+
+MIN_CONTACT_FRAMES = 4
+
+
+def people_in_shot(cast: Cast, shot: str) -> dict[str, str]:
+    """tracklet id -> person id for one shot."""
+    return {p.tracklets[shot]: p.id for p in cast.people if shot in p.tracklets}
+
+
+def _part(hx: float, hy: float, f: dict) -> str | None:
+    """Which part of person `f` the hand point is on, or None when it is not on them."""
+    if abs(hx - f["cx"]) <= f["w"] / 2 and abs(hy - f["cy"]) <= f["h"] / 2:
+        return "head"
+    if abs(hx - f["cx"]) > 0.9 * f["w"] or hy < f["cy"] + 0.5 * f["h"]:
+        return None
+    dy = (hy - f["cy"]) / f["h"]
+    if dy < 0.9:
+        return "shoulder_left" if hx < f["cx"] else "shoulder_right"
+    return "chest" if dy < 2.0 else "belly"
+
+
+def suggest_contacts(track: Track, cast: Cast, shot: str) -> list[Contact]:
+    owner = people_in_shot(cast, shot)
+    out = []
+    for actor in track.people:
+        for side in ("left", "right"):
+            hand = getattr(actor.hands, side)
+            if hand is None or actor.id not in owner:
+                continue
+            for target in track.people:
+                if target is actor or target.id not in owner:
+                    continue
+                parts: list[str | None] = []
+                for i in range(track.frames):
+                    face = {k: getattr(target.face, k)[i] for k in ("cx", "cy", "w", "h")}
+                    if hand.state[i] == "missing" or None in face.values() or hand.cx[i] is None:
+                        parts.append(None)
+                    else:
+                        parts.append(_part(hand.cx[i], hand.cy[i], face))
+                i = 0
+                while i < len(parts):
+                    if parts[i] is None:
+                        i += 1
+                        continue
+                    j = i
+                    while j < len(parts) and parts[j] is not None:
+                        j += 1
+                    if j - i >= MIN_CONTACT_FRAMES:
+                        out.append(Contact(start=i, end=j - 1, actor=owner[actor.id], hand=side, target=owner[target.id],
+                                           part=statistics.mode(parts[i:j])))
+                    i = j
+    return sorted(out, key=lambda c: c.start)
+
+
+def scaffold(job_dir: Path) -> None:
+    clip, cast = load(Clip, job_dir / "clip.json"), load(Cast, job_dir / "cast.json")
+    for shot in clip.shots:
+        folder = job_dir / "shots" / shot.id
+        track = load(Track, folder / "track.json")
+        atomic_write_json(folder / "suggestions.json",
+                          {"contacts": [c.model_dump() for c in suggest_contacts(track, cast, shot.id)]})
+        if not (folder / "shot.json").is_file():
+            sheet = ShotSheet(shot=shot.id, set_id=shot.id, background={"svg": f"shots/{shot.id}/bg.svg", "description": ""},
+                              illustration=not track.people)
+            atomic_write_json(folder / "shot.json", sheet.model_dump())
+
+
+def _check_svg(path: Path) -> str | None:
+    if not path.is_file():
+        return f"{path.name} missing: draw the background SVG"
+    try:
+        root = ET.parse(path).getroot()
+    except ET.ParseError as exc:
+        return f"{path.name} is not valid SVG: {exc}"
+    if not root.tag.endswith("svg") or "viewBox" not in root.attrib:
+        return f"{path.name} needs an <svg> root with a viewBox"
+    return None
+
+
+def validate(job_dir: Path, r: Result) -> None:
+    clip, cast = load(Clip, job_dir / "clip.json"), load(Cast, job_dir / "cast.json")
+    for shot in clip.shots:
+        folder = job_dir / "shots" / shot.id
+        try:
+            sheet = load(ShotSheet, folder / "shot.json")
+        except (FileNotFoundError, ValidationError) as exc:
+            r.error(f"{shot.id}: shot.json invalid or missing: {str(exc).splitlines()[0]}")
+            continue
+        problem = _check_svg(job_dir / sheet.background.svg)
+        if problem:
+            r.error(f"{shot.id}: {problem} ({sheet.background.svg})")
+        if not sheet.background.description.strip():
+            r.error(f"{shot.id}: describe the background in shot.json")
+        present = set(people_in_shot(cast, shot.id).values())
+        frames = shot.end - shot.start
+        for item in [*sheet.contacts, *sheet.overrides]:
+            names = [item.actor, item.target] if isinstance(item, Contact) else [item.person]
+            for name in names:
+                if name not in present:
+                    r.error(f"{shot.id}: {name} is not in this shot (present: {sorted(present)})")
+            if not 0 <= item.start <= item.end < frames:
+                r.error(f"{shot.id}: frames {item.start}-{item.end} outside 0-{frames - 1}")
+        if sheet.layer_order is not None and set(sheet.layer_order) != present:
+            r.error(f"{shot.id}: layer_order must list exactly {sorted(present)}")
+        for prop in sheet.props:
+            problem = _check_svg(job_dir / prop.svg)
+            if problem:
+                r.error(f"{shot.id}: prop {prop.name}: {problem}")
+        if sheet.illustration:
+            r.review(f"{shot.id}: no people: the shot is drawn as an illustration")
+
+
+def run(job_dir: Path, r: Result) -> None:
+    scaffold(job_dir)
+    validate(job_dir, r)

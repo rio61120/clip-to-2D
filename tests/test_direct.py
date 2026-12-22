@@ -1,0 +1,77 @@
+from clip2d.direct import scaffold, suggest_contacts, validate
+from clip2d.jsonio import atomic_write_json, read_json
+from clip2d.result import Result
+from clip2d.schemas import Cast
+from clip2d.tracklets import build_track
+from test_tracklets import face, frames, hand
+
+CAST = Cast.model_validate({"schema_version": 1, "people": [
+    {"id": "P1", "outfit": "base", "color_lab": [50, 0, 0], "tracklets": {"S01": "T1"}, "crop": "cast/P1.jpg"},
+    {"id": "P2", "outfit": "hoodie", "color_lab": [80, 5, 70], "tracklets": {"S01": "T2"}, "crop": "cast/P2.jpg"}]})
+
+
+def two_people(hand_at, n=30):
+    """A at x 0.3, B at x 0.75 (face h 0.39); B's forearm comes from the right."""
+    x, y = hand_at
+    return build_track("S01", frames(n, lambda i: {"faces": [face(0.3), face(0.75)], "bodies": [],
+                                                   "hands": [hand(x, y, wrist=(x + 0.04, y), mid=(x - 0.03, y))]}))
+
+
+def test_pat_on_shoulder_suggests_shoulder_contact():
+    contacts = suggest_contacts(two_people((0.42, 0.40 + 0.6 * 0.39)), CAST, "S01")
+    assert [(c.actor, c.target, c.part) for c in contacts] == [("P2", "P1", "shoulder_right")]
+    assert contacts[0].start == 0 and contacts[0].end == 29
+
+
+def test_fist_low_on_body_is_chest():
+    contacts = suggest_contacts(two_people((0.33, 0.40 + 1.3 * 0.39)), CAST, "S01")
+    assert [c.part for c in contacts] == ["chest"]
+
+
+def test_short_touch_is_not_a_contact():
+    assert suggest_contacts(two_people((0.33, 0.9), n=3), CAST, "S01") == []
+
+
+def _job(tmp_path, people=True):
+    d = tmp_path / "job"
+    atomic_write_json(d / "clip.json", {"schema_version": 1, "source": "x.mp4",
+                                        "probe": {"width": 720, "height": 1280, "fps": 30, "duration": 1, "rotation": 0},
+                                        "work": {"path": "source/work.mp4", "width": 720, "height": 1280, "fps": 30, "frames": 30},
+                                        "shots": [{"id": "S01", "start": 0, "end": 30, "keyframes": []}]})
+    track = two_people((0.33, 0.9)) if people else build_track("S01", frames(30, lambda i: {"faces": [], "hands": [], "bodies": []}))
+    atomic_write_json(d / "shots/S01/track.json", track.model_dump())
+    atomic_write_json(d / "cast.json", CAST.model_dump() if people else {"schema_version": 1, "people": []})
+    return d
+
+
+def test_scaffold_marks_empty_shot_as_illustration(tmp_path):
+    d = _job(tmp_path, people=False)
+    scaffold(d)
+    assert read_json(d / "shots/S01/shot.json")["illustration"] is True
+
+
+def test_validate_requires_background_svg(tmp_path):
+    d = _job(tmp_path)
+    scaffold(d)
+    r = Result("direct")
+    validate(d, r)
+    assert r.code == 30 and any("bg.svg" in m["msg"] for m in r.messages)
+
+
+def test_validate_rejects_unknown_person_in_contact(tmp_path):
+    d = _job(tmp_path)
+    scaffold(d)
+    (d / "shots/S01/bg.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><rect width="720" height="1280"/></svg>')
+    sheet = read_json(d / "shots/S01/shot.json")
+    sheet["background"]["description"] = "living room, window left"
+    sheet["contacts"] = [{"start": 1, "end": 5, "actor": "P3", "hand": "auto", "target": "P1", "part": "chest"}]
+    atomic_write_json(d / "shots/S01/shot.json", sheet)
+    r = Result("direct")
+    validate(d, r)
+    assert r.code == 30 and any("P3" in m["msg"] for m in r.messages)
+    sheet["contacts"][0]["actor"] = "P2"
+    atomic_write_json(d / "shots/S01/shot.json", sheet)
+    r = Result("direct")
+    validate(d, r)
+    assert r.code == 0, r.messages
+    assert (d / "shots/S01/suggestions.json").is_file()

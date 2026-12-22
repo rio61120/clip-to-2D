@@ -134,3 +134,13 @@ def cast_cmd(args: argparse.Namespace) -> int:
     if d:
         cast.run(d, ws, r)
     return r.emit(args.json)
+
+
+@command("direct", _job_arg)
+def direct_cmd(args: argparse.Namespace) -> int:
+    from clip2d import direct
+
+    ws, r, d = _job(args, "direct")
+    if d:
+        direct.run(d, r)
+    return r.emit(args.json)
