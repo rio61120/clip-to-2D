@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "clip2d"
+version = "0.1.0"
+description = "Local CLI for the clip-to-2d Agent Skill: turn a short clip into a silent 2D Mận animation"
+requires-python = ">=3.11"
+license = { text = "Proprietary" }
+dependencies = [
+  "pydantic>=2.7,<3",
+  "numpy>=1.26,<3",
+  "pillow>=10.3",
+  "opencv-python-headless>=4.9",
+  "mediapipe>=0.10.20,<2",
+  "yt-dlp>=2025.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+clip2d = "clip2d.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["scripts"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["scripts"]

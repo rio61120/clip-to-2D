@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Wrapper: run the clip2d CLI from this skill using its dedicated venv.
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BASE="$(dirname "$HERE")"
+case "$BASE" in
+  */.agents/skills/*|*/.claude/skills/*) BASE="$(cd "$BASE/../../.." && pwd)" ;;
+esac
+export CLIP2D_WORKSPACE="${CLIP2D_WORKSPACE:-$BASE/workspace/clip2d}"
+VENV="${CLIP2D_VENV:-$CLIP2D_WORKSPACE/tools/venv}"
+PY="$VENV/bin/python"
+if [[ ! -x "$PY" ]]; then
+  echo "clip-to-2d: venv not found at $VENV" >&2
+  echo "  bash \"$HERE/../install.sh\"" >&2
+  exit 40
+fi
+PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}" exec "$PY" -m clip2d "$@"
