@@ -1,0 +1,157 @@
+"""Stage 2a: per-frame detections (faces, hands, bodies) for one shot.
+
+Eye openness, pupil position and mouth shapes re-implement the formulas of Kalidokit
+(https://github.com/yeemachine/kalidokit, MIT, by yeemachine) in Python. Roll and yaw keep the spike's
+formulas, which were checked on the test TikTok.
+"""
+from __future__ import annotations
+
+import math
+from pathlib import Path
+from typing import Any, Protocol
+
+import numpy as np
+
+from clip2d.ffmpeg import run
+from clip2d.probe import probe
+from clip2d.schemas import ShotRef
+
+FrameDetections = dict[str, list[dict[str, Any]]]
+EYE = {"l": (130, 133, 160, 159, 158, 144, 145, 153), "r": (263, 362, 387, 386, 385, 373, 374, 380)}
+IRIS = {"l": 468, "r": 473}
+BLENDSHAPES = {"blink": ("eyeBlinkLeft", "eyeBlinkRight"), "squint": ("eyeSquintLeft", "eyeSquintRight"),
+               "up": ("eyeLookUpLeft", "eyeLookUpRight"), "brow_down": ("browDownLeft", "browDownRight"),
+               "brow_up": ("browInnerUp",)}
+BODY = {"nose": 0, "ear_l": 7, "ear_r": 8, "sh_l": 11, "sh_r": 12, "el_l": 13, "el_r": 14, "wr_l": 15, "wr_r": 16}
+
+
+class Detector(Protocol):
+    def reset(self) -> None: ...
+    def __call__(self, rgb: np.ndarray, ts_ms: int) -> FrameDetections: ...
+
+
+def _remap(v: float, lo: float, hi: float) -> float:
+    return min(1.0, max(0.0, (v - lo) / (hi - lo)))
+
+
+def _d(lm: np.ndarray, a: int, b: int) -> float:
+    return float(np.linalg.norm(lm[a] - lm[b]))
+
+
+def roll_deg(lm: np.ndarray) -> float:
+    return math.degrees(math.atan2(lm[263, 1] - lm[33, 1], lm[263, 0] - lm[33, 0]))
+
+
+def yaw_ratio(lm: np.ndarray) -> float:
+    return float((lm[1, 0] - (lm[33, 0] + lm[263, 0]) / 2) / max(1e-4, abs(lm[263, 0] - lm[33, 0])))
+
+
+def lips_ratio(lm: np.ndarray) -> float:
+    return float(math.hypot(*(lm[13, :2] - lm[14, :2])) / max(1e-4, lm[152, 1] - lm[10, 1]))
+
+
+def eye_open(lm: np.ndarray, side: str) -> float:
+    """Kalidokit getEyeOpen: mean lid gap over eye width, /0.285, remapped 0.55→0 … 0.85→1."""
+    outer, inner, u1, u2, u3, l1, l2, l3 = EYE[side]
+    ratio = (_d(lm, u1, l1) + _d(lm, u2, l2) + _d(lm, u3, l3)) / 3 / max(1e-6, _d(lm, outer, inner))
+    return _remap(min(2.0, ratio / 0.285), 0.55, 0.85)
+
+
+def pupil_y(lm: np.ndarray) -> float:
+    """Kalidokit pupilPos (y), both eyes averaged: positive when looking up."""
+    out = []
+    for side in ("l", "r"):
+        outer, inner = EYE[side][:2]
+        width = math.hypot(*(lm[outer, :2] - lm[inner, :2]))
+        mid_y = (lm[outer, 1] + lm[inner, 1]) / 2
+        out.append((mid_y - width * 0.075 - lm[IRIS[side], 1]) / max(1e-6, width / 4) * 4)
+    return float(np.mean(out))
+
+
+def mouth(lm: np.ndarray) -> dict[str, float]:
+    """Kalidokit calcMouth: openness and the A/E/I/O/U weights."""
+    inner_eyes, outer_eyes = _d(lm, 133, 362), _d(lm, 130, 263)
+    opening, width = _d(lm, 13, 14), _d(lm, 61, 291)
+    mx = (_remap(width / max(1e-6, outer_eyes), 0.45, 0.9) - 0.3) * 2
+    my = _remap(opening / max(1e-6, inner_eyes), 0.17, 0.5)
+    i = min(1.0, max(0.0, _remap(mx, 0, 1) * 2 * _remap(my, 0.2, 0.7)))
+    a = my * 0.4 + my * (1 - i) * 0.6
+    u = my * _remap(1 - i, 0, 0.3) * 0.1
+    e = _remap(u, 0.2, 1) * (1 - i) * 0.3
+    o = (1 - i) * _remap(my, 0.3, 1) * 0.4
+    return {"mouth_y": my, "mouth_a": a, "mouth_e": e, "mouth_i": i, "mouth_o": o, "mouth_u": u}
+
+
+def pitch_deg(lm: np.ndarray) -> float:
+    """Kalidokit calcHead pitch from the plane of landmarks 21, 251 and the 397/172 midpoint."""
+    a, b, c = lm[21], lm[251], (lm[397] + lm[172]) / 2
+    n = np.cross(b - a, c - a)
+    z = n / max(1e-9, np.linalg.norm(n))
+    return -math.degrees(math.atan2(-z[1], z[2]))
+
+
+def face_fields(lm: np.ndarray, scores: dict[str, float]) -> dict[str, Any]:
+    xs, ys = lm[:, 0], lm[:, 1]
+    out = {"cx": float(xs.mean()), "cy": float(ys.mean()), "w": float(xs.max() - xs.min()), "h": float(ys.max() - ys.min()),
+           "box": [float(xs.min()), float(ys.min()), float(xs.max()), float(ys.max())],
+           "roll": roll_deg(lm), "yaw": yaw_ratio(lm), "pitch": pitch_deg(lm), "lips": lips_ratio(lm),
+           "eye_l": eye_open(lm, "l"), "eye_r": eye_open(lm, "r"), "pupil_y": pupil_y(lm) if len(lm) > 473 else None}
+    out.update(mouth(lm))
+    for key, names in BLENDSHAPES.items():
+        vals = [scores[n] for n in names if n in scores]
+        out[key] = float(np.mean(vals)) if vals else None
+    return out
+
+
+def hand_fields(pts: np.ndarray) -> dict[str, Any]:
+    palm = float(np.linalg.norm(pts[9] - pts[0])) + 1e-4
+    curl = float(np.mean([np.linalg.norm(pts[t] - pts[0]) / palm for t in (8, 12, 16, 20)]))
+    return {"cx": float(pts[:, 0].mean()), "cy": float(pts[:, 1].mean()), "wrist": [float(pts[0, 0]), float(pts[0, 1])],
+            "curl": curl, "palm_up": bool(np.mean(pts[[8, 12, 16, 20], 1]) < pts[0, 1] - 0.02)}
+
+
+class MediaPipeDetector:
+    def __init__(self, models: Path, max_people: int = 4):
+        self.models, self.max_people = Path(models), max_people
+        self.reset()
+
+    def reset(self) -> None:
+        import mediapipe as mp
+
+        v, base = mp.tasks.vision, mp.tasks.BaseOptions
+        video = v.RunningMode.VIDEO
+        self.face = v.FaceLandmarker.create_from_options(v.FaceLandmarkerOptions(
+            base_options=base(model_asset_path=str(self.models / "face_landmarker.task")), running_mode=video,
+            num_faces=self.max_people + 2, output_face_blendshapes=True, min_face_detection_confidence=0.4))
+        self.hands = v.HandLandmarker.create_from_options(v.HandLandmarkerOptions(
+            base_options=base(model_asset_path=str(self.models / "hand_landmarker.task")), running_mode=video,
+            num_hands=2 * self.max_people, min_hand_detection_confidence=0.4, min_tracking_confidence=0.4))
+        self.pose = v.PoseLandmarker.create_from_options(v.PoseLandmarkerOptions(
+            base_options=base(model_asset_path=str(self.models / "pose_landmarker_full.task")), running_mode=video,
+            num_poses=self.max_people, min_pose_detection_confidence=0.4, min_tracking_confidence=0.4))
+        self._mp = mp
+
+    def __call__(self, rgb: np.ndarray, ts_ms: int) -> FrameDetections:
+        img = self._mp.Image(image_format=self._mp.ImageFormat.SRGB, data=np.ascontiguousarray(rgb))
+        fr, hr, pr = self.face.detect_for_video(img, ts_ms), self.hands.detect_for_video(img, ts_ms), self.pose.detect_for_video(img, ts_ms)
+        faces = [face_fields(np.array([[p.x, p.y, p.z] for p in lm]), {b.category_name: b.score for b in bs})
+                 for lm, bs in zip(fr.face_landmarks, fr.face_blendshapes)]
+        hands = [hand_fields(np.array([[p.x, p.y] for p in lm])) for lm in hr.hand_landmarks]
+        bodies = [{**{k: [lm[i].x, lm[i].y] for k, i in BODY.items()}, "vis": {k: lm[i].visibility for k, i in BODY.items()}}
+                  for lm in pr.pose_landmarks]
+        return {"faces": faces, "hands": hands, "bodies": bodies}
+
+
+def run_shot(work: Path, shot: ShotRef, detector: Detector) -> list[FrameDetections]:
+    """Decode exactly frames shot.start..shot.end-1 of the 30 fps work copy and detect on each."""
+    p = probe(work)
+    w, h = p.width, p.height
+    raw = run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(work), "-vf", f"select='between(n\\,{shot.start}\\,{shot.end - 1})'",
+               "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], f"decode {shot.id}").stdout
+    size = w * h * 3
+    detector.reset()
+    out = []
+    for k in range(len(raw) // size):
+        frame = np.frombuffer(raw[k * size:(k + 1) * size], np.uint8).reshape(h, w, 3)
+        out.append(detector(frame, round((shot.start + k) * 1000 / 30)))
+    return out
