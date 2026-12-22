@@ -124,3 +124,13 @@ def track_cmd(args: argparse.Namespace) -> int:
     if d:
         track.run(d, ws, r)
     return r.emit(args.json)
+
+
+@command("cast", _job_arg)
+def cast_cmd(args: argparse.Namespace) -> int:
+    from clip2d import cast
+
+    ws, r, d = _job(args, "cast")
+    if d:
+        cast.run(d, ws, r)
+    return r.emit(args.json)

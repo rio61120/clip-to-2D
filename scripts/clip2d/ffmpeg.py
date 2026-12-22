@@ -20,3 +20,18 @@ def count_frames(path) -> int:
     out = run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames", "-show_entries",
                "stream=nb_read_frames", "-of", "csv=p=0", str(path)], "frame count")
     return int(out.stdout.decode().strip())
+
+
+def read_frames(path, indices: list[int], width: int, height: int) -> dict:
+    """RGB arrays (height, width, 3) of the given frame numbers of a constant-rate video."""
+    import numpy as np
+
+    wanted = sorted(set(indices))
+    if not wanted:
+        return {}
+    expr = "+".join(f"eq(n\\,{i})" for i in wanted)
+    raw = run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-vf", f"select='{expr}'", "-fps_mode", "passthrough",
+               "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], "read frames").stdout
+    size = width * height * 3
+    return {i: np.frombuffer(raw[k * size:(k + 1) * size], np.uint8).reshape(height, width, 3)
+            for k, i in enumerate(wanted) if (k + 1) * size <= len(raw)}
