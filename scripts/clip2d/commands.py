@@ -49,3 +49,19 @@ def approve_cmd(args: argparse.Namespace) -> int:
             r.info("cast and shot list approved")
             r.outputs["approval"] = approval_state(d)
     return r.emit(args.json)
+
+
+def _schema_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("action", choices=["export"])
+    p.add_argument("dest")
+
+
+@command("schema", _schema_args)
+def schema_cmd(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from clip2d.schemas import export
+
+    r = Result("schema export")
+    r.outputs["files"] = [str(p) for p in export(Path(args.dest))]
+    return r.emit(args.json)

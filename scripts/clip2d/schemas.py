@@ -1,0 +1,277 @@
+"""Versioned schemas for every job artifact. Readers reject a newer schema_version with the stage to rerun."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Literal, TypeVar
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from clip2d.jsonio import read_json
+
+PERSON = r"^P\d+$"
+SHOT = r"^S\d{2,3}$"
+State = Literal["measured", "interpolated", "missing", "body"]
+Num = float | None
+Point = tuple[float, float] | None
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+def _same_length(series: dict[str, list], n: int, where: str) -> None:
+    for key, values in series.items():
+        if len(values) != n:
+            raise ValueError(f"{where}.{key}: length {len(values)} != frames {n}")
+
+
+# ---------- clip.json ----------
+
+class Probe(Strict):
+    width: int
+    height: int
+    fps: float
+    duration: float
+    rotation: int = 0
+
+
+class Work(Strict):
+    path: str
+    width: int
+    height: int
+    fps: Literal[30] = 30
+    frames: int
+
+
+class ShotRef(Strict):
+    id: str = Field(pattern=SHOT)
+    start: int
+    end: int  # exclusive
+    keyframes: list[str] = []
+
+
+class Clip(Strict):
+    schema_version: Literal[1] = 1
+    source: str
+    probe: Probe
+    work: Work
+    shots: list[ShotRef]
+
+
+# ---------- track.json ----------
+
+class FaceSeries(Strict):
+    cx: list[Num]; cy: list[Num]; w: list[Num]; h: list[Num]
+    roll: list[Num]; yaw: list[Num]; pitch: list[Num]
+    lips: list[Num]; mouth_y: list[Num]
+    mouth_a: list[Num]; mouth_e: list[Num]; mouth_i: list[Num]; mouth_o: list[Num]; mouth_u: list[Num]
+    eye_l: list[Num]; eye_r: list[Num]; pupil_y: list[Num]
+    blink: list[Num]; squint: list[Num]; up: list[Num]; brow_down: list[Num]; brow_up: list[Num]
+    state: list[State]
+
+
+class HandSeries(Strict):
+    cx: list[Num]; cy: list[Num]; curl: list[Num]; palm_up: list[bool | None]
+    state: list[State]
+
+
+class BodySeries(Strict):
+    sh_l: list[Point]; sh_r: list[Point]; el_l: list[Point]; el_r: list[Point]
+    wr_l: list[Point]; wr_r: list[Point]; nose: list[Point]; ear_l: list[Point]; ear_r: list[Point]
+    state: list[State]
+
+
+class Hands(Strict):
+    left: HandSeries | None = None
+    right: HandSeries | None = None
+
+
+class Coverage(Strict):
+    face: float
+    hands: float
+    body: float
+
+
+class Tracklet(Strict):
+    id: str = Field(pattern=r"^T\d+$")
+    first: int
+    last: int
+    face: FaceSeries
+    hands: Hands
+    body: BodySeries | None = None
+    coverage: Coverage
+
+
+class Track(Strict):
+    schema_version: Literal[1] = 1
+    shot: str = Field(pattern=SHOT)
+    frames: int
+    people: list[Tracklet]
+
+    @model_validator(mode="after")
+    def _lengths(self):
+        for t in self.people:
+            for name, series in (("face", t.face), ("hands.left", t.hands.left), ("hands.right", t.hands.right), ("body", t.body)):
+                if series is not None:
+                    _same_length(series.model_dump(), self.frames, f"{t.id}.{name}")
+        return self
+
+
+# ---------- cast.json ----------
+
+class Person(Strict):
+    id: str = Field(pattern=PERSON)
+    character: Literal["man"] = "man"
+    outfit: str
+    color_lab: tuple[float, float, float]
+    tracklets: dict[str, str]  # shot id -> tracklet id
+    crop: str
+
+
+class Cast(Strict):
+    schema_version: Literal[1] = 1
+    people: list[Person]
+
+
+# ---------- shots/Sxx/shot.json ----------
+
+class Background(Strict):
+    svg: str
+    description: str
+
+
+class Prop(Strict):
+    name: str
+    svg: str
+    x: float
+    y: float
+    z: int = 0
+
+
+class Contact(Strict):
+    start: int
+    end: int
+    actor: str = Field(pattern=PERSON)
+    hand: Literal["left", "right", "auto"] = "auto"
+    target: str = Field(pattern=PERSON)
+    part: Literal["head", "shoulder_left", "shoulder_right", "chest", "belly", "hand"]
+
+
+class Override(Strict):
+    person: str = Field(pattern=PERSON)
+    start: int
+    end: int
+    field: Literal["face", "mouth", "view", "hidden"]
+    value: str
+    reason: str = Field(min_length=5)
+
+
+class ShotSheet(Strict):
+    schema_version: Literal[1] = 1
+    shot: str = Field(pattern=SHOT)
+    set_id: str
+    background: Background
+    props: list[Prop] = []
+    contacts: list[Contact] = []
+    overrides: list[Override] = []
+    layer_order: list[str] | None = None
+    illustration: bool = False
+
+
+# ---------- shots/Sxx/params.json ----------
+
+class Arm(Strict):
+    tx: float
+    ty: float
+    hand: Literal["fist", "open"]
+    stretch: float = 1.0
+
+
+class PuppetFrame(Strict):
+    x: float
+    y: float
+    s: float
+    tilt: float = 0
+    body: float = 0
+    view: Literal["front", "left3", "right3"] = "front"
+    face: str = "neutral"
+    mouth: Literal["auto", "a", "e", "i", "o", "u"] = "auto"
+    blink: bool = False
+    roll_eyes: float = 0
+    arm_l: Arm | None = None
+    arm_r: Arm | None = None
+    z: int = 0
+
+
+class Camera(Strict):
+    scale: float
+    x: float
+    y: float
+
+
+class Puppet(Strict):
+    person: str = Field(pattern=PERSON)
+    outfit: str
+    frames: list[PuppetFrame | None]
+
+
+class Params(Strict):
+    schema_version: Literal[1] = 1
+    shot: str = Field(pattern=SHOT)
+    frames: int
+    rig: Literal["meo-que-v04"] = "meo-que-v04"
+    bg_extend: bool = False
+    camera: Camera
+    people: list[Puppet]
+
+    @model_validator(mode="after")
+    def _lengths(self):
+        for p in self.people:
+            if len(p.frames) != self.frames:
+                raise ValueError(f"{p.person}: length {len(p.frames)} != frames {self.frames}")
+        return self
+
+
+# ---------- review/report.json ----------
+
+class Review(Strict):
+    schema_version: Literal[1] = 1
+    frames: dict
+    cuts: list[dict]
+    still_ratio: float
+    mean_lightness: float
+    coverage: dict
+    missing: list[dict]
+    overrides: list[dict]
+    illustration_shots: list[str]
+
+
+SCHEMAS: dict[str, tuple[type[BaseModel], str]] = {
+    "clip": (Clip, "intake"), "track": (Track, "track"), "cast": (Cast, "cast"),
+    "shot": (ShotSheet, "direct"), "params": (Params, "retarget"), "review": (Review, "review"),
+}
+M = TypeVar("M", bound=BaseModel)
+
+
+class SchemaVersionError(ValueError):
+    pass
+
+
+def load(model: type[M], path: Path) -> M:
+    data = read_json(path)
+    version = data.get("schema_version") if isinstance(data, dict) else None
+    if isinstance(version, int) and version > 1:
+        stage = next(s for m, s in SCHEMAS.values() if m is model)
+        raise SchemaVersionError(f"{Path(path).name} has schema_version {version}, newer than this skill: rerun {stage}")
+    return model.model_validate(data)
+
+
+def export(dest: Path) -> list[Path]:
+    dest.mkdir(parents=True, exist_ok=True)
+    out = []
+    for name, (model, _) in SCHEMAS.items():
+        path = dest / f"{name}.schema.json"
+        path.write_text(json.dumps(model.model_json_schema(), indent=1), encoding="utf-8")
+        out.append(path)
+    return out
