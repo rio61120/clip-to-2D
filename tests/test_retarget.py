@@ -1,0 +1,90 @@
+import pytest
+
+from clip2d.result import Result
+from clip2d.retarget import ANCHORS, head_centre, retarget_shot, run
+from clip2d.schemas import Cast, ShotSheet
+from clip2d.tracklets import build_track
+from test_tracklets import face, frames, hand
+
+SHEET = {"shot": "S01", "set_id": "room", "background": {"svg": "shots/S01/bg.svg", "description": "room"}}
+
+
+def cast_for(*ids):
+    return Cast.model_validate({"schema_version": 1, "people": [
+        {"id": f"P{k}", "outfit": o, "color_lab": [50, 0, 0], "tracklets": {"S01": f"T{k}"}, "crop": "c.jpg"}
+        for k, o in zip(range(1, len(ids) + 1), ids)]})
+
+
+def sheet(**extra):
+    return ShotSheet.model_validate({**SHEET, **extra})
+
+
+def test_head_lands_on_face_centre():
+    t = build_track("S01", frames(20, lambda i: {"faces": [face(0.3, 0.4, w=0.38)], "hands": [], "bodies": []}))
+    p = retarget_shot(t, sheet(), cast_for("base"), 720, 1280)
+    f = p.people[0].frames[10]
+    hx, hy = head_centre(f)
+    assert abs(hx - 216) <= 2 and abs(hy - 512) <= 2
+    assert f.s == pytest.approx(0.38 * 720 / 280, abs=0.01)
+
+
+def test_landscape_source_fits_faces_or_extends():
+    t = build_track("S01", frames(20, lambda i: {"faces": [face(0.1, 0.5, w=0.1), face(0.9, 0.5, w=0.1)], "hands": [], "bodies": []}))
+    p = retarget_shot(t, sheet(), cast_for("base", "hoodie"), 1280, 720)
+    assert p.bg_extend is True
+    for person in p.people:
+        hx, _ = head_centre(person.frames[10])
+        assert 43 <= hx <= 634
+
+
+def test_contact_snaps_hand_to_target_shoulder():
+    t = build_track("S01", frames(150, lambda i: {"faces": [face(0.3), face(0.75)], "bodies": [],
+                                                 "hands": [hand(0.5, 0.75, wrist=(0.54, 0.75), mid=(0.47, 0.75))]}))
+    contact = {"start": 105, "end": 130, "actor": "P2", "hand": "auto", "target": "P1", "part": "shoulder_right"}
+    p = retarget_shot(t, sheet(contacts=[contact]), cast_for("base", "hoodie"), 720, 1280)
+    a, b = p.people
+    for i in range(108, 128):
+        fa, fb = a.frames[i], b.frames[i]
+        arm = fb.arm_l or fb.arm_r
+        tx, ty = fb.x + fb.s * arm.tx, fb.y + fb.s * arm.ty
+        ax, ay = fa.x + fa.s * ANCHORS["shoulder_right"][0], fa.y + fa.s * ANCHORS["shoulder_right"][1]
+        assert abs(tx - ax) <= 6 and abs(ty - ay) <= 6, i
+
+
+def test_puppet_absent_outside_tracklet():
+    t = build_track("S01", frames(120, lambda i: {"faces": [face(0.3)] + ([face(0.7)] if 40 <= i <= 90 else []),
+                                                 "hands": [], "bodies": []}))
+    late = retarget_shot(t, sheet(), cast_for("base", "hoodie"), 720, 1280).people[1]
+    assert all(f is None for f in late.frames[:40]) and late.frames[40] is not None and late.frames[100] is None
+
+
+def test_override_beats_signal():
+    def det(i):
+        f = face(0.5)
+        f["squint"] = 0.8 if i < 40 else 0.3
+        return {"faces": [f], "hands": [], "bodies": []}
+    t = build_track("S01", frames(120, det))
+    plain = retarget_shot(t, sheet(), cast_for("base"), 720, 1280).people[0]
+    assert plain.frames[20].face == "doubt"
+    over = {"person": "P1", "start": 0, "end": 30, "field": "face", "value": "neutral", "reason": "deadpan in the clip"}
+    fixed = retarget_shot(t, sheet(overrides=[over]), cast_for("base"), 720, 1280).people[0]
+    assert fixed.frames[20].face == "neutral" and fixed.frames[35].face == "doubt"
+
+
+def test_empty_shot_writes_empty_people():
+    t = build_track("S01", frames(30, lambda i: {"faces": [], "hands": [], "bodies": []}))
+    p = retarget_shot(t, sheet(illustration=True), Cast.model_validate({"schema_version": 1, "people": []}), 720, 1280)
+    assert p.people == [] and p.frames == 30
+
+
+def test_blocked_without_approval(tmp_path):
+    from clip2d.jsonio import atomic_write_json
+    from clip2d.workspace import Workspace
+
+    ws = Workspace(tmp_path)
+    _, d = ws.new_job("x.mp4")
+    atomic_write_json(d / "clip.json", {"schema_version": 1})
+    atomic_write_json(d / "cast.json", {"schema_version": 1, "people": []})
+    r = Result("retarget")
+    run(d, ws, r)
+    assert r.code == 40

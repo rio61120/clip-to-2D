@@ -144,3 +144,13 @@ def direct_cmd(args: argparse.Namespace) -> int:
     if d:
         direct.run(d, r)
     return r.emit(args.json)
+
+
+@command("retarget", _job_arg)
+def retarget_cmd(args: argparse.Namespace) -> int:
+    from clip2d import retarget
+
+    ws, r, d = _job(args, "retarget")
+    if d:
+        retarget.run(d, ws, r)
+    return r.emit(args.json)
