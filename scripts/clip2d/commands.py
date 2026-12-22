@@ -78,3 +78,39 @@ def doctor_cmd(args: argparse.Namespace) -> int:
     r = Result("doctor")
     doctor.run(Workspace(workspace_root(args.workspace)), r, net=args.net)
     return r.emit(args.json)
+
+
+def _new_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("source", help="clip URL or local file")
+    p.add_argument("--cookies", help="cookies.txt for posts that need a login")
+
+
+@command("new", _new_args)
+def new_cmd(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from clip2d import intake
+
+    ws = Workspace(workspace_root(args.workspace))
+    job_id, d = ws.new_job(args.source)
+    r = Result("new", job_id)
+    r.outputs["job_dir"] = str(d)
+    intake.run(d, ws, r, Path(args.cookies) if args.cookies else None)
+    return r.emit(args.json)
+
+
+def _intake_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("job_id")
+    p.add_argument("--cookies")
+
+
+@command("intake", _intake_args)
+def intake_cmd(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from clip2d import intake
+
+    ws, r, d = _job(args, "intake")
+    if d:
+        intake.run(d, ws, r, Path(args.cookies) if args.cookies else None)
+    return r.emit(args.json)
