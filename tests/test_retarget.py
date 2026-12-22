@@ -88,3 +88,12 @@ def test_blocked_without_approval(tmp_path):
     r = Result("retarget")
     run(d, ws, r)
     assert r.code == 40
+
+
+def test_extend_override_holds_first_pose_back_to_shot_start():
+    t = build_track("S01", frames(120, lambda i: {"faces": [face(0.4)] if i >= 21 else [], "hands": [], "bodies": []}))
+    plain = retarget_shot(t, sheet(), cast_for("base"), 720, 1280).people[0]
+    assert plain.frames[10] is None
+    over = {"person": "P1", "start": 0, "end": 20, "field": "extend", "value": "start", "reason": "face too close to detect"}
+    held = retarget_shot(t, sheet(overrides=[over]), cast_for("base"), 720, 1280).people[0]
+    assert held.frames[0] is not None and head_centre(held.frames[0]) == head_centre(held.frames[21])

@@ -64,3 +64,24 @@ def test_finish_refuses_unwatched(tmp_path):
     r = Result("finish")
     review.finish(d, ws, r)
     assert r.code == 0 and not d.exists() and (review.outputs_root(ws) / d.name / "final.mp4").is_file()
+
+
+def test_late_entry_is_reported(tmp_path):
+    ws, d = setup(tmp_path, final_spans=(("red", 1.0), ("blue", 1.0)))
+    det = frames(30, lambda i: {"faces": [face(0.5)] if i >= 12 else [], "hands": [], "bodies": []})
+    atomic_write_json(d / "shots/S01/track.json", build_track("S01", det).model_dump())
+    r = Result("review")
+    review.run(d, ws, r)
+    assert any("P1 appears at frame 12 of S01" in m["msg"] for m in r.messages)
+
+
+def test_late_entry_with_extend_is_not_reported(tmp_path):
+    ws, d = setup(tmp_path, final_spans=(("red", 1.0), ("blue", 1.0)))
+    det = frames(30, lambda i: {"faces": [face(0.5)] if i >= 12 else [], "hands": [], "bodies": []})
+    atomic_write_json(d / "shots/S01/track.json", build_track("S01", det).model_dump())
+    sheet = read_json(d / "shots/S01/shot.json")
+    sheet["overrides"] = [{"person": "P1", "start": 0, "end": 11, "field": "extend", "value": "start", "reason": "close-up missed"}]
+    atomic_write_json(d / "shots/S01/shot.json", sheet)
+    r = Result("review")
+    review.run(d, ws, r)
+    assert not any("appears at frame" in m["msg"] for m in r.messages)

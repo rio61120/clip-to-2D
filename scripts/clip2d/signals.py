@@ -13,6 +13,7 @@ import numpy as np
 PROFILE_YAW = 0.5          # |yaw| above this: eye landmarks and mouth geometry are unreliable
 CLOSED_OF_REST = 0.35      # eyes closed below this share of the person's resting openness
 SLEEPY_OF_REST = 0.5
+BLINK_OVER_REST = 0.2      # the blink blendshape must rise this far over rest to confirm a frontal blink
 ROLL_OVER_REST = 0.22      # eyeLookUp (median of 9 frames) this far over rest = eye roll
 ROLL_MIN_FRAMES = 9
 DOUBT_SQUINT, DOUBT_BROW, DOUBT_MIN_FRAMES = 0.18, 0.22, 8
@@ -89,8 +90,13 @@ def expressions(face: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
     openness = stabilize_eyes(f["eye_l"], f["eye_r"], yaw)
     rest = _base(np.where(profile, np.nan, openness))
     blink = f["blink"]
-    closed = np.where(profile, blink > 0.55, openness < max(0.05, CLOSED_OF_REST * rest) if np.isfinite(rest) else blink > 0.55)
-    sleepy = np.where(profile, _smooth(blink, 3) > 0.3, _smooth(openness, 3) < SLEEPY_OF_REST * rest if np.isfinite(rest) else False)
+    # Lid geometry is noisy on narrow eyes; a frontal blink needs the blink blendshape to agree.
+    blink_rest = _base(blink)
+    agrees = blink > (blink_rest if np.isfinite(blink_rest) else 0.1) + BLINK_OVER_REST
+    lids = openness < max(0.05, CLOSED_OF_REST * rest) if np.isfinite(rest) else np.zeros(n, bool)
+    closed = np.where(profile, blink > 0.55, (lids & agrees) | (blink > 0.55))
+    heavy = _smooth(openness, 3) < SLEEPY_OF_REST * rest if np.isfinite(rest) else np.zeros(n, bool)
+    sleepy = np.where(profile, _smooth(blink, 3) > 0.3, heavy & (_smooth(blink, 3) > (blink_rest if np.isfinite(blink_rest) else 0.1) + 0.1))
     sleepy &= ~closed
 
     doubt = runs((f["squint"] > _base(f["squint"]) + DOUBT_SQUINT) | (f["brow_down"] > _base(f["brow_down"]) + DOUBT_BROW), DOUBT_MIN_FRAMES)

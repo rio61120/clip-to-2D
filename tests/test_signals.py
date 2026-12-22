@@ -41,8 +41,19 @@ def test_narrow_eyes_are_not_closed():
     s = series(eye_l=(0, 120, 0.22), eye_r=(0, 120, 0.25))
     s["eye_l"][60:64] = 0.0
     s["eye_r"][60:64] = 0.0
+    s["blink"][60:64] = 0.7
     closed = expressions(s)["closed"]
     assert closed[60:64].all() and closed.sum() == 4
+
+
+def test_lid_dip_without_blink_blendshape_is_not_closed():
+    """Narrow eyes: the lid geometry dips to 0.05 while the blink blendshape stays at rest (real clip, 3.7 s)."""
+    s = series(eye_l=(0, 120, 0.25), eye_r=(0, 120, 0.4), blink=(0, 120, 0.12))
+    s["eye_l"][60:66] = 0.04
+    s["eye_r"][60:66] = 0.12
+    s["blink"][60:66] = 0.16
+    e = expressions(s)
+    assert not e["closed"].any() and not e["sleepy"].any()
 
 
 def test_mouth_hysteresis_no_flicker():

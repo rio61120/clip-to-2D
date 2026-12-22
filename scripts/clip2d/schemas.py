@@ -162,7 +162,7 @@ class Override(Strict):
     person: str = Field(pattern=PERSON)
     start: int
     end: int
-    field: Literal["face", "mouth", "view", "hidden"]
+    field: Literal["face", "mouth", "view", "hidden", "extend"]  # extend: "start" | "end" | "both"
     value: str
     reason: str = Field(min_length=5)
 

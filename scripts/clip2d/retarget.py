@@ -123,6 +123,14 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
     cam, extend = fit_frame(boxes, work_w, work_h)
     raw = {owner[t.id]: _puppet(t, cam, work_w, work_h, n) for t in tracklets}
 
+    for o in sheet.overrides:  # the agent says the person was there before/after detection caught them
+        if o.field == "extend" and o.person in raw:
+            present = raw[o.person]["present"]
+            on = np.flatnonzero(present)
+            if len(on) and o.value in ("start", "both"):
+                present[:on[0]] = True
+            if len(on) and o.value in ("end", "both"):
+                present[on[-1] + 1:] = True
     for pid, r in raw.items():  # hold through long gaps, then smooth positions and arm targets
         for k in ("x", "y", "s", "tilt"):
             r[k] = one_euro(_hold(r[k], r["present"]))

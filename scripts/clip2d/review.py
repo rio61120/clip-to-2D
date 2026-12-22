@@ -82,10 +82,21 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
     for shot in clip.shots:
         folder = job_dir / "shots" / shot.id
         owner = people_in_shot(cast, shot.id)
+        extended = {}
+        if (folder / "shot.json").is_file():
+            for o in load(ShotSheet, folder / "shot.json").overrides:
+                if o.field == "extend":
+                    extended.setdefault(o.person, set()).update({"start", "end"} if o.value == "both" else {o.value})
         if (folder / "track.json").is_file():
             track = load(Track, folder / "track.json")
             coverage[shot.id] = {owner.get(t.id, t.id): t.coverage.model_dump() for t in track.people}
             for t in track.people:
+                who = owner.get(t.id, t.id)
+                if t.first > 0 and "start" not in extended.get(who, ()):
+                    r.review(f"{who} appears at frame {t.first} of {shot.id}: if they are in the clip from the start "
+                             "(a close-up the detector missed), add an `extend` override with value start")
+                if t.last < track.frames - 1 and "end" not in extended.get(who, ()):
+                    r.review(f"{who} leaves at frame {t.last} of {shot.id}: if they stay in the clip, add an `extend` override with value end")
                 gaps = _runs([t.first <= i <= t.last and s == "missing" for i, s in enumerate(t.face.state)])
                 missing += [{"shot": shot.id, "person": owner.get(t.id, t.id), "start": a, "end": b} for a, b in gaps]
         if (folder / "shot.json").is_file():
