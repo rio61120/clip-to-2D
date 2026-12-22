@@ -114,3 +114,13 @@ def intake_cmd(args: argparse.Namespace) -> int:
     if d:
         intake.run(d, ws, r, Path(args.cookies) if args.cookies else None)
     return r.emit(args.json)
+
+
+@command("track", _job_arg)
+def track_cmd(args: argparse.Namespace) -> int:
+    from clip2d import track
+
+    ws, r, d = _job(args, "track")
+    if d:
+        track.run(d, ws, r)
+    return r.emit(args.json)

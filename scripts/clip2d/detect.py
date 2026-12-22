@@ -107,6 +107,7 @@ def hand_fields(pts: np.ndarray) -> dict[str, Any]:
     palm = float(np.linalg.norm(pts[9] - pts[0])) + 1e-4
     curl = float(np.mean([np.linalg.norm(pts[t] - pts[0]) / palm for t in (8, 12, 16, 20)]))
     return {"cx": float(pts[:, 0].mean()), "cy": float(pts[:, 1].mean()), "wrist": [float(pts[0, 0]), float(pts[0, 1])],
+            "mid": [float(pts[9, 0]), float(pts[9, 1])],
             "curl": curl, "palm_up": bool(np.mean(pts[[8, 12, 16, 20], 1]) < pts[0, 1] - 0.02)}
 
 
