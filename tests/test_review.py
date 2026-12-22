@@ -1,0 +1,66 @@
+import json
+import subprocess
+
+from clip2d import review
+from clip2d.jsonio import atomic_write_json, read_json
+from clip2d.result import Result
+from clip2d.tracklets import build_track
+from media import colors
+from test_render import job
+from test_tracklets import face, frames
+
+
+def setup(tmp_path, final_spans, work_spans=(("red", 1.0), ("blue", 1.0)), shots=(("S01", 0, 30), ("S02", 30, 60))):
+    ws, d = job(tmp_path, shots=shots)
+    (d / "source").mkdir()
+    colors(d / "source/work.mp4", list(work_spans), size="720x1280")
+    colors(d / "final.mp4", list(final_spans), size="720x1280")
+    for s, a, b in shots:
+        det = frames(b - a, lambda i: {"faces": [] if 10 <= i < 22 else [face(0.5)], "hands": [], "bodies": []})
+        atomic_write_json(d / "shots" / s / "track.json", build_track(s, det).model_dump())
+    atomic_write_json(d / "cast.json", {"schema_version": 1, "people": [
+        {"id": "P1", "outfit": "base", "color_lab": [50, 0, 0], "tracklets": {s: "T1" for s, _, _ in shots}, "crop": "c.jpg"}]})
+    return ws, d
+
+
+def test_cut_mismatch_fails(tmp_path):
+    ws, d = setup(tmp_path, final_spans=(("red", 1.1), ("blue", 0.9)))
+    r = Result("review")
+    review.run(d, ws, r)
+    assert r.code == 30 and any("cut" in m["msg"] for m in r.messages)
+
+
+def test_frame_mismatch_fails(tmp_path):
+    ws, d = setup(tmp_path, final_spans=(("red", 1.0), ("blue", 0.8)))
+    r = Result("review")
+    review.run(d, ws, r)
+    assert r.code == 30 and read_json(d / "review/report.json")["frames"]["ok"] is False
+
+
+def test_still_video_reviews(tmp_path):
+    ws, d = setup(tmp_path, final_spans=(("red", 1.0), ("blue", 1.0)))
+    r = Result("review")
+    review.run(d, ws, r)
+    assert read_json(d / "review/report.json")["still_ratio"] == 1.0 and r.code == 20
+
+
+def test_compare_is_side_by_side_and_missing_listed(tmp_path):
+    ws, d = setup(tmp_path, final_spans=(("red", 1.0), ("blue", 1.0)))
+    review.run(d, ws, Result("review"))
+    info = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(d / "review/compare.mp4")],
+                                     capture_output=True, text=True).stdout)["streams"]
+    assert [(s["codec_type"], s.get("width"), s.get("height")) for s in info] == [("video", 1440, 1280)]
+    assert {"shot": "S01", "person": "P1", "start": 10, "end": 21} in read_json(d / "review/report.json")["missing"]
+
+
+def test_finish_refuses_unwatched(tmp_path):
+    ws, d = setup(tmp_path, final_spans=(("red", 1.0), ("blue", 1.0)))
+    review.run(d, ws, Result("review"))
+    r = Result("finish")
+    review.finish(d, ws, r)
+    assert r.code == 30 and d.is_dir()
+    critic = d / "review/critic.md"
+    critic.write_text(critic.read_text().replace("watched at real speed: no", "watched at real speed: yes, twice"))
+    r = Result("finish")
+    review.finish(d, ws, r)
+    assert r.code == 0 and not d.exists() and (review.outputs_root(ws) / d.name / "final.mp4").is_file()

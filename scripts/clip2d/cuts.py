@@ -63,6 +63,7 @@ def cut_frames(sampled: list[tuple[float, float]], every: list[tuple[float, floa
                video: Path | None = None) -> list[int]:
     """Cut frames. With `video`, candidates scoring below SURE_SCORE must also change the colour histogram,
     so a fast handheld zoom or pan is not taken for a cut."""
+    exact = {(t, s) for t, s in every}
     strong = sorted((t, s) for t, s in [*sampled, *every] if s >= CUT_MIN_SCORE and t > 0)
     groups: list[list[tuple[float, float]]] = []
     for t, s in strong:
@@ -72,7 +73,10 @@ def cut_frames(sampled: list[tuple[float, float]], every: list[tuple[float, floa
             groups.append([(t, s)])
     out = []
     for g in groups:
-        t, score = max(g, key=lambda x: x[1])
+        score = max(s for _, s in g)
+        # sampled frames (4 fps) find dissolves but sit up to 0.25 s off; an every-frame score places the cut
+        precise = [x for x in g if x in exact]
+        t = max(precise, key=lambda x: x[1])[0] if precise else max(g, key=lambda x: x[1])[0]
         if video is not None and score < SURE_SCORE and histogram_similarity(video, t) >= HIST_CUT_BELOW:
             continue
         out.append(int(math.floor(math.floor(t * 1000 + 1e-6) / 1000 * fps + 1e-6)))

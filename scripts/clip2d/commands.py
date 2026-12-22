@@ -169,3 +169,23 @@ def render_cmd(args: argparse.Namespace) -> int:
     if d:
         render.run(d, ws, r, only=args.shot)
     return r.emit(args.json)
+
+
+@command("review", _job_arg)
+def review_cmd(args: argparse.Namespace) -> int:
+    from clip2d import review
+
+    ws, r, d = _job(args, "review")
+    if d:
+        review.run(d, ws, r)
+    return r.emit(args.json)
+
+
+@command("finish", _job_arg)
+def finish_cmd(args: argparse.Namespace) -> int:
+    from clip2d import review
+
+    ws, r, d = _job(args, "finish")
+    if d:
+        review.finish(d, ws, r)
+    return r.emit(args.json)

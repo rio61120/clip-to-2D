@@ -32,3 +32,9 @@ def test_fast_zoom_is_not_a_cut(tmp_path):
     sampled, every = scene_changes(out)
     assert max((s for _, s in sampled), default=0) >= 0.15, "the zoom must score like a cut for this test to mean anything"
     assert cut_frames(sampled, every, fps=30, video=out) == []
+
+
+def test_cut_between_samples_is_placed_by_the_every_frame_branch(tmp_path):
+    clip = colors(tmp_path / "c.mp4", [("red", 1.1), ("blue", 0.9)])
+    cuts = cut_frames(*scene_changes(clip), fps=30, video=clip)
+    assert len(cuts) == 1 and abs(cuts[0] - 33) <= 1
