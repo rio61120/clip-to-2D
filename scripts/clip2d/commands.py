@@ -154,3 +154,18 @@ def retarget_cmd(args: argparse.Namespace) -> int:
     if d:
         retarget.run(d, ws, r)
     return r.emit(args.json)
+
+
+def _render_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("job_id")
+    p.add_argument("--shot", help="render one shot only (no assembly)")
+
+
+@command("render", _render_args)
+def render_cmd(args: argparse.Namespace) -> int:
+    from clip2d import render
+
+    ws, r, d = _job(args, "render")
+    if d:
+        render.run(d, ws, r, only=args.shot)
+    return r.emit(args.json)
