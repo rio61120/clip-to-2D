@@ -1,0 +1,9 @@
+{
+  "name": "clip-to-2d-graphics",
+  "private": true,
+  "version": "0.1.0",
+  "dependencies": {
+    "gsap": "3.15.1",
+    "hyperframes": "0.10.41"
+  }
+}

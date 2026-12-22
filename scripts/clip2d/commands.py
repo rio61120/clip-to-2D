@@ -65,3 +65,16 @@ def schema_cmd(args: argparse.Namespace) -> int:
     r = Result("schema export")
     r.outputs["files"] = [str(p) for p in export(Path(args.dest))]
     return r.emit(args.json)
+
+
+def _doctor_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--net", action="store_true", help="also check HTTPS (certificates) for downloads")
+
+
+@command("doctor", _doctor_args)
+def doctor_cmd(args: argparse.Namespace) -> int:
+    from clip2d import doctor
+
+    r = Result("doctor")
+    doctor.run(Workspace(workspace_root(args.workspace)), r, net=args.net)
+    return r.emit(args.json)
