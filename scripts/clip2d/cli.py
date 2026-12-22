@@ -18,6 +18,8 @@ def command(name: str, add_arguments: Callable[[argparse.ArgumentParser], None])
 
 
 def parser() -> argparse.ArgumentParser:
+    from clip2d import commands  # noqa: F401  (registers the subcommands)
+
     p = argparse.ArgumentParser(prog="clip-to-2d", description="Turn a short clip into a silent 2D Mận animation")
     p.add_argument("--version", action="version", version=f"clip-to-2d {__version__}")
     p.add_argument("--json", action="store_true", help="print one JSON result object")

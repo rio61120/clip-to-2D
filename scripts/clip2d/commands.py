@@ -1,0 +1,51 @@
+"""Subcommand registrations. Each stage module is imported only when its command runs."""
+from __future__ import annotations
+
+import argparse
+
+from clip2d.cli import command
+from clip2d.result import Result
+from clip2d.workspace import Workspace, approval_state, approve, stage_status, workspace_root
+
+
+def _job(args: argparse.Namespace, stage: str) -> tuple[Workspace, Result, object]:
+    ws = Workspace(workspace_root(args.workspace))
+    r = Result(stage, args.job_id)
+    d = ws.job_dir(args.job_id)
+    if not (d / "job.json").is_file():
+        r.error("job not found", job_dir=str(d))
+        return ws, r, None
+    return ws, r, d
+
+
+def _job_arg(p: argparse.ArgumentParser) -> None:
+    p.add_argument("job_id")
+
+
+@command("status", _job_arg)
+def status(args: argparse.Namespace) -> int:
+    ws, r, d = _job(args, "status")
+    if d:
+        r.outputs.update(stage_status(d))
+    return r.emit(args.json)
+
+
+def _approve_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("job_id")
+    p.add_argument("--note")
+
+
+@command("approve", _approve_args)
+def approve_cmd(args: argparse.Namespace) -> int:
+    ws, r, d = _job(args, "approve")
+    if d:
+        missing = [n for n in ("clip.json", "cast.json") if not (d / n).is_file()]
+        if "clip.json" in missing:
+            r.error("clip.json missing: run intake first")
+        elif missing:
+            r.error("cast.json missing: run cast first")
+        else:
+            approve(d, args.note)
+            r.info("cast and shot list approved")
+            r.outputs["approval"] = approval_state(d)
+    return r.emit(args.json)
