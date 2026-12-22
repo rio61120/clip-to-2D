@@ -50,7 +50,7 @@ def build_scene(job_dir: Path, ws: Workspace, shot: str) -> Path:
         props[p.z < 0].append(f'<g transform="translate({p.x} {p.y})">{_embed((job_dir / p.svg).read_text())}</g>')
     parts = {k: (ASSETS / "meo-que" / "parts" / f"paw-{k}.svg").read_text() for k in ("fist", "open")}
     html = (template.read_text()
-            .replace("{{PARAMS}}", json.dumps(params, separators=(",", ":"), ensure_ascii=False))
+            .replace("{{PARAMS}}", json.dumps(params, separators=(",", ":"), ensure_ascii=False).replace("<", "\\u003c"))
             .replace("{{PARTS}}", json.dumps(parts))
             .replace("{{BG}}", _embed(bg.read_text(), 720, 1280))
             .replace("{{PROPS_BACK}}", "".join(props[True]))

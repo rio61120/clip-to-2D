@@ -97,3 +97,35 @@ def test_extend_override_holds_first_pose_back_to_shot_start():
     over = {"person": "P1", "start": 0, "end": 20, "field": "extend", "value": "start", "reason": "face too close to detect"}
     held = retarget_shot(t, sheet(overrides=[over]), cast_for("base"), 720, 1280).people[0]
     assert held.frames[0] is not None and head_centre(held.frames[0]) == head_centre(held.frames[21])
+
+
+def test_head_stays_on_face_with_lean_and_tilt():
+    from clip2d.retarget import drawn_head
+
+    def det(i):
+        f = face(0.5, 0.4, w=0.35)
+        f["roll"] = 15.0
+        return {"faces": [f], "hands": [], "bodies": [{"nose": [0.5, 0.4], "ear_l": None, "ear_r": None,
+                "sh_l": [0.7, 0.62], "sh_r": [0.3, 0.70], "el_l": None, "el_r": None, "wr_l": None, "wr_r": None, "vis": {}}]}
+    f = retarget_shot(build_track("S01", frames(30, det)), sheet(), cast_for("base"), 720, 1280).people[0].frames[15]
+    assert f.body != 0 and f.tilt != 0
+    hx, hy = drawn_head(f)
+    assert abs(hx - 360) <= 2 and abs(hy - 512) <= 2
+
+
+def test_contact_lands_with_both_bodies_leaning():
+    from clip2d.retarget import to_canvas
+
+    def det(i):
+        a, b = face(0.3), face(0.75)
+        return {"faces": [a, b], "hands": [hand(0.5, 0.75, wrist=(0.54, 0.75), mid=(0.47, 0.75))], "bodies": [
+            {"nose": [0.3, 0.4], "ear_l": None, "ear_r": None, "sh_l": [0.45, 0.66], "sh_r": [0.15, 0.62],
+             "el_l": None, "el_r": None, "wr_l": None, "wr_r": None, "vis": {}}]}
+    contact = {"start": 10, "end": 40, "actor": "P2", "hand": "auto", "target": "P1", "part": "chest"}
+    a, b = retarget_shot(build_track("S01", frames(60, det)), sheet(contacts=[contact]), cast_for("base", "hoodie"), 720, 1280).people
+    fa, fb = a.frames[25], b.frames[25]
+    assert fa.body != 0
+    arm = fb.arm_l or fb.arm_r
+    tx, ty = to_canvas(fb, (arm.tx, arm.ty))
+    ax, ay = to_canvas(fa, ANCHORS["chest"])
+    assert abs(tx - ax) <= 6 and abs(ty - ay) <= 6

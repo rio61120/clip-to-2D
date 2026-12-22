@@ -77,3 +77,21 @@ def test_assemble_frame_total(tmp_path):
     streams = json.loads(__import__("subprocess").run(["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(out)],
                                                       capture_output=True, text=True).stdout)["streams"]
     assert [s["codec_type"] for s in streams] == ["video"]
+
+
+def test_params_json_cannot_close_the_script_tag(tmp_path):
+    ws, d = job(tmp_path)
+    p = d / "shots/S01/params.json"
+    data = json.loads(p.read_text())
+    data["people"][0]["outfit"] = "</script><b>x"
+    p.write_text(json.dumps(data))
+    html = (render.build_scene(d, ws, "S01") / "index.html").read_text()
+    assert "</script><b>" not in html
+
+
+def test_scene_picks_the_nearest_frame():
+    """HyperFrames seeks to times rounded to the millisecond (frame 10 → 0.333 s); flooring would show frame 9."""
+    from clip2d.paths import ASSETS
+
+    template = (ASSETS / "scene.html").read_text()
+    assert "Math.round(t * FPS)" in template and "Math.floor(t * FPS" not in template

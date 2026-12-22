@@ -15,9 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "scripts"), str(HERE.parent / "tests")]
-# Life.body breathes (≤1% scale) and sways (±0.7°) about the feet on purpose; with the head ~535 rig units
-# above the feet at s≈0.9 that alone moves the head up to ~12 px, so the limit sits there.
-TOL_PX = 12.0
+TOL_PX = 4.0  # breath and sway pivot on the head centre, so the head itself stays on the tracked face
 N = 60
 
 
@@ -34,7 +32,8 @@ def main() -> None:
     from clip2d.workspace import Workspace
     from test_tracklets import face
 
-    tools = (Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent.parent / "workspace" / "clip2d" / "tools").resolve()
+    args = [a for a in sys.argv[1:] if a != "-v"]
+    tools = (Path(args[0]) if args else HERE.parent.parent / "workspace" / "clip2d" / "tools").resolve()
     root = Path(tempfile.mkdtemp(prefix="clip2d-roundtrip-"))
     (root / "tools").symlink_to(tools)
     ws = Workspace(root)
@@ -63,6 +62,9 @@ def main() -> None:
         off = np.array(found[0]) - np.array(expected[0])
         errors = [float(np.hypot(*(np.array(f) - np.array(e) - off))) for f, e in zip(found, expected)]
         worst = max(errors)
+        if "-v" in sys.argv:
+            for i, f, e in zip(sample, found, expected):
+                print(i, "found", np.round(f, 1), "expected", np.round(e, 1), "diff", np.round(np.array(f) - np.array(e) - off, 1))
         print(f"roundtrip: {len(sample)} frames, worst {worst:.2f} px (limit {TOL_PX})", "PASS" if worst <= TOL_PX else "FAIL")
         sys.exit(0 if worst <= TOL_PX else 1)
     finally:

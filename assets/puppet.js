@@ -69,7 +69,7 @@
   }
 
   function transform(pf, t, seed) {
-    return `translate(${pf.x} ${pf.y}) scale(${pf.s}) rotate(${pf.body} 300 825) ${Life.body(t, { seed })}`
+    return `translate(${pf.x} ${pf.y}) scale(${pf.s}) rotate(${pf.body} 300 290) ${Life.body(t, { seed, pivot: [300, 290] })}`
   }
 
   return { setParts, frameSvg, transform }

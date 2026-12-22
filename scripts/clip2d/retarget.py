@@ -30,8 +30,39 @@ ARM_REACH = 156.0           # two bones of 78
 CONTACT_EASE = 3
 
 
-def head_centre(f: PuppetFrame) -> tuple[float, float]:
-    return f.x + f.s * HEAD[0], f.y + f.s * HEAD[1]
+NECK = (300.0, 403.0)        # the rig tilts its head group about this point
+
+
+def _rot(p: tuple[float, float], about: tuple[float, float], deg: float) -> tuple[float, float]:
+    a = math.radians(deg)
+    dx, dy = p[0] - about[0], p[1] - about[1]
+    return about[0] + dx * math.cos(a) - dy * math.sin(a), about[1] + dx * math.sin(a) + dy * math.cos(a)
+
+
+def _head_in_rig(tilt: float, body: float) -> tuple[float, float]:
+    """Where the head centre ends up in rig units after the rig's tilt and the puppet's lean (about the head)."""
+    return _rot(_rot(HEAD, NECK, tilt), HEAD, body)
+
+
+def to_canvas_xy(x: float, y: float, s: float, body: float, pt: tuple[float, float]) -> tuple[float, float]:
+    px, py = _rot(pt, HEAD, body)
+    return x + s * px, y + s * py
+
+
+def to_rig_xy(x: float, y: float, s: float, body: float, X: float, Y: float) -> tuple[float, float]:
+    return _rot(((X - x) / s, (Y - y) / s), HEAD, -body)
+
+
+def to_canvas(f: PuppetFrame, pt: tuple[float, float]) -> tuple[float, float]:
+    return to_canvas_xy(f.x, f.y, f.s, f.body, pt)
+
+
+def drawn_head(f: PuppetFrame) -> tuple[float, float]:
+    hx, hy = _head_in_rig(f.tilt, f.body)
+    return f.x + f.s * hx, f.y + f.s * hy
+
+
+head_centre = drawn_head
 
 
 def fit_frame(boxes: list[tuple[float, float, float, float]], work_w: int, work_h: int) -> tuple[Camera, bool]:
@@ -95,7 +126,7 @@ def _puppet(t: Tracklet, cam: Camera, work_w: int, work_h: int, n: int) -> dict:
         tx = HEAD[0] + (hx - cx) * work_w * cam.scale / s * 0.62
         ty = SHOULDER[side][1] + np.where(below > 0, below * 0.13, below * 0.5) / s
         arms[side] = {"tx": tx, "ty": ty, "reach": reach, "fist": curl < 1.6}
-    return {"x": X - s * HEAD[0], "y": Y - s * HEAD[1], "s": s, "tilt": np.clip(roll - body, -18, 18), "body": body,
+    return {"hx": X, "hy": Y, "s": s, "tilt": np.clip(roll - body, -18, 18), "body": body,
             "yaw": _series(t, "yaw"), "e": e, "present": present, "arms": arms}
 
 
@@ -132,8 +163,11 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
             if len(on) and o.value in ("end", "both"):
                 present[on[-1] + 1:] = True
     for pid, r in raw.items():  # hold through long gaps, then smooth positions and arm targets
-        for k in ("x", "y", "s", "tilt"):
+        for k in ("hx", "hy", "s", "tilt"):
             r[k] = one_euro(_hold(r[k], r["present"]))
+        head = [_head_in_rig(t, b) if np.isfinite(t) else HEAD for t, b in zip(r["tilt"], r["body"])]
+        r["x"] = r["hx"] - r["s"] * np.array([h[0] for h in head])   # the drawn head lands on the face
+        r["y"] = r["hy"] - r["s"] * np.array([h[1] for h in head])
         for arm in r["arms"].values():
             arm["tx"], arm["ty"] = one_euro(_hold(arm["tx"], r["present"])), one_euro(_hold(arm["ty"], r["present"]))
 
@@ -150,13 +184,15 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
             if not (np.isfinite(a["s"][i]) and np.isfinite(b["s"][i])):
                 continue
             if c.part == "hand":
-                ax, ay = min(REST.values(), key=lambda p: abs(b["x"][i] + b["s"][i] * p[0] - a["x"][i]))
+                anchor = min(REST.values(), key=lambda p: abs(b["x"][i] + b["s"][i] * p[0] - a["x"][i]))
+            elif c.part == "head":
+                anchor = _rot(ANCHORS["head"], NECK, b["tilt"][i])
             else:
-                ax, ay = ANCHORS[c.part]
-            X, Y = b["x"][i] + b["s"][i] * ax, b["y"][i] + b["s"][i] * ay
+                anchor = ANCHORS[c.part]
+            X, Y = to_canvas_xy(b["x"][i], b["y"][i], b["s"][i], b["body"][i], anchor)
             weight = 1.0 if c.start <= i <= c.end else 1 - (c.start - i if i < c.start else i - c.end) / (CONTACT_EASE + 1)
             contact_w[c.actor][side][i] = max(contact_w[c.actor][side][i], weight)
-            contact_t[c.actor][side][i] = ((X - a["x"][i]) / a["s"][i], (Y - a["y"][i]) / a["s"][i])
+            contact_t[c.actor][side][i] = to_rig_xy(a["x"][i], a["y"][i], a["s"][i], a["body"][i], X, Y)
 
     order = sheet.layer_order or sorted(raw, key=lambda pid: float(np.nanmean(raw[pid]["s"])))
     people = []

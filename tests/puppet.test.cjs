@@ -42,9 +42,9 @@ test('frameSvg is deterministic', () => {
   assert.strictEqual(Puppet.frameSvg(f, 'tee', 1.5), Puppet.frameSvg(f, 'tee', 1.5))
 })
 
-test('transform places, rotates about the feet and breathes', () => {
+test('transform places, leans about the head centre and breathes', () => {
   const t = Puppet.transform({ ...base, x: 10, y: 20, s: 0.5, body: 3 }, 1.0, 2)
-  assert.ok(t.startsWith('translate(10 20) scale(0.5) rotate(3 300 825)'))
+  assert.ok(t.startsWith('translate(10 20) scale(0.5) rotate(3 300 290)'))
 })
 
 test('redrawn arm keeps the view line width', () => {

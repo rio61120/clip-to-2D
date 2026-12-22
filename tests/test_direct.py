@@ -75,3 +75,16 @@ def test_validate_rejects_unknown_person_in_contact(tmp_path):
     validate(d, r)
     assert r.code == 0, r.messages
     assert (d / "shots/S01/suggestions.json").is_file()
+
+
+def test_validate_rejects_active_or_external_svg(tmp_path):
+    from clip2d.direct import svg_problem
+
+    ok = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><defs><linearGradient id="g"/></defs><rect fill="url(#g)" width="9" height="9"/><use href="#g"/></svg>'
+    assert svg_problem(ok) is None
+    for bad in ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><script>alert(1)</script></svg>',
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect onload="x()"/></svg>',
+                '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1 1"><image xlink:href="../keyframes/k1.jpg"/></svg>',
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><foreignObject/></svg>',
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><use href="https://x.example/a.svg#b"/></svg>'):
+        assert svg_problem(bad), bad

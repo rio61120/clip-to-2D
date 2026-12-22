@@ -77,16 +77,35 @@ def scaffold(job_dir: Path) -> None:
             atomic_write_json(folder / "shot.json", sheet.model_dump())
 
 
+ACTIVE_TAGS = {"script", "foreignObject", "image", "iframe", "object", "embed", "audio", "video", "animate", "set"}
+
+
+def svg_problem(text: str) -> str | None:
+    """Agent SVG must be inert and self-contained: no scripts, event handlers, embedded images or outside links."""
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as exc:
+        return f"not valid SVG: {exc}"
+    if not root.tag.endswith("svg") or "viewBox" not in root.attrib:
+        return "needs an <svg> root with a viewBox"
+    for el in root.iter():
+        tag = el.tag.rsplit("}", 1)[-1]
+        if tag in ACTIVE_TAGS:
+            return f"<{tag}> is not allowed (no scripts, images or embedded content)"
+        for name, value in el.attrib.items():
+            local = name.rsplit("}", 1)[-1]
+            if local.lower().startswith("on"):
+                return f"event attribute {local} is not allowed"
+            if local == "href" and not value.startswith("#"):
+                return f"href {value!r} must point inside the file (#id)"
+    return None
+
+
 def _check_svg(path: Path) -> str | None:
     if not path.is_file():
         return f"{path.name} missing: draw the background SVG"
-    try:
-        root = ET.parse(path).getroot()
-    except ET.ParseError as exc:
-        return f"{path.name} is not valid SVG: {exc}"
-    if not root.tag.endswith("svg") or "viewBox" not in root.attrib:
-        return f"{path.name} needs an <svg> root with a viewBox"
-    return None
+    problem = svg_problem(path.read_text(encoding="utf-8"))
+    return f"{path.name}: {problem}" if problem else None
 
 
 def validate(job_dir: Path, r: Result) -> None:
