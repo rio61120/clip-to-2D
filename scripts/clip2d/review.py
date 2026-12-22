@@ -64,16 +64,25 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
     frames = {"source": clip.work.frames, "final": got, "ok": abs(got - clip.work.frames) <= 1}
     if not frames["ok"]:
         r.error(f"final.mp4 has {got} frames, the source has {clip.work.frames}")
-    found = cut_frames(*scene_changes(final), video=final)
-    cuts = []
-    for shot in clip.shots[1:]:
-        near = min(found, key=lambda f: abs(f - shot.start), default=None)
-        delta = None if near is None else near - shot.start
-        cuts.append({"source": shot.start, "final": near, "delta": delta})
+    # Cuts are made by construction (each shot rendered to its exact length, then joined): check the media lengths.
+    cuts, offset = [], 0
+    for prev, shot in zip(clip.shots, clip.shots[1:]):
+        media = job_dir / "media" / f"{prev.id}.mp4"
+        if not media.is_file():
+            cuts.append({"source": shot.start, "final": None, "delta": None})
+            r.error(f"cannot check the cut at frame {shot.start}: {media.name} missing, run render")
+            offset = None
+            continue
+        offset = None if offset is None else offset + count_frames(media)
+        delta = None if offset is None else offset - shot.start
+        cuts.append({"source": shot.start, "final": offset, "delta": delta})
         if delta is None or abs(delta) > 1:
-            r.error(f"cut at source frame {shot.start} is {'missing' if delta is None else f'{delta:+d} frames off'} in final.mp4")
-    for extra in sorted(set(found) - {c["final"] for c in cuts}):
-        r.review(f"final.mp4 has a cut at frame {extra} that the source does not have")
+            r.error(f"cut at source frame {shot.start} lands at {offset} in final.mp4")
+    # Re-detection is only a hint: shots that share a drawn set may change too little to score as a cut.
+    found = cut_frames(*scene_changes(final), fps=30)
+    expected = {c["source"] for c in cuts}
+    for extra in sorted(f for f in found if all(abs(f - e) > 1 for e in expected)):
+        r.review(f"final.mp4 looks like it cuts at frame {extra}, where the source does not")
     still, light = look(final)
     if still > STILL_LIMIT:
         r.review(f"still_ratio {still} over {STILL_LIMIT}: the animation freezes")

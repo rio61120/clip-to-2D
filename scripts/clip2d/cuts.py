@@ -47,6 +47,8 @@ def _frame_hist(video: Path, t: float):
 
     raw = run(["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{max(t, 0):.3f}", "-i", str(video), "-frames:v", "1",
                "-vf", "scale=64:112", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], "histogram frame").stdout
+    if len(raw) < 64 * 112 * 3:
+        return None
     hsv = cv2.cvtColor(np.frombuffer(raw, np.uint8).reshape(112, 64, 3), cv2.COLOR_BGR2HSV)
     hist = cv2.calcHist([hsv], [0, 1], None, [30, 32], [0, 180, 0, 256])
     return cv2.normalize(hist, hist)
@@ -56,7 +58,10 @@ def histogram_similarity(video: Path, t: float) -> float:
     """Colour-histogram correlation of the frames HIST_SPAN_S before and after t: ~1 same scene (zoom, pan), low for a cut."""
     import cv2
 
-    return float(cv2.compareHist(_frame_hist(video, t - HIST_SPAN_S), _frame_hist(video, t + HIST_SPAN_S), cv2.HISTCMP_CORREL))
+    before, after = _frame_hist(video, t - HIST_SPAN_S), _frame_hist(video, t + HIST_SPAN_S)
+    if before is None or after is None:  # past the end of the video: not enough evidence for a cut
+        return 1.0
+    return float(cv2.compareHist(before, after, cv2.HISTCMP_CORREL))
 
 
 def cut_frames(sampled: list[tuple[float, float]], every: list[tuple[float, float]], fps: int = 30,
@@ -79,5 +84,5 @@ def cut_frames(sampled: list[tuple[float, float]], every: list[tuple[float, floa
         t = max(precise, key=lambda x: x[1])[0] if precise else max(g, key=lambda x: x[1])[0]
         if video is not None and score < SURE_SCORE and histogram_similarity(video, t) >= HIST_CUT_BELOW:
             continue
-        out.append(int(math.floor(math.floor(t * 1000 + 1e-6) / 1000 * fps + 1e-6)))
+        out.append(int(round(t * fps)))  # pts_time is printed with 6 significant digits; the work copy has exact frame times
     return sorted(set(out))

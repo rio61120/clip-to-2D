@@ -38,3 +38,15 @@ def test_cut_between_samples_is_placed_by_the_every_frame_branch(tmp_path):
     clip = colors(tmp_path / "c.mp4", [("red", 1.1), ("blue", 0.9)])
     cuts = cut_frames(*scene_changes(clip), fps=30, video=clip)
     assert len(cuts) == 1 and abs(cuts[0] - 33) <= 1
+
+
+def test_cut_on_frame_not_divisible_by_three(tmp_path):
+    clip = colors(tmp_path / "c.mp4", [("red", 61 / 30), ("blue", 1.0)])
+    assert cut_frames(*scene_changes(clip), fps=30, video=clip) == [61]
+
+
+def test_weak_candidate_in_the_last_quarter_second_does_not_crash(tmp_path):
+    from clip2d.cuts import histogram_similarity
+
+    clip = colors(tmp_path / "c.mp4", [("red", 1.0)])
+    assert histogram_similarity(clip, 0.95) == 1.0

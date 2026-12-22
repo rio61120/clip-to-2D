@@ -31,5 +31,17 @@ def parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from pydantic import ValidationError
+
+    from clip2d.ffmpeg import FFmpegError
+    from clip2d.result import Result
+    from clip2d.schemas import SchemaVersionError
+
     args = parser().parse_args(argv)
-    return COMMANDS[args.cmd][1](args)
+    try:
+        return COMMANDS[args.cmd][1](args)
+    except (SchemaVersionError, FFmpegError, FileNotFoundError, ValidationError, ValueError, RuntimeError) as exc:
+        r = Result(args.cmd, getattr(args, "job_id", None))
+        first = str(exc).strip().splitlines()[0] if str(exc).strip() else type(exc).__name__
+        r.error(f"{type(exc).__name__}: {first}")
+        return r.emit(args.json)

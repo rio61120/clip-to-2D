@@ -39,3 +39,13 @@ def test_atomic_write_roundtrip(tmp_path):
     assert read_json(path) == {"name": "Mận"}
     assert "Mận" in path.read_text(encoding="utf-8")
     assert not list(path.parent.glob("*.tmp"))
+
+
+def test_stage_errors_keep_the_exit_code_contract(tmp_path, capsys):
+    from clip2d.workspace import Workspace
+
+    ws = Workspace(tmp_path)
+    job_id, d = ws.new_job("x.mp4")
+    atomic_write_json(d / "clip.json", {"schema_version": 9})
+    assert main(["--workspace", str(tmp_path), "--json", "track", job_id]) == 30
+    assert "rerun intake" in capsys.readouterr().out

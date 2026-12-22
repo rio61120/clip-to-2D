@@ -10,9 +10,13 @@ from test_render import job
 from test_tracklets import face, frames
 
 
-def setup(tmp_path, final_spans, work_spans=(("red", 1.0), ("blue", 1.0)), shots=(("S01", 0, 30), ("S02", 30, 60))):
+def setup(tmp_path, final_spans, work_spans=(("red", 1.0), ("blue", 1.0)), shots=(("S01", 0, 30), ("S02", 30, 60)), media=True):
     ws, d = job(tmp_path, shots=shots)
     (d / "source").mkdir()
+    if media:
+        (d / "media").mkdir()
+        for s, a, b in shots:
+            colors(d / "media" / f"{s}.mp4", [("gray", (b - a) / 30)], size="720x1280")
     colors(d / "source/work.mp4", list(work_spans), size="720x1280")
     colors(d / "final.mp4", list(final_spans), size="720x1280")
     for s, a, b in shots:
@@ -25,6 +29,8 @@ def setup(tmp_path, final_spans, work_spans=(("red", 1.0), ("blue", 1.0)), shots
 
 def test_cut_mismatch_fails(tmp_path):
     ws, d = setup(tmp_path, final_spans=(("red", 1.1), ("blue", 0.9)))
+    colors(d / "media/S01.mp4", [("gray", 1.1)], size="720x1280")
+    colors(d / "media/S02.mp4", [("gray", 0.9)], size="720x1280")
     r = Result("review")
     review.run(d, ws, r)
     assert r.code == 30 and any("cut" in m["msg"] for m in r.messages)
@@ -85,3 +91,14 @@ def test_late_entry_with_extend_is_not_reported(tmp_path):
     r = Result("review")
     review.run(d, ws, r)
     assert not any("appears at frame" in m["msg"] for m in r.messages)
+
+
+def test_cuts_are_checked_by_construction_not_redetection(tmp_path):
+    """Two shots on the same background: re-detection sees no cut, but the shot media add up exactly."""
+    ws, d = setup(tmp_path, final_spans=(("red", 2.0),))
+    colors(d / "media/S01.mp4", [("red", 1.0)], size="720x1280")
+    colors(d / "media/S02.mp4", [("red", 1.0)], size="720x1280")
+    r = Result("review")
+    review.run(d, ws, r)
+    report = read_json(d / "review/report.json")
+    assert r.code < 30 and report["cuts"] == [{"source": 30, "final": 30, "delta": 0}]
