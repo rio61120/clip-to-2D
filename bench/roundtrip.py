@@ -1,0 +1,73 @@
+"""Round-trip for the retarget → render half: a synthetic track with a known head path is retargeted and
+rendered, then the head is found again in the video (largest white blob) and compared with the path.
+
+Usage: python -I bench/roundtrip.py [tools_dir]     (needs the installed runtime: HyperFrames + Chrome)
+The head blob's centroid is not the rig's head centre, so the check is on motion: after removing the
+offset measured on frame 0, every sampled frame must be within TOL_PX.
+"""
+from __future__ import annotations
+
+import math
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE.parent / "scripts"), str(HERE.parent / "tests")]
+# Life.body breathes (≤1% scale) and sways (±0.7°) about the feet on purpose; with the head ~535 rig units
+# above the feet at s≈0.9 that alone moves the head up to ~12 px, so the limit sits there.
+TOL_PX = 12.0
+N = 60
+
+
+def main() -> None:
+    import cv2
+    import numpy as np
+
+    from clip2d.ffmpeg import read_frames
+    from clip2d.jsonio import atomic_write_json
+    from clip2d.render import build_scene, render_shot
+    from clip2d.retarget import head_centre, retarget_shot
+    from clip2d.schemas import Cast, ShotSheet
+    from clip2d.tracklets import build_track
+    from clip2d.workspace import Workspace
+    from test_tracklets import face
+
+    tools = (Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent.parent / "workspace" / "clip2d" / "tools").resolve()
+    root = Path(tempfile.mkdtemp(prefix="clip2d-roundtrip-"))
+    (root / "tools").symlink_to(tools)
+    ws = Workspace(root)
+    try:
+        _, d = ws.new_job("synthetic")
+        path = [(0.45 + 0.12 * math.cos(2 * math.pi * i / N), 0.42 + 0.06 * math.sin(2 * math.pi * i / N)) for i in range(N)]
+        track = build_track("S01", [{"faces": [face(x, y, w=0.35)], "hands": [], "bodies": []} for x, y in path])
+        cast = Cast.model_validate({"schema_version": 1, "people": [
+            {"id": "P1", "outfit": "base", "color_lab": [50, 0, 0], "tracklets": {"S01": "T1"}, "crop": "c.jpg"}]})
+        folder = d / "shots" / "S01"
+        sheet = ShotSheet.model_validate({"shot": "S01", "set_id": "x", "background": {"svg": "shots/S01/bg.svg", "description": "flat"}})
+        params = retarget_shot(track, sheet, cast, 720, 1280)
+        atomic_write_json(folder / "shot.json", sheet.model_dump())
+        atomic_write_json(folder / "params.json", params.model_dump())
+        (folder / "bg.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><rect width="720" height="1280" fill="#5a8fd0"/></svg>')
+        out = render_shot(build_scene(d, ws, "S01"), d / "media" / "S01.mp4", N, ws)
+        sample = list(range(0, N, 5))
+        frames = read_frames(out, sample, 720, 1280)
+        found = []
+        for i in sample:
+            white = (frames[i].min(axis=2) > 235).astype(np.uint8)
+            n, labels, stats, cents = cv2.connectedComponentsWithStats(white)
+            k = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+            found.append(cents[k])
+        expected = [head_centre(params.people[0].frames[i]) for i in sample]
+        off = np.array(found[0]) - np.array(expected[0])
+        errors = [float(np.hypot(*(np.array(f) - np.array(e) - off))) for f, e in zip(found, expected)]
+        worst = max(errors)
+        print(f"roundtrip: {len(sample)} frames, worst {worst:.2f} px (limit {TOL_PX})", "PASS" if worst <= TOL_PX else "FAIL")
+        sys.exit(0 if worst <= TOL_PX else 1)
+    finally:
+        shutil.rmtree(root)
+
+
+if __name__ == "__main__":
+    main()

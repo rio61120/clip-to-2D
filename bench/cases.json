@@ -1,0 +1,15 @@
+[
+ {
+  "id": "tiktok-uynh-uych",
+  "file": "clips/tiktok-uynh-uych.mp4",
+  "url": "https://www.tiktok.com/@binhtubi_/video/7716517983408999681",
+  "fps": 30,
+  "cuts": [],
+  "events": [
+   {"kind": "contact", "person": 1, "target": 0, "part": "shoulder_right", "start": 105, "end": 130},
+   {"kind": "contact", "person": 1, "target": 0, "part": "chest", "start": 165, "end": 285},
+   {"kind": "squint", "person": 0, "start": 381, "end": 420},
+   {"kind": "eye_roll", "person": 0, "start": 429, "end": 441}
+  ]
+ }
+]
