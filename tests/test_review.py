@@ -59,7 +59,19 @@ def test_compare_is_side_by_side_and_missing_listed(tmp_path):
     info = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(d / "review/compare.mp4")],
                                      capture_output=True, text=True).stdout)["streams"]
     assert [(s["codec_type"], s.get("width"), s.get("height")) for s in info] == [("video", 1440, 1280)]
-    assert {"shot": "S01", "person": "P1", "start": 10, "end": 21} in read_json(d / "review/report.json")["missing"]
+    assert {"shot": "S01", "person": "P1", "start": 10, "end": 21} not in read_json(d / "review/report.json")["missing"]  # held
+
+
+def test_long_gap_between_tracklets_is_flagged(tmp_path):
+    ws, d = setup(tmp_path, final_spans=(("red", 3.0),), work_spans=(("red", 3.0),), shots=(("S01", 0, 90),))
+    det = frames(90, lambda i: {"faces": [] if 10 <= i < 60 else [face(0.5)], "hands": [], "bodies": []})
+    track = build_track("S01", det)
+    atomic_write_json(d / "shots/S01/track.json", track.model_dump())
+    atomic_write_json(d / "cast.json", {"schema_version": 1, "people": [
+        {"id": "P1", "character": "teo", "color_lab": [50, 0, 0], "tracklets": {"S01": [t.id for t in track.people]}, "crop": "c.jpg"}]})
+    r = Result("review")
+    review.run(d, ws, r)
+    assert any("not drawn from frame 10 to 59" in m["msg"] for m in r.messages)
 
 
 def test_finish_refuses_unwatched(tmp_path):

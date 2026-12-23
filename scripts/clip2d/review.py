@@ -11,6 +11,7 @@ from clip2d.direct import people_in_shot
 from clip2d.ffmpeg import count_frames, run as ff
 from clip2d.jsonio import atomic_write_json, read_json
 from clip2d.result import Result
+from clip2d.retarget import BRIDGE
 from clip2d.schemas import Cast, Clip, Params, Review, ShotSheet, Track, load
 from clip2d.workspace import Workspace
 
@@ -113,7 +114,7 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
                 if sp[-1][1] < track.frames - 1 and "end" not in extended.get(who, ()):
                     r.review(f"{who} leaves at frame {sp[-1][1]} of {shot.id}: if they stay in the clip, add an `extend` override with value end")
                 for (_, a_end), (b_start, _) in zip(sp, sp[1:]):
-                    if b_start > a_end + 1:
+                    if b_start - a_end - 1 > BRIDGE:   # shorter gaps are held by retarget
                         missing.append({"shot": shot.id, "person": who, "start": a_end + 1, "end": b_start - 1})
                         r.review(f"{who} is not drawn from frame {a_end + 1} to {b_start - 1} of {shot.id}: "
                                  "right if they left the frame; otherwise the detector lost them")
