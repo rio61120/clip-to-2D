@@ -196,11 +196,16 @@ def test_no_camera_means_no_path():
     assert p.camera_path is None
 
 
-def test_camera_holds_where_anchor_missing():
+def test_camera_keeps_moving_where_the_anchor_is_not_detected_yet():
+    """The clip opens closer than the detector can see the anchor's face: the zoom-out runs on through those frames
+    instead of freezing and then jerking into motion."""
     t = _zoom_out(start=15)
     extend = {"person": "P1", "start": 0, "end": 0, "field": "extend", "value": "start", "reason": "there from frame 0"}
-    p = retarget_shot(t, sheet(camera={"anchor": "P1"}, overrides=[extend]), cast_for("teo", "ty"), 720, 1280)
-    assert all(abs(k.k - p.camera_path[15].k) < 0.03 for k in p.camera_path[:15])
+    path = retarget_shot(t, sheet(camera={"anchor": "P1"}, overrides=[extend]), cast_for("teo", "ty"), 720, 1280).camera_path
+    k = [c.k for c in path]
+    assert k[0] > k[15] + 0.03                       # closer still at the start (15 frames of a 0.0035/frame zoom)
+    steps = [k[i] - k[i + 1] for i in range(5, 30)]
+    assert max(steps) - min(steps) < 0.01            # no freeze-then-jerk around frame 15
 
 
 def _pan(n=120):

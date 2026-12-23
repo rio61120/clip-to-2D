@@ -87,6 +87,24 @@ def _fill_nearest(v: np.ndarray) -> np.ndarray:
     return np.interp(np.arange(len(v)), ok, v[ok], left=v[ok[0]], right=v[ok[-1]])
 
 
+def _extrapolate(values: np.ndarray, seen: np.ndarray, present: np.ndarray, fit: int = 10, reach: int = 30) -> np.ndarray:
+    """Hold inner gaps; before the first and after the last detection, run on at the trend of the nearest `fit`
+    detected frames for up to `reach` frames (a shot that opens too close for the detector keeps zooming)."""
+    out = _hold(np.where(seen, values, np.nan), present)
+    idx = np.flatnonzero(seen & np.isfinite(values))
+    if len(idx) < 2:
+        return out
+    a, b = idx[0], idx[-1]
+    head, tail = idx[:fit], idx[-fit:]
+    lead, trail = np.polyfit(head, values[head], 1)[0], np.polyfit(tail, values[tail], 1)[0]
+    for i in np.flatnonzero(present):
+        if i < a:
+            out[i] = values[a] + lead * max(i - a, -reach)
+        elif i > b:
+            out[i] = values[b] + trail * min(i - b, reach)
+    return out
+
+
 def _camera_path(anchor: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """The anchor stands still, so their apparent zoom and drift is the camera. World = canvas at the frame where the
     anchor looks smallest (widest view), so the camera mostly zooms in; where it pans past that view the set is drawn
@@ -247,6 +265,9 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
         pid = owner[t.id]
         parts.setdefault(pid, []).append(_puppet(t, cam, work_w, work_h, n, (baselines or {}).get(pid)))
     raw = {pid: _merge(ps) for pid, ps in parts.items()}
+    anchor = sheet.camera.anchor if sheet.camera else None
+    for r in raw.values():
+        r["seen"] = r["present"].copy()   # detected frames, before bridging and extend overrides
     for r in raw.values():
         on = np.flatnonzero(r["present"])
         for a, b in zip(on[:-1], on[1:]):
@@ -261,9 +282,13 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
                 present[:on[0]] = True
             if len(on) and o.value in ("end", "both"):
                 present[on[-1] + 1:] = True
-    for r in raw.values():  # hold through long gaps, then smooth positions
+    for pid, r in raw.items():  # hold through gaps, then smooth positions; the camera anchor runs on instead
         for k in ("hx", "hy", "s", "tilt"):
-            r[k] = one_euro(_hold(r[k], r["present"]))
+            if pid == anchor and k != "tilt":
+                v = _extrapolate(np.log(r[k]) if k == "s" else r[k], r["seen"], r["present"])
+                r[k] = one_euro(np.exp(v) if k == "s" else v)
+            else:
+                r[k] = one_euro(_hold(r[k], r["present"]))
     for pid, r in raw.items():
         lean = _lean(pid, raw, [o for o in sheet.overrides if o.person == pid and o.field == "lean"], n)
         r["body"] = r["body"] + lean          # no shoulders where it leans, so the measured lean there is 0
@@ -298,9 +323,13 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
             contact_w[c.actor][side][i] = max(contact_w[c.actor][side][i], weight)
             contact_t[c.actor][side][i] = to_rig_xy(a["x"][i], a["y"][i], a["s"][i], a["body"][i], X, Y)
 
-    anchor = sheet.camera.anchor if sheet.camera else None
     k, ox, oy = _camera_path(raw[anchor]) if anchor in raw else (np.ones(n), np.zeros(n), np.zeros(n))
     order = sheet.layer_order or sorted(raw, key=lambda pid: float(np.nanmean(raw[pid]["s"])))
+    for pid, r in raw.items():  # world placement; with a moving camera, undetected frames hold the world position
+        r["wx"], r["wy"], r["ws"] = (r["x"] - ox) / k, (r["y"] - oy) / k, r["s"] / k
+        if anchor in raw and pid != anchor:
+            for key in ("wx", "wy", "ws"):
+                r[key] = _hold(np.where(r["seen"], r[key], np.nan), r["present"])
     people = []
     for pid, r in raw.items():
         e, frames, view = r["e"], [], "front"
@@ -344,8 +373,7 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
                 dist = math.hypot(tx - SHOULDER[side][0], ty - SHOULDER[side][1])
                 arms[side] = Arm(tx=round(float(tx), 2), ty=round(float(ty), 2), hand="fist" if fist else "open",
                                  stretch=round(max(1.0, dist / ARM_REACH), 3))
-            frames.append(PuppetFrame(x=round(float((r["x"][i] - ox[i]) / k[i]), 2), y=round(float((r["y"][i] - oy[i]) / k[i]), 2),
-                                      s=round(float(r["s"][i] / k[i]), 4),
+            frames.append(PuppetFrame(x=round(float(r["wx"][i]), 2), y=round(float(r["wy"][i]), 2), s=round(float(r["ws"][i]), 4),
                                       tilt=round(float(r["tilt"][i]), 2), body=round(float(r["body"][i]), 2), view=view, face=face,
                                       mouth=mouth, blink=bool(e["closed"][i]), roll_eyes=round(float(e["roll"][i]), 3),
                                       arm_l=arms.get("l"), arm_r=arms.get("r"), z=order.index(pid) if pid in order else 0))
