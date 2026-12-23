@@ -158,7 +158,9 @@ def retarget_cmd(args: argparse.Namespace) -> int:
 
 def _render_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("job_id")
-    p.add_argument("--shot", help="render one shot only (no assembly)")
+    g = p.add_mutually_exclusive_group()  # one shot is never assembled, so it has nowhere to put the sound
+    g.add_argument("--shot", help="render one shot only (no assembly)")
+    g.add_argument("--sound", action="store_true", help="put the clip's own sound into final.mp4")
 
 
 @command("render", _render_args)
@@ -167,7 +169,7 @@ def render_cmd(args: argparse.Namespace) -> int:
 
     ws, r, d = _job(args, "render")
     if d:
-        render.run(d, ws, r, only=args.shot)
+        render.run(d, ws, r, only=args.shot, sound=args.sound)
     return r.emit(args.json)
 
 

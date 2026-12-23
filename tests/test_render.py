@@ -1,11 +1,13 @@
 import json
+import subprocess
 
 import pytest
 
 from clip2d import render
 from clip2d.jsonio import atomic_write_json
+from clip2d.result import Result
 from clip2d.workspace import Workspace
-from media import colors, frame_count
+from media import colors, ff, frame_count
 
 BG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><rect id="wall" width="720" height="1280" fill="#ffe1b8"/></svg>'
 
@@ -78,6 +80,56 @@ def test_assemble_frame_total(tmp_path):
     streams = json.loads(__import__("subprocess").run(["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(out)],
                                                       capture_output=True, text=True).stdout)["streams"]
     assert [s["codec_type"] for s in streams] == ["video"]
+
+
+def _streams(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(path)], capture_output=True, text=True, check=True)
+    return {s["codec_type"]: s for s in json.loads(out.stdout)["streams"]}
+
+
+def _ready(tmp_path, monkeypatch, sound_s=None):
+    """An approved 1 s job whose source has `sound_s` seconds of sound (None: no audio track)."""
+    ws, d = job(tmp_path)
+    monkeypatch.setattr(render, "require_approval", lambda *_: True)
+    (d / "source").mkdir(exist_ok=True)
+    clip = colors(tmp_path / "clip.mp4", [("green", 1.0)])
+    if sound_s is None:
+        clip.rename(d / "source/orig.mp4")
+    else:
+        ff("-i", str(clip), "-f", "lavfi", "-i", f"sine=d={sound_s}", "-c:v", "copy", "-c:a", "aac", str(d / "source/orig.mp4"))
+    calls = []
+
+    def runner(scene, out, ws_):
+        calls.append(out)
+        colors(out, [("red", 1.0)], size="720x1280")
+
+    return ws, d, runner, calls
+
+
+@pytest.mark.parametrize("sound_s", [0.5, 3.0])
+def test_sound_goes_into_final_without_changing_its_length(tmp_path, monkeypatch, sound_s):
+    ws, d, runner, _ = _ready(tmp_path, monkeypatch, sound_s)
+    r = Result("render")
+    render.run(d, ws, r, runner=runner, sound=True)
+    assert r.code == 0, r.messages
+    streams = _streams(d / "final.mp4")
+    assert set(streams) == {"video", "audio"} and frame_count(d / "final.mp4") == 30
+    assert float(streams["audio"]["duration"]) == pytest.approx(min(sound_s, 1.0), abs=0.05)
+
+
+def test_final_is_silent_unless_asked_and_adding_sound_reuses_the_shots(tmp_path, monkeypatch):
+    ws, d, runner, calls = _ready(tmp_path, monkeypatch, 1.0)
+    render.run(d, ws, Result("render"), runner=runner)
+    assert set(_streams(d / "final.mp4")) == {"video"}
+    render.run(d, ws, Result("render"), runner=runner, sound=True)
+    assert set(_streams(d / "final.mp4")) == {"video", "audio"} and len(calls) == 1
+
+
+def test_sound_from_a_mute_clip_stops_before_rendering(tmp_path, monkeypatch):
+    ws, d, runner, calls = _ready(tmp_path, monkeypatch)
+    r = Result("render")
+    render.run(d, ws, r, runner=runner, sound=True)
+    assert r.code == 30 and "no sound" in r.messages[0]["msg"] and not calls
 
 
 def test_params_json_cannot_close_the_script_tag(tmp_path):

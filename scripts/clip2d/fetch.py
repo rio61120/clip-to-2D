@@ -34,13 +34,13 @@ def download(url: str, dest_dir: Path, cookies: Path | None = None, cafile: str 
     dest_dir.mkdir(parents=True, exist_ok=True)
     if cafile:
         os.environ.setdefault("SSL_CERT_FILE", cafile)
-    opts = {"format": "bv*/b", "outtmpl": str(dest_dir / "orig.%(ext)s"), "quiet": True, "no_warnings": True, "noprogress": True,
+    opts = {"format": "bv*+ba/b/bv*", "outtmpl": str(dest_dir / "orig.%(ext)s"), "quiet": True, "no_warnings": True, "noprogress": True,
             "noplaylist": True, "compat_opts": {"no-certifi"}}
     if cookies:
         opts["cookiefile"] = str(cookies)
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(url, download=True)
-            return Path(ydl.prepare_filename(info))
+            return Path(info["requested_downloads"][0]["filepath"])  # after merging, the extension can change
     except yt_dlp.utils.DownloadError as exc:
         raise explain(str(exc), cookies is not None) from exc

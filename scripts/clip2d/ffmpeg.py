@@ -22,6 +22,11 @@ def count_frames(path) -> int:
     return int(out.stdout.decode().strip())
 
 
+def has_audio(path) -> bool:
+    out = run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", str(path)], "audio check")
+    return bool(out.stdout.strip())
+
+
 def read_frames(path, indices: list[int], width: int, height: int) -> dict:
     """RGB arrays (height, width, 3) of the given frame numbers of a constant-rate video."""
     import numpy as np
