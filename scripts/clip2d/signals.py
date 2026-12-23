@@ -1,8 +1,8 @@
 """Per-person expression signals, thresholds relative to that person's own resting face, and smoothing.
 
 `stabilize_eyes` follows Kalidokit's stabilizeBlink (https://github.com/yeemachine/kalidokit, MIT).
-Constants were tuned on the labeled test TikTok (see bench/cases.json): the eye roll at 14.3–14.7 s shows
-eyeLookUp 0.42–0.53 against a 0.12 resting level, while the glances at 1.1 s and 4.5 s stay under 0.28.
+Constants were tuned on one real handheld clip: an eye roll shows
+eyeLookUp 0.42–0.53 against a 0.12 resting level, while mere glances stay under 0.28.
 """
 from __future__ import annotations
 

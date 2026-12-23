@@ -2,7 +2,7 @@
 
 Eye openness, pupil position and mouth shapes re-implement the formulas of Kalidokit
 (https://github.com/yeemachine/kalidokit, MIT, by yeemachine) in Python. Roll and yaw keep the spike's
-formulas, which were checked on the test TikTok.
+formulas, which were checked on a real handheld clip.
 """
 from __future__ import annotations
 
