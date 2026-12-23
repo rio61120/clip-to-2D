@@ -184,6 +184,7 @@ def validate(job_dir: Path, r: Result) -> None:
             r.error(f"{shot.id}: describe the background in shot.json")
         present = set(people_in_shot(cast, shot.id).values())
         frames = shot.end - shot.start
+        from clip2d.retarget import STILL, standing   # retarget imports this module
         for item in [*sheet.contacts, *sheet.overrides]:
             names = [item.actor, item.target] if isinstance(item, Contact) else [item.person]
             for name in names:
@@ -191,6 +192,14 @@ def validate(job_dir: Path, r: Result) -> None:
                     r.error(f"{shot.id}: {name} is not in this shot (present: {sorted(present)})")
             if not 0 <= item.start <= item.end < frames:
                 r.error(f"{shot.id}: frames {item.start}-{item.end} outside 0-{frames - 1}")
+            if getattr(item, "field", None) == "still" and item.value not in STILL:
+                r.error(f"{shot.id}: still for {item.person} must be one of {', '.join(STILL)}")
+            if getattr(item, "field", None) == "stand" and not any(o.field == "still" and o.person == item.person for o in sheet.overrides):
+                r.error(f"{shot.id}: stand for {item.person} needs a still override too")
+            if getattr(item, "field", None) == "stand" and standing(item.value) is None:
+                r.error(f"{shot.id}: stand for {item.person} must be 'x floor height' in canvas pixels, height 200-1280")
+            if getattr(item, "field", None) == "arms_down" and item.value not in ("left", "right", "both"):
+                r.error(f"{shot.id}: arms_down for {item.person} must be left, right or both (screen sides)")
             if getattr(item, "field", None) == "lean" and not _angle(item.value):
                 r.error(f"{shot.id}: lean for {item.person} must be degrees between -30 and 30 (negative leans toward screen-left)")
         if sheet.camera and sheet.camera.anchor and sheet.camera.anchor not in present:

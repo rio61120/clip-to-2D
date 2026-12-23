@@ -275,3 +275,60 @@ def test_camera_path_survives_contacts():
     contact = {"start": 40, "end": 60, "actor": "P2", "hand": "auto", "target": "P1", "part": "chest"}
     p = retarget_shot(_zoom_out(), sheet(camera={"anchor": "P1"}, contacts=[contact]), cast_for("teo", "beou"), 720, 1280)
     assert p.camera_path is not None
+
+
+def _still(value="mumble", **extra):
+    over = {"person": "P2", "start": 0, "end": 119, "field": "still", "value": value, "reason": "the owner wants him to only mutter"}
+    return sheet(camera={"anchor": "P1", **extra}, overrides=[over],
+                 contacts=[{"start": 30, "end": 60, "actor": "P2", "hand": "left", "target": "P1", "part": "chest"}])
+
+
+def test_still_person_only_moves_the_mouth():
+    p = retarget_shot(_zoom_out(), _still(), cast_for("teo", "ongcoc"), 720, 1280)
+    frames_ = p.people[1].frames
+    assert all(f is not None and f.still for f in frames_)
+    assert len({f.model_copy(update={"mouth": "auto"}).model_dump_json() for f in frames_}) == 1   # contact, blink, lean, tilt: all gone
+    f = frames_[0]
+    assert f.tilt == 0 and f.body == 0 and f.arm_l is None and f.arm_r is None and not f.blink
+    mouths = [q.mouth for q in frames_]
+    changes = sum(a != b for a, b in zip(mouths, mouths[1:]))
+    assert len(set(mouths)) >= 3 and 12 <= changes <= 40 and "a" not in mouths      # 4 s of small mouths, no shouting, no flicker
+    assert not any(q.still for q in p.people[0].frames)
+    clip = retarget_shot(_zoom_out(), _still("clip"), cast_for("teo", "ongcoc"), 720, 1280).people[1].frames
+    assert [q.mouth for q in clip] == [q.mouth for q in retarget_shot(_zoom_out(), sheet(camera={"anchor": "P1"}), cast_for("teo", "ongcoc"), 720, 1280).people[1].frames]
+
+
+def test_camera_settles_and_then_never_moves():
+    path = retarget_shot(_zoom_out(), _still(settle=60), cast_for("teo", "ongcoc"), 720, 1280).camera_path
+    free = retarget_shot(_zoom_out(), _still(), cast_for("teo", "ongcoc"), 720, 1280).camera_path
+    assert path[0] == free[0] and {(c.k, c.x, c.y) for c in path[60:]} == {(1.0, 0.0, 0.0)}
+    k = [c.k for c in path[:61]]
+    assert all(a >= b - 1e-6 for a, b in zip(k, k[1:]))
+
+
+def test_arms_down_marks_the_frames_it_covers():
+    t = build_track("S01", frames(40, lambda i: {"faces": [face(0.5)], "hands": [], "bodies": []}))
+    over = {"person": "P1", "start": 10, "end": 39, "field": "arms_down", "value": "right", "reason": "the raised finger hides a face"}
+    f = retarget_shot(t, sheet(overrides=[over]), cast_for("teo"), 720, 1280).people[0].frames
+    assert f[5].down == "" and f[20].down == "r"
+
+
+def test_nodder_and_gesturer_stand_where_told_and_move_one_thing():
+    stand = {"person": "P2", "start": 0, "end": 119, "field": "stand", "value": "500 1180 760", "reason": "both on the floor"}
+    for value in ("nod", "hands"):
+        sheet = _still(value)
+        sheet.overrides.append(type(sheet.overrides[0])(**stand))
+        fr = retarget_shot(_zoom_out(), sheet, cast_for("teo", "ongcoc"), 720, 1280).people[1].frames
+        assert len({(f.x, f.y, f.s, f.tilt, f.body, f.view, f.face, f.mouth, f.blink) for f in fr}) == 1
+        s = fr[0].s
+        assert abs(fr[0].x + s * 300 - 500) < 1 and abs(fr[0].y + s * 1142.9 - 1180) < 1
+        assert (max(f.nod for f in fr) > 0.9) == (value == "nod") and (max(f.lid_r for f in fr) == 1) == (value == "nod")
+        assert (len({f.swing.f for f in fr if f.swing}) > 20) == (value == "hands")
+
+
+def test_whisperer_never_stops_talking_and_keeps_a_hand_at_the_mouth():
+    fr = retarget_shot(_zoom_out(), _still("whisper"), cast_for("teo", "ongcoc"), 720, 1280).people[1].frames
+    closed = "".join("x" if f.mouth == "auto" else " " for f in fr).split()
+    assert max(map(len, closed)) <= 2 and len({f.mouth for f in fr}) == 6
+    assert all(f.swing and 110 < f.swing.f < 150 for f in fr)
+    assert len({(f.x, f.y, f.s, f.tilt, f.body) for f in fr}) == 1

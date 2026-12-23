@@ -9,8 +9,8 @@ from pathlib import Path
 import numpy as np
 
 from clip2d.ffmpeg import read_frames
-from clip2d.jsonio import atomic_write_json, file_sha
-from clip2d.paths import ASSETS
+from clip2d.jsonio import atomic_write_json, digest, file_sha
+from clip2d.paths import ASSETS, TOON_RUNTIME
 from clip2d.result import Result
 from clip2d.schemas import Cast, Clip, Track, load
 from clip2d.workspace import Workspace, approval_state
@@ -83,7 +83,7 @@ CHARACTER_NAMES = {"teo": "Tèo (vai chính)", "batam": "Bà Tám", "beou": "Bé
 
 
 def assign_characters(presence: dict[str, float]) -> dict[str, str]:
-    """The most present person is Tèo; the others follow by presence as Tý Lầy, Anh Cường, Bé Na, Bà Tư (cycling)."""
+    """The most present person is Tèo; the others follow by presence through SUPPORTING (cycling)."""
     ranked = sorted(presence, key=lambda pid: -presence[pid])
     return {pid: "teo" if k == 0 else SUPPORTING[(k - 1) % len(SUPPORTING)] for k, pid in enumerate(ranked)}
 
@@ -106,8 +106,8 @@ def sheet_font(size: int):
 
 
 def _portrait(ws: Workspace, cid: str) -> Path | None:
-    rig = ASSETS / "toon" / "toon-art.js"
-    out = ws.tools / "cache" / "toon" / f"{cid}-{file_sha(rig)[:12]}.png"   # a new look never reuses an old portrait
+    look = digest([file_sha(p) for p in TOON_RUNTIME])[:12]
+    out = ws.tools / "cache" / "toon" / f"{cid}-{look}.png"   # a new look never reuses an old portrait
     if out.is_file():
         return out
     modules = ws.tools / "hf" / "node_modules"

@@ -166,13 +166,16 @@ class Override(Strict):
     person: str = Field(pattern=PERSON)
     start: int
     end: int
-    field: Literal["face", "mouth", "view", "hidden", "extend", "lean"]  # extend: "start" | "end" | "both"; lean: degrees
+    field: Literal["face", "mouth", "view", "hidden", "extend", "lean", "still", "arms_down", "stand"]
+    # extend: "start" | "end" | "both"; lean: degrees; still: "mumble" | "clip" | "nod" | "hands" | "whisper" (what moves); arms_down: "left" | "right" | "both" (screen sides)
+    # stand: "x floor height" on the canvas, where a still person stands
     value: str
     reason: str = Field(min_length=5)
 
 
 class ShotCamera(Strict):
     anchor: str | None = Field(default=None, pattern=PERSON)   # this person stands still: their apparent zoom/pan is the camera
+    settle: int | None = Field(default=None, ge=1)             # the camera eases to the widest view by this frame and stays there
 
 
 class ShotSheet(Strict):
@@ -197,6 +200,15 @@ class Arm(Strict):
     stretch: float = 1.0
 
 
+class Swing(Strict):
+    """Angles of the free arm for a gesture: upper arm, elbow, wrist (character's own left arm, + = outward)."""
+    u: float
+    f: float
+    wrist: float = 0
+    hand: Literal["relaxed", "offer", "point", "open_palm"] = "relaxed"
+    flip: bool = False
+
+
 class PuppetFrame(Strict):
     x: float
     y: float
@@ -211,6 +223,12 @@ class PuppetFrame(Strict):
     arm_l: Arm | None = None
     arm_r: Arm | None = None
     z: int = 0
+    down: Literal["", "l", "r", "lr"] = ""   # screen sides whose resting arm hangs instead of holding the drawn pose
+    still: bool = False   # no breath, sway or blink of its own: only mouth, nod, lids and swing below move
+    nod: float = 0        # 0..1 head dip
+    lid_l: float = 0      # 0..1 eye shut, screen sides
+    lid_r: float = 0
+    swing: Swing | None = None
 
 
 class Camera(Strict):

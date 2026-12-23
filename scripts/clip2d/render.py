@@ -14,13 +14,12 @@ from clip2d.direct import viewbox
 from clip2d.doctor import browser
 from clip2d.ffmpeg import count_frames, run as ff
 from clip2d.jsonio import digest, file_sha, read_json
-from clip2d.paths import ASSETS
+from clip2d.paths import ASSETS, TOON_RUNTIME
 from clip2d.result import Result
 from clip2d.schemas import Clip, ShotSheet, load
 from clip2d.workspace import Workspace
 
-RUNTIME = {"life.js": ASSETS / "life.js", "puppet.js": ASSETS / "puppet.js", "toon-art.js": ASSETS / "toon" / "toon-art.js",
-           "toon.js": ASSETS / "toon" / "toon.js"}
+RUNTIME = {"life.js": ASSETS / "life.js", "puppet.js": ASSETS / "puppet.js", **{p.name: p for p in TOON_RUNTIME}}
 
 
 class RenderError(RuntimeError):

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "clip2d"
 version = "0.1.0"
-description = "Local CLI for the clip-to-2d Agent Skill: turn a short clip into a silent 2D Mận animation"
+description = "Local CLI for the clip-to-2d Agent Skill: turn a short clip into a silent 2D toon animation"
 requires-python = ">=3.11"
 license = { text = "Proprietary" }
 dependencies = [

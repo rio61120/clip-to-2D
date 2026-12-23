@@ -1,20 +1,46 @@
 # Toon cast
 
-The owner's five drawings, traced to SVG (colour layers over a black silhouette, not split by body part), are the rig.
+The owner's five drawings (`src/<id>.svg`, untouched) rebuilt as jointed vector characters on one engine. Same proportions, colours, line weight and features as the drawings in every view and expression.
 
-| Id | Name | Role | Drawn pose at rest |
+| Id | Name | Role | Pose of the drawing |
 |---|---|---|---|
-| `teo` | Tèo | main character | hand on hip, pointing |
-| `beou` | Béo Ú | chubby friend | hand on hip, thumbs up |
+| `teo` | Tèo | main character | fist on hip, pointing |
+| `beou` | Béo Ú | chubby friend | fist on hip, thumbs up |
 | `milem` | Mi Lém | girl | hand on hip, palm up |
 | `batam` | Bà Tám | old lady | arms crossed |
 | `ongcoc` | Ông Cộc | grumpy old man | hand on cane, gesturing |
 
-## How the rig is made
+## Files
 
-- `src/<id>.svg`: the owner's files, untouched.
-- `rig.json`, per character in source units: head centre and face width (the build scales every character so the face is 280 rig units wide with the head centre at (300, 290)); the head region; covers that paint over the drawn eyes, brows and mouth; eye sockets and pupils; brows (cut from the art, rebuilt from their colour region, or drawn) with pivots; mouth centre, width and lip colour; which drawn eyes/mouth `happy` keeps; overlays redrawn above the features (Tèo's nose, Ông Cộc's nose and moustache); arm regions (one per side, or one for crossed arms) and the torso patches painted under them; sleeve colour, arm width, hand size; skeleton (shoulders, hanging hands, chest, belly, head top, bone length, floor); the neck band drawn behind a tilting head.
-- `python assets/toon/build.py` writes `toon-art.js` (every layer mapped into the rig frame) and `skeleton.json` (read by retarget). Rerun it after editing `rig.json` or a source.
-- `toon.js` composes a frame; `node assets/toon/sheet.cjs <node_modules> out.png` draws the review sheet (every face, mouths, a turned view, free arms, tilt for every character).
+| Path | What it is |
+|---|---|
+| `rig/rig.js` | the engine (`ToonRig`): bones, inverse kinematics, hands, eyes, mouths, expressions, drawing order |
+| `rig/chars/<id>.js` | one character: outlines per view, joints, colours, line weights. **Edit these** |
+| `rig/anims.js` | 29 moves (`ToonAnims`), written once and fitted to every body |
+| `rig/export.cjs` | writes `characters/<id>/` |
+| `rig/qa.cjs` | checks outline, joints, feet, exported files, palette |
+| `characters/<id>/` | generated asset folder: model sheet, parts, expressions, eyes, mouths, hands, feet, accessories, animations, previews, `character.json`, `README.md`. Never edit by hand |
+| `toon.js` | what the clip pipeline calls (`Toon.render`), 600×900 frame, face 280 wide centred at (300, 290), head tilts about (300, 403) |
+| `skeleton.json` | shoulders, resting hands, touchable parts per character; read by retarget |
+| `sheet.cjs` | review picture of every face, view and arm pose the pipeline uses |
 
-Faces: neutral, happy, roll, doubt, panic, angry, cry, sing, sleepy; mouths a e i o u; blink; a view facing away from the drawing mirrors the whole figure.
+## After editing a character or the engine
+
+```bash
+M=<workspace>/clip2d/tools/hf/node_modules
+node assets/toon/toon.js                                  # skeleton.json
+node assets/toon/rig/export.cjs $M assets/toon/characters # folders and previews (ids to limit, --no-previews to skip pictures)
+node assets/toon/rig/qa.cjs $M assets/toon/characters     # must end with 0 problems for every character
+node --test tests/*.test.cjs
+```
+
+Then look at `previews/model_sheet.png` next to the drawing and watch `previews/animations.mp4`.
+
+## Why the lines hold together
+
+- A limb is drawn in two passes: all ink first, then all colour. Joints overlap as full circles, so bending never opens a gap or leaves a seam.
+- The trouser top and the far shoulder have hidden pieces of their own (`hip_join_*`, `shoulder_join_*`); the neck runs down under the shirt.
+- A folded arm (over 95°) draws the forearm again over its own sleeve.
+- Left and right are the character's own sides. `front34` and `side` face screen-right; `facing: -1` mirrors.
+
+Pipeline faces: neutral, happy, roll, doubt, panic, angry, cry, sing, sleepy; mouths a e i o u; blink. The engine has more (20 expressions, 17 eye states, 22 mouths, 17 hands): `rig.render(id, pose)`, examples in each character's README.

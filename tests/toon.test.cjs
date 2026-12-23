@@ -1,107 +1,79 @@
-// node --test tests/toon.test.cjs
+// node --test tests/toon.test.cjs   (the clip-to-2d side of the rig)
 const test = require('node:test')
 const assert = require('node:assert')
+const fs = require('fs')
 const path = require('path')
-const Toon = require(path.join(__dirname, '..', 'assets', 'toon', 'toon.js'))
-
-const balanced = (svg) => {
-  const open = (svg.match(/<(g|svg|defs|clipPath|mask)\b/g) || []).length
-  const close = (svg.match(/<\/(g|svg|defs|clipPath|mask)>/g) || []).length
-  return open === close
-}
+const TOON = path.join(__dirname, '..', 'assets', 'toon')
+const Toon = require(path.join(TOON, 'toon.js'))
+const { svgProblems } = require(path.join(TOON, 'rig', 'qa.cjs'))
+const close = (a, b, d = 1) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= d
 
 test('the cast is the owner five', () => {
-  assert.deepStrictEqual(Toon.ids, ['teo', 'batam', 'beou', 'milem', 'ongcoc'])
-  assert.deepStrictEqual(Toon.ids.map((id) => Toon.characters[id].name), ['Tèo', 'Bà Tám', 'Béo Ú', 'Mi Lém', 'Ông Cộc'])
+  assert.deepStrictEqual(Toon.ids.map((id) => Toon.characters[id].name), ['Tèo', 'Béo Ú', 'Mi Lém', 'Bà Tám', 'Ông Cộc'])
 })
 
-test('every character renders every face, mouth and view as one balanced svg', () => {
+test('every character renders every face, mouth and view as one valid svg', () => {
   for (const id of Toon.ids) {
-    for (const view of Toon.views) {
-      for (const face of Toon.faces) {
-        const svg = Toon.render(id, { view, face })
-        assert.ok(svg.startsWith('<svg') && svg.endsWith('</svg>') && balanced(svg), `${id} ${view} ${face}`)
-        assert.ok(svg.includes(`data-face="${face}"`))
-      }
+    for (const view of Toon.views) for (const face of Toon.faces) {
+      const svg = Toon.render(id, { view, face })
+      assert.deepStrictEqual(svgProblems(svg), [], `${id} ${view} ${face}`)
+      assert.ok(svg.includes(`data-face="${face}"`) && svg.includes(`data-character="${id}"`) && svg.includes('width="1200" height="1800"'))
     }
-    for (const mouth of Toon.mouths) assert.ok(balanced(Toon.render(id, { mouth })))
+    for (const mouth of Toon.mouths) assert.deepStrictEqual(svgProblems(Toon.render(id, { mouth })), [])
   }
 })
 
-test('groups the pipeline relies on are there once', () => {
-  for (const id of Toon.ids) {
-    const svg = Toon.render(id)
-    for (const g of ['body', 'arm-left', 'arm-right', 'head', 'eyes', 'brows', 'mouth']) {
-      assert.strictEqual(svg.split(`id="${g}"`).length - 1, 1, `${id} ${g}`)
-    }
-    assert.ok(svg.includes(`data-character="${id}"`) && svg.includes('width="1200" height="1800"'))
+test('two puppets on one page never share an id, even as the same character', () => {
+  const ids = (svg) => [...svg.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])
+  const a = ids(Toon.render('teo', { key: 'p0' })), b = new Set(ids(Toon.render('teo', { key: 'p1' })))
+  assert.ok(a.length > 50 && a.every((x) => x.startsWith('p0-') && !b.has(x)))
+})
+
+test('an arm target puts that wrist on the target, in every view; the other arm keeps the drawn pose, crossed arms come apart', () => {
+  for (const id of Toon.ids) for (const view of Toon.views) {
+    const sk = Toon.skeleton(id), near = [sk.shoulder_l[0] - 0.8 * sk.bone, sk.shoulder_l[1] - 0.7 * sk.bone]
+    const j = Toon.joints(id, { view, arm_l: { tx: near[0], ty: near[1], hand: 'fist' } }), rest = Toon.joints(id, { view })
+    const [used, free] = view === 'left3' ? ['wrist_left', 'wrist_right'] : ['wrist_right', 'wrist_left']
+    assert.ok(close(j[used], near), `${id} ${view}: ${j[used]} is not at ${near}`)
+    assert.strictEqual(close(j[free], rest[free]), id !== 'batam', `${id} ${view}: the other arm`)
   }
 })
 
-test('ids inside one character never collide with another character', () => {
-  const ids = (svg) => [...svg.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]).filter((x) => !['body', 'arm-left', 'arm-right', 'head', 'eyes', 'brows', 'mouth', 'extras'].includes(x))
-  const seen = new Map()
-  for (const id of Toon.ids) {
-    for (const x of ids(Toon.render(id))) {
-      assert.ok(x.startsWith(`${id}-`), `${x} not prefixed by ${id}`)
-      assert.ok(!seen.has(x) || seen.get(x) === id)
-      seen.set(x, id)
-    }
+test('the head centre stays put between views and turns about the neck', () => {
+  for (const id of Toon.ids) for (const view of Toon.views) {
+    const neck = Toon.joints(id, { view }).head_centre, tilted = Toon.joints(id, { view, tilt: 12 }).head_centre
+    assert.ok(tilted[0] > neck[0] + 15, `${id} ${view}: positive tilt leans the head to screen-right`)
   }
 })
 
-test('head tilts about the neck point', () => {
-  assert.ok(Toon.render('teo', { tilt: 12 }).includes('transform="rotate(12 300 403)"'))
-})
-
-test('blink closes open eyes; mouth overrides the face default', () => {
-  assert.ok(Toon.render('milem', { blink: true }).includes('data-eyes="closed"'))
+test('blink closes open eyes; a mouth overrides the face default; angry differs from happy', () => {
+  assert.notStrictEqual(Toon.render('milem', { blink: true }), Toon.render('milem'))
   assert.ok(Toon.render('beou', { face: 'sleepy', mouth: 'o' }).includes('data-mouth="o"'))
   assert.ok(Toon.render('beou', { face: 'sleepy' }).includes('data-mouth="drool"'))
+  assert.notStrictEqual(Toon.render('teo', { face: 'angry' }), Toon.render('teo', { face: 'happy' }))
 })
 
-test('happy uses the drawing own face where it has one', () => {
-  assert.ok(Toon.render('batam', { face: 'happy' }).includes('data-eyes="art"'))
-  assert.ok(Toon.render('teo', { face: 'happy' }).includes('data-mouth="art"'))
-})
-
-test('a view facing away mirrors the whole figure, and arms follow screen sides', () => {
-  const svg = Toon.render('teo', { view: 'left3', arm_l: { tx: 120, ty: 560, hand: 'fist' } })
-  assert.ok(svg.includes('data-mirror="true"') && svg.includes('matrix(-1 0 0 1 600 0)'))
-  assert.ok(!Toon.render('teo', { view: 'right3' }).includes('data-mirror'))
-  // inside the mirror the free arm ends at 600 - 120
-  assert.ok(/Q[-\d. ]+ 480 560"/.test(svg))
-})
-
-test('rest pose is the drawing; a target frees that arm and it reaches the target', () => {
-  const rest = Toon.render('teo')
-  assert.ok(rest.includes('clip-path="url(#teo-arm-l)"') && rest.includes('clip-path="url(#teo-arm-r)"'))
-  const sk = Toon.skeleton('teo')
-  const svg = Toon.render('teo', { arm_l: { tx: 120, ty: 560, hand: 'open' } })
-  const m = svg.match(new RegExp(`<path d="M${sk.shoulder_l[0]} ${sk.shoulder_l[1]}Q[-\\d.]+ [-\\d.]+ ([-\\d.]+) ([-\\d.]+)"`))
-  assert.ok(m && Math.abs(+m[1] - 120) < 0.01 && Math.abs(+m[2] - 560) < 0.01)
-  assert.ok(svg.includes('clip-path="url(#teo-arm-r)"'), 'the other arm keeps its pose')
-})
-
-test('crossed arms come apart together', () => {
-  const svg = Toon.render('batam', { arm_r: { tx: 470, ty: 330, hand: 'open' } })
-  assert.ok(!svg.includes('clip-path="url(#batam-arm-both)">') || !svg.includes('<use href="#batam-art" clip-path="url(#batam-arm-both)"/>'))
-  assert.strictEqual((svg.match(/<path d="M[-\d. ]+Q/g) || []).length >= 2, true)
-})
-
-test('skeletons are in rig units around the head centre', () => {
+test('skeleton.json is the rig (node assets/toon/toon.js rewrites it)', () => {
+  const file = JSON.parse(fs.readFileSync(path.join(TOON, 'skeleton.json'), 'utf8'))
   for (const id of Toon.ids) {
     const sk = Toon.skeleton(id)
+    assert.deepStrictEqual(file[id], JSON.parse(JSON.stringify(sk)))
     assert.ok(sk.shoulder_l[0] < sk.shoulder_r[0] && sk.shoulder_l[1] > 290 && sk.floor > sk.belly[1] && sk.bone > 20, id)
   }
 })
 
-test('deterministic: same input, same output', () => {
+test('deterministic, and unknown values throw', () => {
   assert.strictEqual(Toon.render('ongcoc', { face: 'sleepy', t: 1.5 }), Toon.render('ongcoc', { face: 'sleepy', t: 1.5 }))
-})
-
-test('unknown values throw', () => {
   assert.throws(() => Toon.render('ty'))
   assert.throws(() => Toon.render('teo', { face: 'smug' }))
   assert.throws(() => Toon.render('teo', { mouth: 'x' }))
+})
+
+test('down lets an idle arm hang; a cane stays in the hand', () => {
+  for (const view of Toon.views) {
+    const side = view === 'left3' ? 'right' : 'left', drawn = Toon.joints('teo', { view }), j = Toon.joints('teo', { view, down: 'r' })
+    assert.ok(j['wrist_' + side][1] > drawn['wrist_' + side][1] + 50, view)
+    assert.deepStrictEqual(j['wrist_' + (side === 'left' ? 'right' : 'left')], drawn['wrist_' + (side === 'left' ? 'right' : 'left')])
+  }
+  assert.deepStrictEqual(Toon.joints('ongcoc', { down: 'lr' }).wrist_right, Toon.joints('ongcoc').wrist_right)
 })

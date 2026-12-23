@@ -1,41 +1,30 @@
-/* Review sheet for the toon cast: node sheet.cjs <sharp node_modules> <out.png> [--one <id>] [--ids a,b] */
+/* Pictures of the toon cast: node sheet.cjs <node_modules with sharp> <out.png> [--one <id>] [--ids a,b]
+ * --one: that character in the pose of the owner's drawing (the cast sheet). Otherwise every pipeline face, view, arms. */
 const path = require('path')
 const Toon = require('./toon.js')
 const args = process.argv.slice(2)
-const sharp = require(path.join(args[0], 'sharp'))
+const sharp = require(path.join(path.resolve(args[0]), 'sharp'))
 const out = args[1]
-const one = args.includes('--one') ? args[args.indexOf('--one') + 1] : null
-const ids = args.includes('--ids') ? args[args.indexOf('--ids') + 1].split(',') : Toon.ids
+const opt = (k) => (args.includes(k) ? args[args.indexOf(k) + 1] : null)
 
-function cell(svg, x, y, w, h, label) {
-  const inner = svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '')
-  return `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="-40 -60 680 1260" overflow="hidden">${inner}</svg>` +
-    (label ? `<text x="${x + w / 2}" y="${y + h - 6}" font-size="22" text-anchor="middle" font-family="sans-serif">${label}</text>` : '')
-}
+const at = (svg, x, y, w, h, vb) => svg.replace(/^<svg ([^>]*)>/, (_, a) => `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${vb}" ${a.replace(/\b(width|height|viewBox)="[^"]*"/g, '')}>`)
 
 async function main() {
-  if (one) {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="340" height="630" viewBox="0 0 340 630"><rect width="340" height="630" fill="#fff"/>${cell(Toon.render(one), 0, 0, 340, 630)}</svg>`
-    await sharp(Buffer.from(svg)).png().toFile(out)
-    return
+  if (opt('--one')) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="470" height="560"><rect width="100%" height="100%" fill="#fff"/>${at(Toon.portrait(opt('--one')), 0, 0, 470, 560, '130 50 940 1120')}</svg>`
+    return sharp(Buffer.from(svg)).png().toFile(out)
   }
-  const poses = [
-    ['neutral', {}], ['happy', { face: 'happy' }], ['blink', { blink: true }], ['sleepy', { face: 'sleepy' }],
-    ['sing', { face: 'sing' }], ['panic', { face: 'panic' }], ['angry', { face: 'angry' }], ['roll', { face: 'roll' }],
-    ['doubt', { face: 'doubt' }], ['cry', { face: 'cry' }], ['mouth a', { mouth: 'a' }], ['mouth o', { mouth: 'o' }],
-    ['left3', { view: 'left3' }], ['wave', { arm_r: { tx: 470, ty: 330, hand: 'open' } }],
-    ['reach', { arm_l: { tx: 120, ty: 560, hand: 'fist' }, arm_r: { tx: 520, ty: 600, hand: 'open' } }], ['tilt', { tilt: 14 }],
-  ]
-  const W = 230, H = 420, cols = poses.length
+  const ids = opt('--ids') ? opt('--ids').split(',') : Toon.ids
+  const poses = [...Toon.faces.map((f) => [f, { face: f }]), ['blink', { blink: true }], ['mouth a', { mouth: 'a' }], ['right3', { view: 'right3' }], ['left3', { view: 'left3' }], ['tilt', { tilt: 14 }],
+    ['wave', (s) => ({ arm_r: { tx: s.shoulder_r[0] + s.bone, ty: s.shoulder_r[1] - 1.1 * s.bone, hand: 'open' } })],
+    ['reach', (s) => ({ view: 'right3', arm_l: { tx: s.chest[0], ty: s.chest[1], hand: 'fist' }, arm_r: { tx: s.shoulder_r[0] + 1.6 * s.bone, ty: s.chest[1], hand: 'open' } })]]
+  const W = 230, H = 400
   let body = ''
   ids.forEach((id, r) => poses.forEach(([label, o], k) => {
-    const sk = Toon.skeleton(id), B = sk.bone
-    const rel = (sh, dx, dy, hand) => ({ tx: sh[0] + dx * B, ty: sh[1] + dy * B, hand })
-    if (label === 'wave') o = { arm_r: rel(sk.shoulder_r, 0.5, -1.6, 'open') }
-    if (label === 'reach') o = { arm_l: rel(sk.shoulder_l, -1.7, 0.3, 'fist'), arm_r: rel(sk.shoulder_r, 1.7, 0.4, 'open') }
-    body += cell(Toon.render(id, o), k * W, r * H, W, H, r === 0 ? label : '')
+    body += at(Toon.render(id, { key: `c${r}_${k}`, t: 0.3, ...(typeof o === 'function' ? o(Toon.skeleton(id)) : o) }), k * W, r * H, W, H - 24, '-100 -90 800 1250') +
+      `<text x="${k * W + W / 2}" y="${r * H + H - 6}" font-size="18" text-anchor="middle" font-family="sans-serif">${label}</text>`
   }))
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${cols * W}" height="${ids.length * H}"><rect width="100%" height="100%" fill="#fff"/>${body}</svg>`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${poses.length * W}" height="${ids.length * H}"><rect width="100%" height="100%" fill="#eef1f4"/>${body}</svg>`
   await sharp(Buffer.from(svg)).png().toFile(out)
 }
 main().catch((e) => { console.error(e); process.exit(1) })

@@ -40,7 +40,7 @@ def test_build_scene_embeds_params_and_background(tmp_path):
     scene = render.build_scene(d, ws, "S01")
     html = (scene / "index.html").read_text()
     assert 'id="wall"' in html and '"character":"teo"' in html and 'data-duration="1.0"' in html
-    assert all((scene / f).is_file() for f in ("gsap.min.js", "toon-art.js", "toon.js", "life.js", "puppet.js"))
+    assert all((scene / f).is_file() for f in ("gsap.min.js", "rig.js", "teo.js", "ongcoc.js", "toon.js", "life.js", "puppet.js"))
     assert not (scene / "chibi.js").exists()
 
 
@@ -116,7 +116,9 @@ def test_scene_ships_the_toon_rig(tmp_path):
     ws, d = job(tmp_path)
     scene = render.build_scene(d, ws, "S01")
     html = (scene / "index.html").read_text()
-    assert (scene / "toon.js").is_file() and html.index('<script src="toon-art.js">') < html.index('<script src="toon.js">')
+    order = ["rig.js", "teo.js", "beou.js", "milem.js", "batam.js", "ongcoc.js", "toon.js", "puppet.js"]
+    assert all((scene / f).is_file() for f in order)
+    assert (at := [html.index(f'<script src="{f}">') for f in order]) == sorted(at)
 
 
 def test_shot_camera_moves_background_props_and_people_together():

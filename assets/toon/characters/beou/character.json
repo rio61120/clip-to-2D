@@ -1,0 +1,3615 @@
+{
+ "schema_version": 1,
+ "id": "beou",
+ "name": "Béo Ú",
+ "reference": "../../src/beou.svg",
+ "engine": {
+  "rig": "../../rig/rig.js",
+  "animations": "../../rig/anims.js",
+  "character": "../../rig/chars/beou.js"
+ },
+ "canvas": {
+  "width": 1200,
+  "height": 1200,
+  "view_box": "0 0 1200 1200",
+  "ground": [
+   600,
+   1120
+  ],
+  "unit": "1 px of the reference drawn at the size in chars/beou.js"
+ },
+ "personality": {
+  "vi": "bạn thân mũm mĩm, xởi lởi, cười to",
+  "en": "big-hearted, loud laugh, slow and heavy moves"
+ },
+ "proportions": {
+  "height": 1000,
+  "head_height": 362,
+  "heads_tall": 2.8,
+  "head_width": 340,
+  "upper_arm": 116,
+  "forearm": 118,
+  "thigh": 72,
+  "lower_leg": 66,
+  "shoulder_width": 436,
+  "hand_scale": 1.3
+ },
+ "line": {
+  "outline": 8.5,
+  "inner": 4.6,
+  "eyes": 4.6
+ },
+ "palette": {
+  "ink": "#090807",
+  "skin": "#fec896",
+  "shade": "#eeb07e",
+  "hair": "#090807",
+  "fade": "#6c4a36",
+  "white": "#fcf8f6",
+  "shirt": "#fec340",
+  "pants": "#717d47",
+  "sole": "#375999",
+  "mouth": "#431e18",
+  "tongue": "#e57976",
+  "blush": "#f0987a",
+  "water": "#9bd3f0"
+ },
+ "conventions": {
+  "sides": "left and right are the character's own",
+  "angles": "degrees; 0 hangs straight down, positive swings toward screen-right",
+  "facing": "-1 mirrors the figure",
+  "layers": "arms back | mid | top, legs back | mid | front"
+ },
+ "views": {
+  "front": {
+   "file": "rig/front.svg",
+   "near_side": "right",
+   "joints": {
+    "shoulder_right": [
+     382,
+     498
+    ],
+    "elbow_right": [
+     355.9,
+     611
+    ],
+    "wrist_right": [
+     347.7,
+     728.7
+    ],
+    "hand_right": [
+     343.1,
+     793.6
+    ],
+    "hip_right": [
+     478,
+     896
+    ],
+    "knee_right": [
+     461.5,
+     966.1
+    ],
+    "ankle_right": [
+     458,
+     1032
+    ],
+    "heel_right": [
+     524,
+     1120
+    ],
+    "ball_right": [
+     360,
+     1120
+    ],
+    "shoulder_left": [
+     818,
+     498
+    ],
+    "elbow_left": [
+     844.1,
+     611
+    ],
+    "wrist_left": [
+     852.3,
+     728.7
+    ],
+    "hand_left": [
+     856.9,
+     793.6
+    ],
+    "hip_left": [
+     722,
+     896
+    ],
+    "knee_left": [
+     738.5,
+     966.1
+    ],
+    "ankle_left": [
+     742,
+     1032
+    ],
+    "heel_left": [
+     676,
+     1120
+    ],
+    "ball_left": [
+     840,
+     1120
+    ],
+    "neck": [
+     592,
+     478
+    ],
+    "head": [
+     592,
+     478
+    ],
+    "head_centre": [
+     600,
+     317
+    ],
+    "pelvis": [
+     600,
+     896
+    ],
+    "waist": [
+     600,
+     746
+    ],
+    "root": [
+     600,
+     1120
+    ]
+   },
+   "pivots": {
+    "pelvis": [
+     600,
+     896
+    ],
+    "thigh_left": [
+     722,
+     896
+    ],
+    "lower_leg_left": [
+     738.5,
+     966.1
+    ],
+    "foot_left": [
+     742,
+     1032
+    ],
+    "footwear_sole_left": [
+     742,
+     1032
+    ],
+    "footwear_left": [
+     742,
+     1032
+    ],
+    "pants_leg_left": [
+     722,
+     896
+    ],
+    "thigh_right": [
+     478,
+     896
+    ],
+    "lower_leg_right": [
+     461.5,
+     966.1
+    ],
+    "foot_right": [
+     458,
+     1032
+    ],
+    "footwear_sole_right": [
+     458,
+     1032
+    ],
+    "footwear_right": [
+     458,
+     1032
+    ],
+    "pants_leg_right": [
+     478,
+     896
+    ],
+    "torso": [
+     600,
+     746
+    ],
+    "torso_lower": [
+     600,
+     896
+    ],
+    "torso_upper": [
+     600,
+     746
+    ],
+    "clothing_front": [
+     600,
+     746
+    ],
+    "upper_arm_left": [
+     818,
+     498
+    ],
+    "forearm_left": [
+     844.1,
+     611
+    ],
+    "hand_left": [
+     852.3,
+     728.7
+    ],
+    "sleeve_left": [
+     818,
+     498
+    ],
+    "upper_arm_right": [
+     382,
+     498
+    ],
+    "forearm_right": [
+     355.9,
+     611
+    ],
+    "hand_right": [
+     347.7,
+     728.7
+    ],
+    "sleeve_right": [
+     382,
+     498
+    ],
+    "head": [
+     592,
+     478
+    ],
+    "hair_back": [
+     592,
+     478
+    ],
+    "neck": [
+     592,
+     478
+    ],
+    "head_base": [
+     592,
+     478
+    ],
+    "face": [
+     592,
+     478
+    ],
+    "eyes": [
+     592,
+     478
+    ],
+    "eye_right": [
+     548,
+     240
+    ],
+    "eyeball_right": [
+     592,
+     478
+    ],
+    "pupil_right": [
+     592,
+     478
+    ],
+    "eyelid_lower_right": [
+     592,
+     478
+    ],
+    "eyelid_upper_right": [
+     592,
+     478
+    ],
+    "eyeline_right": [
+     592,
+     478
+    ],
+    "eye_left": [
+     652,
+     240
+    ],
+    "eyeball_left": [
+     592,
+     478
+    ],
+    "pupil_left": [
+     592,
+     478
+    ],
+    "eyelid_lower_left": [
+     592,
+     478
+    ],
+    "eyelid_upper_left": [
+     592,
+     478
+    ],
+    "eyeline_left": [
+     592,
+     478
+    ],
+    "eyebrows": [
+     592,
+     478
+    ],
+    "eyebrow_right": [
+     532,
+     196
+    ],
+    "eyebrow_left": [
+     668,
+     196
+    ],
+    "mouth": [
+     600,
+     352
+    ],
+    "nose": [
+     592,
+     478
+    ],
+    "hair_front": [
+     592,
+     478
+    ],
+    "ear_right": [
+     592,
+     478
+    ],
+    "ear_left": [
+     592,
+     478
+    ],
+    "head_accessories": [
+     592,
+     478
+    ],
+    "fx": [
+     592,
+     478
+    ]
+   },
+   "draw_order": [
+    "hip_ink",
+    "pelvis",
+    "pelvis_ink",
+    "leg_left",
+    "leg_left_ink",
+    "thigh_left_ink",
+    "lower_leg_left_ink",
+    "foot_left_ink",
+    "footwear_sole_left_ink",
+    "thigh_left",
+    "lower_leg_left",
+    "foot_left",
+    "footwear_sole_left",
+    "footwear_left",
+    "pants_leg_left",
+    "pants_leg_left_ink",
+    "leg_right",
+    "leg_right_ink",
+    "thigh_right_ink",
+    "lower_leg_right_ink",
+    "foot_right_ink",
+    "footwear_sole_right_ink",
+    "thigh_right",
+    "lower_leg_right",
+    "foot_right",
+    "footwear_sole_right",
+    "footwear_right",
+    "pants_leg_right",
+    "pants_leg_right_ink",
+    "torso",
+    "torso_ink",
+    "torso_upper_ink",
+    "torso_lower_ink",
+    "torso_lower",
+    "torso_upper",
+    "clothing_front",
+    "arm_left",
+    "arm_left_ink",
+    "upper_arm_left_ink",
+    "forearm_left_ink",
+    "hand_left_ink",
+    "upper_arm_left",
+    "forearm_left",
+    "hand_left",
+    "sleeve_left",
+    "sleeve_left_ink",
+    "arm_right",
+    "arm_right_ink",
+    "upper_arm_right_ink",
+    "forearm_right_ink",
+    "hand_right_ink",
+    "upper_arm_right",
+    "forearm_right",
+    "hand_right",
+    "sleeve_right",
+    "sleeve_right_ink",
+    "head",
+    "hair_back",
+    "head_ink",
+    "neck_ink",
+    "head_base_ink",
+    "neck",
+    "head_base",
+    "face",
+    "eyes",
+    "eye_right",
+    "eyeball_right",
+    "pupil_right",
+    "eyelid_lower_right",
+    "eyelid_upper_right",
+    "eyeline_right",
+    "eye_left",
+    "eyeball_left",
+    "pupil_left",
+    "eyelid_lower_left",
+    "eyelid_upper_left",
+    "eyeline_left",
+    "eyebrows",
+    "eyebrow_right",
+    "eyebrow_left",
+    "mouth",
+    "nose",
+    "hair_front",
+    "ear_right",
+    "ear_left",
+    "head_accessories",
+    "fx"
+   ]
+  },
+  "front34": {
+   "file": "rig/front34.svg",
+   "near_side": "right",
+   "joints": {
+    "shoulder_right": [
+     386,
+     496
+    ],
+    "elbow_right": [
+     359.9,
+     609
+    ],
+    "wrist_right": [
+     353.7,
+     726.9
+    ],
+    "hand_right": [
+     350.3,
+     791.8
+    ],
+    "hip_right": [
+     480,
+     896
+    ],
+    "knee_right": [
+     463.2,
+     966
+    ],
+    "ankle_right": [
+     462,
+     1032
+    ],
+    "heel_right": [
+     528,
+     1120
+    ],
+    "ball_right": [
+     364,
+     1120
+    ],
+    "shoulder_left": [
+     812,
+     488
+    ],
+    "elbow_left": [
+     842,
+     600
+    ],
+    "wrist_left": [
+     856.4,
+     717.2
+    ],
+    "hand_left": [
+     864.3,
+     781.7
+    ],
+    "hip_left": [
+     722,
+     896
+    ],
+    "knee_left": [
+     731.4,
+     967.4
+    ],
+    "ankle_left": [
+     718,
+     1032
+    ],
+    "heel_left": [
+     652,
+     1120
+    ],
+    "ball_left": [
+     816,
+     1120
+    ],
+    "neck": [
+     592,
+     478
+    ],
+    "head": [
+     592,
+     478
+    ],
+    "head_centre": [
+     603,
+     317
+    ],
+    "pelvis": [
+     601,
+     896
+    ],
+    "waist": [
+     600,
+     746
+    ],
+    "root": [
+     600,
+     1120
+    ]
+   },
+   "pivots": {
+    "upper_arm_left": [
+     812,
+     488
+    ],
+    "forearm_left": [
+     842,
+     600
+    ],
+    "hand_left": [
+     856.4,
+     717.2
+    ],
+    "sleeve_left": [
+     812,
+     488
+    ],
+    "pelvis": [
+     601,
+     896
+    ],
+    "thigh_left": [
+     722,
+     896
+    ],
+    "lower_leg_left": [
+     731.4,
+     967.4
+    ],
+    "foot_left": [
+     718,
+     1032
+    ],
+    "footwear_sole_left": [
+     718,
+     1032
+    ],
+    "footwear_left": [
+     718,
+     1032
+    ],
+    "pants_leg_left": [
+     722,
+     896
+    ],
+    "thigh_right": [
+     480,
+     896
+    ],
+    "lower_leg_right": [
+     463.2,
+     966
+    ],
+    "foot_right": [
+     462,
+     1032
+    ],
+    "footwear_sole_right": [
+     462,
+     1032
+    ],
+    "footwear_right": [
+     462,
+     1032
+    ],
+    "pants_leg_right": [
+     480,
+     896
+    ],
+    "torso": [
+     600,
+     746
+    ],
+    "torso_lower": [
+     601,
+     896
+    ],
+    "torso_upper": [
+     600,
+     746
+    ],
+    "clothing_front": [
+     600,
+     746
+    ],
+    "shoulder_join_left": [
+     812,
+     488
+    ],
+    "upper_arm_right": [
+     386,
+     496
+    ],
+    "forearm_right": [
+     359.9,
+     609
+    ],
+    "hand_right": [
+     353.7,
+     726.9
+    ],
+    "sleeve_right": [
+     386,
+     496
+    ],
+    "head": [
+     592,
+     478
+    ],
+    "hair_back": [
+     592,
+     478
+    ],
+    "ear_left": [
+     592,
+     478
+    ],
+    "neck": [
+     592,
+     478
+    ],
+    "head_base": [
+     592,
+     478
+    ],
+    "face": [
+     592,
+     478
+    ],
+    "eyes": [
+     592,
+     478
+    ],
+    "eye_right": [
+     570,
+     240
+    ],
+    "eyeball_right": [
+     592,
+     478
+    ],
+    "pupil_right": [
+     592,
+     478
+    ],
+    "eyelid_lower_right": [
+     592,
+     478
+    ],
+    "eyelid_upper_right": [
+     592,
+     478
+    ],
+    "eyeline_right": [
+     592,
+     478
+    ],
+    "eye_left": [
+     660,
+     222
+    ],
+    "eyeball_left": [
+     592,
+     478
+    ],
+    "pupil_left": [
+     592,
+     478
+    ],
+    "eyelid_lower_left": [
+     592,
+     478
+    ],
+    "eyelid_upper_left": [
+     592,
+     478
+    ],
+    "eyeline_left": [
+     592,
+     478
+    ],
+    "eyebrows": [
+     592,
+     478
+    ],
+    "eyebrow_right": [
+     538,
+     196
+    ],
+    "eyebrow_left": [
+     630,
+     168
+    ],
+    "mouth": [
+     626,
+     352
+    ],
+    "nose": [
+     592,
+     478
+    ],
+    "hair_front": [
+     592,
+     478
+    ],
+    "ear_right": [
+     592,
+     478
+    ],
+    "head_accessories": [
+     592,
+     478
+    ],
+    "fx": [
+     592,
+     478
+    ]
+   },
+   "draw_order": [
+    "arm_left",
+    "arm_left_ink",
+    "upper_arm_left_ink",
+    "forearm_left_ink",
+    "hand_left_ink",
+    "upper_arm_left",
+    "forearm_left",
+    "hand_left",
+    "sleeve_left",
+    "sleeve_left_ink",
+    "hip_ink",
+    "pelvis",
+    "pelvis_ink",
+    "leg_left",
+    "leg_left_ink",
+    "thigh_left_ink",
+    "lower_leg_left_ink",
+    "foot_left_ink",
+    "footwear_sole_left_ink",
+    "thigh_left",
+    "lower_leg_left",
+    "foot_left",
+    "footwear_sole_left",
+    "footwear_left",
+    "pants_leg_left",
+    "pants_leg_left_ink",
+    "leg_right",
+    "leg_right_ink",
+    "thigh_right_ink",
+    "lower_leg_right_ink",
+    "foot_right_ink",
+    "footwear_sole_right_ink",
+    "thigh_right",
+    "lower_leg_right",
+    "foot_right",
+    "footwear_sole_right",
+    "footwear_right",
+    "pants_leg_right",
+    "pants_leg_right_ink",
+    "torso",
+    "torso_ink",
+    "torso_upper_ink",
+    "torso_lower_ink",
+    "torso_lower",
+    "torso_upper",
+    "clothing_front",
+    "shoulder_join_left",
+    "arm_right",
+    "arm_right_ink",
+    "upper_arm_right_ink",
+    "forearm_right_ink",
+    "hand_right_ink",
+    "upper_arm_right",
+    "forearm_right",
+    "hand_right",
+    "sleeve_right",
+    "sleeve_right_ink",
+    "head",
+    "hair_back",
+    "ear_left",
+    "head_ink",
+    "neck_ink",
+    "head_base_ink",
+    "neck",
+    "head_base",
+    "face",
+    "eyes",
+    "eye_right",
+    "eyeball_right",
+    "pupil_right",
+    "eyelid_lower_right",
+    "eyelid_upper_right",
+    "eyeline_right",
+    "eye_left",
+    "eyeball_left",
+    "pupil_left",
+    "eyelid_lower_left",
+    "eyelid_upper_left",
+    "eyeline_left",
+    "eyebrows",
+    "eyebrow_right",
+    "eyebrow_left",
+    "mouth",
+    "nose",
+    "hair_front",
+    "ear_right",
+    "head_accessories",
+    "fx"
+   ]
+  },
+  "side": {
+   "file": "rig/side.svg",
+   "near_side": "right",
+   "joints": {
+    "shoulder_right": [
+     558,
+     506
+    ],
+    "elbow_right": [
+     562,
+     621.9
+    ],
+    "wrist_right": [
+     594.6,
+     735.4
+    ],
+    "hand_right": [
+     612.5,
+     797.8
+    ],
+    "hip_right": [
+     578,
+     896
+    ],
+    "knee_right": [
+     578.1,
+     968
+    ],
+    "ankle_right": [
+     562,
+     1032
+    ],
+    "heel_right": [
+     496,
+     1120
+    ],
+    "ball_right": [
+     660,
+     1120
+    ],
+    "shoulder_left": [
+     628,
+     502
+    ],
+    "elbow_left": [
+     652.1,
+     615.5
+    ],
+    "wrist_left": [
+     700.1,
+     723.3
+    ],
+    "hand_left": [
+     726.6,
+     782.6
+    ],
+    "hip_left": [
+     618,
+     896
+    ],
+    "knee_left": [
+     633.8,
+     966.3
+    ],
+    "ankle_left": [
+     628,
+     1032
+    ],
+    "heel_left": [
+     562,
+     1120
+    ],
+    "ball_left": [
+     726,
+     1120
+    ],
+    "neck": [
+     592,
+     478
+    ],
+    "head": [
+     592,
+     478
+    ],
+    "head_centre": [
+     605,
+     317
+    ],
+    "pelvis": [
+     598,
+     896
+    ],
+    "waist": [
+     600,
+     746
+    ],
+    "root": [
+     600,
+     1120
+    ]
+   },
+   "pivots": {
+    "upper_arm_left": [
+     628,
+     502
+    ],
+    "forearm_left": [
+     652.1,
+     615.5
+    ],
+    "hand_left": [
+     700.1,
+     723.3
+    ],
+    "sleeve_left": [
+     628,
+     502
+    ],
+    "pelvis": [
+     598,
+     896
+    ],
+    "thigh_left": [
+     618,
+     896
+    ],
+    "lower_leg_left": [
+     633.8,
+     966.3
+    ],
+    "foot_left": [
+     628,
+     1032
+    ],
+    "footwear_sole_left": [
+     628,
+     1032
+    ],
+    "footwear_left": [
+     628,
+     1032
+    ],
+    "pants_leg_left": [
+     618,
+     896
+    ],
+    "thigh_right": [
+     578,
+     896
+    ],
+    "lower_leg_right": [
+     578.1,
+     968
+    ],
+    "foot_right": [
+     562,
+     1032
+    ],
+    "footwear_sole_right": [
+     562,
+     1032
+    ],
+    "footwear_right": [
+     562,
+     1032
+    ],
+    "pants_leg_right": [
+     578,
+     896
+    ],
+    "torso": [
+     600,
+     746
+    ],
+    "torso_lower": [
+     598,
+     896
+    ],
+    "torso_upper": [
+     600,
+     746
+    ],
+    "clothing_front": [
+     600,
+     746
+    ],
+    "upper_arm_right": [
+     558,
+     506
+    ],
+    "forearm_right": [
+     562,
+     621.9
+    ],
+    "hand_right": [
+     594.6,
+     735.4
+    ],
+    "sleeve_right": [
+     558,
+     506
+    ],
+    "head": [
+     592,
+     478
+    ],
+    "hair_back": [
+     592,
+     478
+    ],
+    "neck": [
+     592,
+     478
+    ],
+    "head_base": [
+     592,
+     478
+    ],
+    "face": [
+     592,
+     478
+    ],
+    "eyes": [
+     592,
+     478
+    ],
+    "eye_right": [
+     692,
+     238
+    ],
+    "eyeball_right": [
+     592,
+     478
+    ],
+    "pupil_right": [
+     592,
+     478
+    ],
+    "eyelid_lower_right": [
+     592,
+     478
+    ],
+    "eyelid_upper_right": [
+     592,
+     478
+    ],
+    "eyeline_right": [
+     592,
+     478
+    ],
+    "eyebrows": [
+     592,
+     478
+    ],
+    "eyebrow_right": [
+     686,
+     190
+    ],
+    "mouth": [
+     714,
+     356
+    ],
+    "nose": [
+     592,
+     478
+    ],
+    "hair_front": [
+     592,
+     478
+    ],
+    "ear_right": [
+     592,
+     478
+    ],
+    "head_accessories": [
+     592,
+     478
+    ],
+    "fx": [
+     592,
+     478
+    ]
+   },
+   "draw_order": [
+    "arm_left",
+    "arm_left_ink",
+    "upper_arm_left_ink",
+    "forearm_left_ink",
+    "hand_left_ink",
+    "upper_arm_left",
+    "forearm_left",
+    "hand_left",
+    "sleeve_left",
+    "sleeve_left_ink",
+    "hip_ink",
+    "pelvis",
+    "pelvis_ink",
+    "leg_left",
+    "leg_left_ink",
+    "thigh_left_ink",
+    "lower_leg_left_ink",
+    "foot_left_ink",
+    "footwear_sole_left_ink",
+    "thigh_left",
+    "lower_leg_left",
+    "foot_left",
+    "footwear_sole_left",
+    "footwear_left",
+    "pants_leg_left",
+    "pants_leg_left_ink",
+    "leg_right",
+    "leg_right_ink",
+    "thigh_right_ink",
+    "lower_leg_right_ink",
+    "foot_right_ink",
+    "footwear_sole_right_ink",
+    "thigh_right",
+    "lower_leg_right",
+    "foot_right",
+    "footwear_sole_right",
+    "footwear_right",
+    "pants_leg_right",
+    "pants_leg_right_ink",
+    "torso",
+    "torso_ink",
+    "torso_upper_ink",
+    "torso_lower_ink",
+    "torso_lower",
+    "torso_upper",
+    "clothing_front",
+    "arm_right",
+    "arm_right_ink",
+    "upper_arm_right_ink",
+    "forearm_right_ink",
+    "hand_right_ink",
+    "upper_arm_right",
+    "forearm_right",
+    "hand_right",
+    "sleeve_right",
+    "sleeve_right_ink",
+    "head",
+    "hair_back",
+    "head_ink",
+    "neck_ink",
+    "head_base_ink",
+    "neck",
+    "head_base",
+    "face",
+    "eyes",
+    "eye_right",
+    "eyeball_right",
+    "pupil_right",
+    "eyelid_lower_right",
+    "eyelid_upper_right",
+    "eyeline_right",
+    "eyebrows",
+    "eyebrow_right",
+    "mouth",
+    "nose",
+    "hair_front",
+    "ear_right",
+    "head_accessories",
+    "fx"
+   ]
+  },
+  "back34": {
+   "file": "rig/back34.svg",
+   "near_side": "right",
+   "joints": {
+    "shoulder_right": [
+     814,
+     496
+    ],
+    "elbow_right": [
+     840.1,
+     609
+    ],
+    "wrist_right": [
+     852.4,
+     726.4
+    ],
+    "hand_right": [
+     859.2,
+     791
+    ],
+    "hip_right": [
+     720,
+     896
+    ],
+    "knee_right": [
+     736.8,
+     966
+    ],
+    "ankle_right": [
+     738,
+     1032
+    ],
+    "heel_right": [
+     672,
+     1120
+    ],
+    "ball_right": [
+     836,
+     1120
+    ],
+    "shoulder_left": [
+     388,
+     488
+    ],
+    "elbow_left": [
+     361.9,
+     601
+    ],
+    "wrist_left": [
+     353.7,
+     718.7
+    ],
+    "hand_left": [
+     349.1,
+     783.6
+    ],
+    "hip_left": [
+     478,
+     896
+    ],
+    "knee_left": [
+     491.3,
+     966.8
+    ],
+    "ankle_left": [
+     502,
+     1032
+    ],
+    "heel_left": [
+     436,
+     1120
+    ],
+    "ball_left": [
+     600,
+     1120
+    ],
+    "neck": [
+     592,
+     478
+    ],
+    "head": [
+     592,
+     478
+    ],
+    "head_centre": [
+     600,
+     317
+    ],
+    "pelvis": [
+     599,
+     896
+    ],
+    "waist": [
+     600,
+     746
+    ],
+    "root": [
+     600,
+     1120
+    ]
+   },
+   "pivots": {
+    "upper_arm_left": [
+     388,
+     488
+    ],
+    "forearm_left": [
+     361.9,
+     601
+    ],
+    "hand_left": [
+     353.7,
+     718.7
+    ],
+    "sleeve_left": [
+     388,
+     488
+    ],
+    "pelvis": [
+     599,
+     896
+    ],
+    "thigh_left": [
+     478,
+     896
+    ],
+    "lower_leg_left": [
+     491.3,
+     966.8
+    ],
+    "foot_left": [
+     502,
+     1032
+    ],
+    "footwear_sole_left": [
+     502,
+     1032
+    ],
+    "footwear_left": [
+     502,
+     1032
+    ],
+    "pants_leg_left": [
+     478,
+     896
+    ],
+    "thigh_right": [
+     720,
+     896
+    ],
+    "lower_leg_right": [
+     736.8,
+     966
+    ],
+    "foot_right": [
+     738,
+     1032
+    ],
+    "footwear_sole_right": [
+     738,
+     1032
+    ],
+    "footwear_right": [
+     738,
+     1032
+    ],
+    "pants_leg_right": [
+     720,
+     896
+    ],
+    "torso": [
+     600,
+     746
+    ],
+    "torso_lower": [
+     599,
+     896
+    ],
+    "torso_upper": [
+     600,
+     746
+    ],
+    "clothing_back": [
+     600,
+     746
+    ],
+    "shoulder_join_left": [
+     388,
+     488
+    ],
+    "upper_arm_right": [
+     814,
+     496
+    ],
+    "forearm_right": [
+     840.1,
+     609
+    ],
+    "hand_right": [
+     852.4,
+     726.4
+    ],
+    "sleeve_right": [
+     814,
+     496
+    ],
+    "head": [
+     592,
+     478
+    ],
+    "hair_back": [
+     592,
+     478
+    ],
+    "neck": [
+     592,
+     478
+    ],
+    "head_base": [
+     592,
+     478
+    ],
+    "face": [
+     592,
+     478
+    ],
+    "eyes": [
+     592,
+     478
+    ],
+    "eyebrows": [
+     592,
+     478
+    ],
+    "hair_front": [
+     592,
+     478
+    ],
+    "ear_right": [
+     592,
+     478
+    ],
+    "head_accessories": [
+     592,
+     478
+    ],
+    "fx": [
+     592,
+     478
+    ]
+   },
+   "draw_order": [
+    "arm_left",
+    "arm_left_ink",
+    "upper_arm_left_ink",
+    "forearm_left_ink",
+    "hand_left_ink",
+    "upper_arm_left",
+    "forearm_left",
+    "hand_left",
+    "sleeve_left",
+    "sleeve_left_ink",
+    "hip_ink",
+    "pelvis",
+    "pelvis_ink",
+    "leg_left",
+    "leg_left_ink",
+    "thigh_left_ink",
+    "lower_leg_left_ink",
+    "foot_left_ink",
+    "footwear_sole_left_ink",
+    "thigh_left",
+    "lower_leg_left",
+    "foot_left",
+    "footwear_sole_left",
+    "footwear_left",
+    "pants_leg_left",
+    "pants_leg_left_ink",
+    "leg_right",
+    "leg_right_ink",
+    "thigh_right_ink",
+    "lower_leg_right_ink",
+    "foot_right_ink",
+    "footwear_sole_right_ink",
+    "thigh_right",
+    "lower_leg_right",
+    "foot_right",
+    "footwear_sole_right",
+    "footwear_right",
+    "pants_leg_right",
+    "pants_leg_right_ink",
+    "torso",
+    "torso_ink",
+    "torso_upper_ink",
+    "torso_lower_ink",
+    "torso_lower",
+    "torso_upper",
+    "clothing_back",
+    "shoulder_join_left",
+    "arm_right",
+    "arm_right_ink",
+    "upper_arm_right_ink",
+    "forearm_right_ink",
+    "hand_right_ink",
+    "upper_arm_right",
+    "forearm_right",
+    "hand_right",
+    "sleeve_right",
+    "sleeve_right_ink",
+    "head",
+    "hair_back",
+    "head_ink",
+    "neck_ink",
+    "head_base_ink",
+    "neck",
+    "head_base",
+    "face",
+    "eyes",
+    "eyebrows",
+    "hair_front",
+    "ear_right",
+    "head_accessories",
+    "fx"
+   ]
+  },
+  "back": {
+   "file": "rig/back.svg",
+   "near_side": "right",
+   "joints": {
+    "shoulder_right": [
+     818,
+     498
+    ],
+    "elbow_right": [
+     844.1,
+     611
+    ],
+    "wrist_right": [
+     852.3,
+     728.7
+    ],
+    "hand_right": [
+     856.9,
+     793.6
+    ],
+    "hip_right": [
+     722,
+     896
+    ],
+    "knee_right": [
+     738.5,
+     966.1
+    ],
+    "ankle_right": [
+     742,
+     1032
+    ],
+    "heel_right": [
+     676,
+     1120
+    ],
+    "ball_right": [
+     840,
+     1120
+    ],
+    "shoulder_left": [
+     382,
+     498
+    ],
+    "elbow_left": [
+     355.9,
+     611
+    ],
+    "wrist_left": [
+     347.7,
+     728.7
+    ],
+    "hand_left": [
+     343.1,
+     793.6
+    ],
+    "hip_left": [
+     478,
+     896
+    ],
+    "knee_left": [
+     461.5,
+     966.1
+    ],
+    "ankle_left": [
+     458,
+     1032
+    ],
+    "heel_left": [
+     524,
+     1120
+    ],
+    "ball_left": [
+     360,
+     1120
+    ],
+    "neck": [
+     592,
+     478
+    ],
+    "head": [
+     592,
+     478
+    ],
+    "head_centre": [
+     600,
+     317
+    ],
+    "pelvis": [
+     600,
+     896
+    ],
+    "waist": [
+     600,
+     746
+    ],
+    "root": [
+     600,
+     1120
+    ]
+   },
+   "pivots": {
+    "pelvis": [
+     600,
+     896
+    ],
+    "thigh_left": [
+     478,
+     896
+    ],
+    "lower_leg_left": [
+     461.5,
+     966.1
+    ],
+    "foot_left": [
+     458,
+     1032
+    ],
+    "footwear_sole_left": [
+     458,
+     1032
+    ],
+    "footwear_left": [
+     458,
+     1032
+    ],
+    "pants_leg_left": [
+     478,
+     896
+    ],
+    "thigh_right": [
+     722,
+     896
+    ],
+    "lower_leg_right": [
+     738.5,
+     966.1
+    ],
+    "foot_right": [
+     742,
+     1032
+    ],
+    "footwear_sole_right": [
+     742,
+     1032
+    ],
+    "footwear_right": [
+     742,
+     1032
+    ],
+    "pants_leg_right": [
+     722,
+     896
+    ],
+    "torso": [
+     600,
+     746
+    ],
+    "torso_lower": [
+     600,
+     896
+    ],
+    "torso_upper": [
+     600,
+     746
+    ],
+    "clothing_back": [
+     600,
+     746
+    ],
+    "upper_arm_left": [
+     382,
+     498
+    ],
+    "forearm_left": [
+     355.9,
+     611
+    ],
+    "hand_left": [
+     347.7,
+     728.7
+    ],
+    "sleeve_left": [
+     382,
+     498
+    ],
+    "upper_arm_right": [
+     818,
+     498
+    ],
+    "forearm_right": [
+     844.1,
+     611
+    ],
+    "hand_right": [
+     852.3,
+     728.7
+    ],
+    "sleeve_right": [
+     818,
+     498
+    ],
+    "head": [
+     592,
+     478
+    ],
+    "hair_back": [
+     592,
+     478
+    ],
+    "neck": [
+     592,
+     478
+    ],
+    "head_base": [
+     592,
+     478
+    ],
+    "face": [
+     592,
+     478
+    ],
+    "eyes": [
+     592,
+     478
+    ],
+    "eyebrows": [
+     592,
+     478
+    ],
+    "hair_front": [
+     592,
+     478
+    ],
+    "ear_right": [
+     592,
+     478
+    ],
+    "ear_left": [
+     592,
+     478
+    ],
+    "head_accessories": [
+     592,
+     478
+    ],
+    "fx": [
+     592,
+     478
+    ]
+   },
+   "draw_order": [
+    "hip_ink",
+    "pelvis",
+    "pelvis_ink",
+    "leg_left",
+    "leg_left_ink",
+    "thigh_left_ink",
+    "lower_leg_left_ink",
+    "foot_left_ink",
+    "footwear_sole_left_ink",
+    "thigh_left",
+    "lower_leg_left",
+    "foot_left",
+    "footwear_sole_left",
+    "footwear_left",
+    "pants_leg_left",
+    "pants_leg_left_ink",
+    "leg_right",
+    "leg_right_ink",
+    "thigh_right_ink",
+    "lower_leg_right_ink",
+    "foot_right_ink",
+    "footwear_sole_right_ink",
+    "thigh_right",
+    "lower_leg_right",
+    "foot_right",
+    "footwear_sole_right",
+    "footwear_right",
+    "pants_leg_right",
+    "pants_leg_right_ink",
+    "torso",
+    "torso_ink",
+    "torso_upper_ink",
+    "torso_lower_ink",
+    "torso_lower",
+    "torso_upper",
+    "clothing_back",
+    "arm_left",
+    "arm_left_ink",
+    "upper_arm_left_ink",
+    "forearm_left_ink",
+    "hand_left_ink",
+    "upper_arm_left",
+    "forearm_left",
+    "hand_left",
+    "sleeve_left",
+    "sleeve_left_ink",
+    "arm_right",
+    "arm_right_ink",
+    "upper_arm_right_ink",
+    "forearm_right_ink",
+    "hand_right_ink",
+    "upper_arm_right",
+    "forearm_right",
+    "hand_right",
+    "sleeve_right",
+    "sleeve_right_ink",
+    "head",
+    "hair_back",
+    "head_ink",
+    "neck_ink",
+    "head_base_ink",
+    "neck",
+    "head_base",
+    "face",
+    "eyes",
+    "eyebrows",
+    "hair_front",
+    "ear_right",
+    "ear_left",
+    "head_accessories",
+    "fx"
+   ]
+  }
+ },
+ "hierarchy": {
+  "pelvis": "root",
+  "torso_lower": "pelvis",
+  "torso": "pelvis",
+  "torso_upper": "torso",
+  "clothing_front": "torso",
+  "clothing_back": "torso",
+  "neck": "torso_upper",
+  "head": "neck",
+  "head_base": "head",
+  "face": "head",
+  "hair_back": "head",
+  "hair_front": "head",
+  "ear_left": "head",
+  "ear_right": "head",
+  "head_accessories": "head",
+  "fx": "head",
+  "eyes": "face",
+  "eyebrows": "face",
+  "nose": "face",
+  "mouth": "face",
+  "moustache": "face",
+  "eye_left": "eyes",
+  "eyeball_left": "eye_left",
+  "pupil_left": "eye_left",
+  "eyelid_upper_left": "eye_left",
+  "eyelid_lower_left": "eye_left",
+  "eyeline_left": "eye_left",
+  "eyebrow_left": "eyebrows",
+  "upper_arm_left": "torso_upper",
+  "forearm_left": "upper_arm_left",
+  "hand_left": "forearm_left",
+  "sleeve_left": "upper_arm_left",
+  "shoulder_join_left": "upper_arm_left",
+  "prop_left": "hand_left",
+  "thigh_left": "pelvis",
+  "lower_leg_left": "thigh_left",
+  "foot_left": "lower_leg_left",
+  "footwear_left": "foot_left",
+  "footwear_sole_left": "foot_left",
+  "pants_leg_left": "thigh_left",
+  "eye_right": "eyes",
+  "eyeball_right": "eye_right",
+  "pupil_right": "eye_right",
+  "eyelid_upper_right": "eye_right",
+  "eyelid_lower_right": "eye_right",
+  "eyeline_right": "eye_right",
+  "eyebrow_right": "eyebrows",
+  "upper_arm_right": "torso_upper",
+  "forearm_right": "upper_arm_right",
+  "hand_right": "forearm_right",
+  "sleeve_right": "upper_arm_right",
+  "shoulder_join_right": "upper_arm_right",
+  "prop_right": "hand_right",
+  "thigh_right": "pelvis",
+  "lower_leg_right": "thigh_right",
+  "foot_right": "lower_leg_right",
+  "footwear_right": "foot_right",
+  "footwear_sole_right": "foot_right",
+  "pants_leg_right": "thigh_right"
+ },
+ "rest_transforms": {
+  "front": {
+   "arms": {
+    "right": {
+     "u": -13,
+     "f": 9
+    },
+    "left": {
+     "u": 13,
+     "f": -9
+    }
+   },
+   "legs": {
+    "right": {
+     "x": 218,
+     "dir": -1,
+     "bend": -1
+    },
+    "left": {
+     "x": 502,
+     "dir": 1,
+     "bend": 1
+    }
+   }
+  },
+  "front34": {
+   "arms": {
+    "right": {
+     "u": -13,
+     "f": 10
+    },
+    "left": {
+     "u": 15,
+     "f": -8
+    }
+   },
+   "legs": {
+    "right": {
+     "x": 222,
+     "dir": -1,
+     "bend": -1
+    },
+    "left": {
+     "x": 478,
+     "dir": 1,
+     "bend": 1
+    }
+   }
+  },
+  "side": {
+   "arms": {
+    "right": {
+     "u": 2,
+     "f": 14
+    },
+    "left": {
+     "u": 12,
+     "f": 12
+    }
+   },
+   "legs": {
+    "right": {
+     "x": 322,
+     "dir": 1,
+     "bend": 1
+    },
+    "left": {
+     "x": 388,
+     "dir": 1,
+     "bend": 1
+    }
+   }
+  },
+  "back34": {
+   "arms": {
+    "right": {
+     "u": 13,
+     "f": -7
+    },
+    "left": {
+     "u": -13,
+     "f": 9
+    }
+   },
+   "legs": {
+    "right": {
+     "x": 498,
+     "dir": 1,
+     "bend": 1
+    },
+    "left": {
+     "x": 262,
+     "dir": 1,
+     "bend": 1
+    }
+   }
+  },
+  "back": {
+   "arms": {
+    "right": {
+     "u": 13,
+     "f": -9
+    },
+    "left": {
+     "u": -13,
+     "f": 9
+    }
+   },
+   "legs": {
+    "right": {
+     "x": 502,
+     "dir": 1,
+     "bend": 1
+    },
+    "left": {
+     "x": 218,
+     "dir": -1,
+     "bend": -1
+    }
+   }
+  }
+ },
+ "poses": {
+  "front": {
+   "neutral": "model-sheet/front_neutral.svg",
+   "relaxed": "model-sheet/front_relaxed.svg",
+   "a_pose": "model-sheet/front_a_pose.svg"
+  },
+  "front34": {
+   "neutral": "model-sheet/front34_neutral.svg",
+   "relaxed": "model-sheet/front34_relaxed.svg",
+   "a_pose": "model-sheet/front34_a_pose.svg"
+  },
+  "side": {
+   "neutral": "model-sheet/side_neutral.svg",
+   "relaxed": "model-sheet/side_relaxed.svg",
+   "a_pose": "model-sheet/side_a_pose.svg"
+  },
+  "back34": {
+   "neutral": "model-sheet/back34_neutral.svg",
+   "relaxed": "model-sheet/back34_relaxed.svg",
+   "a_pose": "model-sheet/back34_a_pose.svg"
+  },
+  "back": {
+   "neutral": "model-sheet/back_neutral.svg",
+   "relaxed": "model-sheet/back_relaxed.svg",
+   "a_pose": "model-sheet/back_a_pose.svg"
+  },
+  "reference": "model-sheet/reference_pose.svg"
+ },
+ "body_parts": {
+  "front": {
+   "pelvis": "body-parts/front/pelvis.svg",
+   "thigh_left": "body-parts/front/thigh_left.svg",
+   "lower_leg_left": "body-parts/front/lower_leg_left.svg",
+   "foot_left": "body-parts/front/foot_left.svg",
+   "footwear_sole_left": "body-parts/front/footwear_sole_left.svg",
+   "footwear_left": "body-parts/front/footwear_left.svg",
+   "pants_leg_left": "body-parts/front/pants_leg_left.svg",
+   "thigh_right": "body-parts/front/thigh_right.svg",
+   "lower_leg_right": "body-parts/front/lower_leg_right.svg",
+   "foot_right": "body-parts/front/foot_right.svg",
+   "footwear_sole_right": "body-parts/front/footwear_sole_right.svg",
+   "footwear_right": "body-parts/front/footwear_right.svg",
+   "pants_leg_right": "body-parts/front/pants_leg_right.svg",
+   "torso_lower": "body-parts/front/torso_lower.svg",
+   "torso_upper": "body-parts/front/torso_upper.svg",
+   "clothing_front": "body-parts/front/clothing_front.svg",
+   "upper_arm_left": "body-parts/front/upper_arm_left.svg",
+   "forearm_left": "body-parts/front/forearm_left.svg",
+   "hand_left": "body-parts/front/hand_left.svg",
+   "sleeve_left": "body-parts/front/sleeve_left.svg",
+   "upper_arm_right": "body-parts/front/upper_arm_right.svg",
+   "forearm_right": "body-parts/front/forearm_right.svg",
+   "hand_right": "body-parts/front/hand_right.svg",
+   "sleeve_right": "body-parts/front/sleeve_right.svg",
+   "hair_back": "body-parts/front/hair_back.svg",
+   "neck": "body-parts/front/neck.svg",
+   "head_base": "body-parts/front/head_base.svg",
+   "eye_right": "body-parts/front/eye_right.svg",
+   "eyeball_right": "body-parts/front/eyeball_right.svg",
+   "pupil_right": "body-parts/front/pupil_right.svg",
+   "eyelid_lower_right": "body-parts/front/eyelid_lower_right.svg",
+   "eyelid_upper_right": "body-parts/front/eyelid_upper_right.svg",
+   "eyeline_right": "body-parts/front/eyeline_right.svg",
+   "eye_left": "body-parts/front/eye_left.svg",
+   "eyeball_left": "body-parts/front/eyeball_left.svg",
+   "pupil_left": "body-parts/front/pupil_left.svg",
+   "eyelid_lower_left": "body-parts/front/eyelid_lower_left.svg",
+   "eyelid_upper_left": "body-parts/front/eyelid_upper_left.svg",
+   "eyeline_left": "body-parts/front/eyeline_left.svg",
+   "eyebrow_right": "body-parts/front/eyebrow_right.svg",
+   "eyebrow_left": "body-parts/front/eyebrow_left.svg",
+   "mouth": "body-parts/front/mouth.svg",
+   "nose": "body-parts/front/nose.svg",
+   "hair_front": "body-parts/front/hair_front.svg",
+   "ear_right": "body-parts/front/ear_right.svg",
+   "ear_left": "body-parts/front/ear_left.svg"
+  },
+  "front34": {
+   "upper_arm_left": "body-parts/front34/upper_arm_left.svg",
+   "forearm_left": "body-parts/front34/forearm_left.svg",
+   "hand_left": "body-parts/front34/hand_left.svg",
+   "sleeve_left": "body-parts/front34/sleeve_left.svg",
+   "pelvis": "body-parts/front34/pelvis.svg",
+   "thigh_left": "body-parts/front34/thigh_left.svg",
+   "lower_leg_left": "body-parts/front34/lower_leg_left.svg",
+   "foot_left": "body-parts/front34/foot_left.svg",
+   "footwear_sole_left": "body-parts/front34/footwear_sole_left.svg",
+   "footwear_left": "body-parts/front34/footwear_left.svg",
+   "pants_leg_left": "body-parts/front34/pants_leg_left.svg",
+   "thigh_right": "body-parts/front34/thigh_right.svg",
+   "lower_leg_right": "body-parts/front34/lower_leg_right.svg",
+   "foot_right": "body-parts/front34/foot_right.svg",
+   "footwear_sole_right": "body-parts/front34/footwear_sole_right.svg",
+   "footwear_right": "body-parts/front34/footwear_right.svg",
+   "pants_leg_right": "body-parts/front34/pants_leg_right.svg",
+   "torso_lower": "body-parts/front34/torso_lower.svg",
+   "torso_upper": "body-parts/front34/torso_upper.svg",
+   "clothing_front": "body-parts/front34/clothing_front.svg",
+   "shoulder_join_left": "body-parts/front34/shoulder_join_left.svg",
+   "upper_arm_right": "body-parts/front34/upper_arm_right.svg",
+   "forearm_right": "body-parts/front34/forearm_right.svg",
+   "hand_right": "body-parts/front34/hand_right.svg",
+   "sleeve_right": "body-parts/front34/sleeve_right.svg",
+   "hair_back": "body-parts/front34/hair_back.svg",
+   "ear_left": "body-parts/front34/ear_left.svg",
+   "neck": "body-parts/front34/neck.svg",
+   "head_base": "body-parts/front34/head_base.svg",
+   "eye_right": "body-parts/front34/eye_right.svg",
+   "eyeball_right": "body-parts/front34/eyeball_right.svg",
+   "pupil_right": "body-parts/front34/pupil_right.svg",
+   "eyelid_lower_right": "body-parts/front34/eyelid_lower_right.svg",
+   "eyelid_upper_right": "body-parts/front34/eyelid_upper_right.svg",
+   "eyeline_right": "body-parts/front34/eyeline_right.svg",
+   "eye_left": "body-parts/front34/eye_left.svg",
+   "eyeball_left": "body-parts/front34/eyeball_left.svg",
+   "pupil_left": "body-parts/front34/pupil_left.svg",
+   "eyelid_lower_left": "body-parts/front34/eyelid_lower_left.svg",
+   "eyelid_upper_left": "body-parts/front34/eyelid_upper_left.svg",
+   "eyeline_left": "body-parts/front34/eyeline_left.svg",
+   "eyebrow_right": "body-parts/front34/eyebrow_right.svg",
+   "eyebrow_left": "body-parts/front34/eyebrow_left.svg",
+   "mouth": "body-parts/front34/mouth.svg",
+   "nose": "body-parts/front34/nose.svg",
+   "hair_front": "body-parts/front34/hair_front.svg",
+   "ear_right": "body-parts/front34/ear_right.svg"
+  },
+  "side": {
+   "upper_arm_left": "body-parts/side/upper_arm_left.svg",
+   "forearm_left": "body-parts/side/forearm_left.svg",
+   "hand_left": "body-parts/side/hand_left.svg",
+   "sleeve_left": "body-parts/side/sleeve_left.svg",
+   "pelvis": "body-parts/side/pelvis.svg",
+   "thigh_left": "body-parts/side/thigh_left.svg",
+   "lower_leg_left": "body-parts/side/lower_leg_left.svg",
+   "foot_left": "body-parts/side/foot_left.svg",
+   "footwear_sole_left": "body-parts/side/footwear_sole_left.svg",
+   "footwear_left": "body-parts/side/footwear_left.svg",
+   "pants_leg_left": "body-parts/side/pants_leg_left.svg",
+   "thigh_right": "body-parts/side/thigh_right.svg",
+   "lower_leg_right": "body-parts/side/lower_leg_right.svg",
+   "foot_right": "body-parts/side/foot_right.svg",
+   "footwear_sole_right": "body-parts/side/footwear_sole_right.svg",
+   "footwear_right": "body-parts/side/footwear_right.svg",
+   "pants_leg_right": "body-parts/side/pants_leg_right.svg",
+   "torso_lower": "body-parts/side/torso_lower.svg",
+   "torso_upper": "body-parts/side/torso_upper.svg",
+   "clothing_front": "body-parts/side/clothing_front.svg",
+   "upper_arm_right": "body-parts/side/upper_arm_right.svg",
+   "forearm_right": "body-parts/side/forearm_right.svg",
+   "hand_right": "body-parts/side/hand_right.svg",
+   "sleeve_right": "body-parts/side/sleeve_right.svg",
+   "hair_back": "body-parts/side/hair_back.svg",
+   "neck": "body-parts/side/neck.svg",
+   "head_base": "body-parts/side/head_base.svg",
+   "eye_right": "body-parts/side/eye_right.svg",
+   "eyeball_right": "body-parts/side/eyeball_right.svg",
+   "pupil_right": "body-parts/side/pupil_right.svg",
+   "eyelid_lower_right": "body-parts/side/eyelid_lower_right.svg",
+   "eyelid_upper_right": "body-parts/side/eyelid_upper_right.svg",
+   "eyeline_right": "body-parts/side/eyeline_right.svg",
+   "eyebrow_right": "body-parts/side/eyebrow_right.svg",
+   "mouth": "body-parts/side/mouth.svg",
+   "nose": "body-parts/side/nose.svg",
+   "hair_front": "body-parts/side/hair_front.svg",
+   "ear_right": "body-parts/side/ear_right.svg"
+  },
+  "back34": {
+   "upper_arm_left": "body-parts/back34/upper_arm_left.svg",
+   "forearm_left": "body-parts/back34/forearm_left.svg",
+   "hand_left": "body-parts/back34/hand_left.svg",
+   "sleeve_left": "body-parts/back34/sleeve_left.svg",
+   "pelvis": "body-parts/back34/pelvis.svg",
+   "thigh_left": "body-parts/back34/thigh_left.svg",
+   "lower_leg_left": "body-parts/back34/lower_leg_left.svg",
+   "foot_left": "body-parts/back34/foot_left.svg",
+   "footwear_sole_left": "body-parts/back34/footwear_sole_left.svg",
+   "footwear_left": "body-parts/back34/footwear_left.svg",
+   "pants_leg_left": "body-parts/back34/pants_leg_left.svg",
+   "thigh_right": "body-parts/back34/thigh_right.svg",
+   "lower_leg_right": "body-parts/back34/lower_leg_right.svg",
+   "foot_right": "body-parts/back34/foot_right.svg",
+   "footwear_sole_right": "body-parts/back34/footwear_sole_right.svg",
+   "footwear_right": "body-parts/back34/footwear_right.svg",
+   "pants_leg_right": "body-parts/back34/pants_leg_right.svg",
+   "torso_lower": "body-parts/back34/torso_lower.svg",
+   "torso_upper": "body-parts/back34/torso_upper.svg",
+   "clothing_back": "body-parts/back34/clothing_back.svg",
+   "shoulder_join_left": "body-parts/back34/shoulder_join_left.svg",
+   "upper_arm_right": "body-parts/back34/upper_arm_right.svg",
+   "forearm_right": "body-parts/back34/forearm_right.svg",
+   "hand_right": "body-parts/back34/hand_right.svg",
+   "sleeve_right": "body-parts/back34/sleeve_right.svg",
+   "hair_back": "body-parts/back34/hair_back.svg",
+   "neck": "body-parts/back34/neck.svg",
+   "head_base": "body-parts/back34/head_base.svg",
+   "hair_front": "body-parts/back34/hair_front.svg",
+   "ear_right": "body-parts/back34/ear_right.svg"
+  },
+  "back": {
+   "pelvis": "body-parts/back/pelvis.svg",
+   "thigh_left": "body-parts/back/thigh_left.svg",
+   "lower_leg_left": "body-parts/back/lower_leg_left.svg",
+   "foot_left": "body-parts/back/foot_left.svg",
+   "footwear_sole_left": "body-parts/back/footwear_sole_left.svg",
+   "footwear_left": "body-parts/back/footwear_left.svg",
+   "pants_leg_left": "body-parts/back/pants_leg_left.svg",
+   "thigh_right": "body-parts/back/thigh_right.svg",
+   "lower_leg_right": "body-parts/back/lower_leg_right.svg",
+   "foot_right": "body-parts/back/foot_right.svg",
+   "footwear_sole_right": "body-parts/back/footwear_sole_right.svg",
+   "footwear_right": "body-parts/back/footwear_right.svg",
+   "pants_leg_right": "body-parts/back/pants_leg_right.svg",
+   "torso_lower": "body-parts/back/torso_lower.svg",
+   "torso_upper": "body-parts/back/torso_upper.svg",
+   "clothing_back": "body-parts/back/clothing_back.svg",
+   "upper_arm_left": "body-parts/back/upper_arm_left.svg",
+   "forearm_left": "body-parts/back/forearm_left.svg",
+   "hand_left": "body-parts/back/hand_left.svg",
+   "sleeve_left": "body-parts/back/sleeve_left.svg",
+   "upper_arm_right": "body-parts/back/upper_arm_right.svg",
+   "forearm_right": "body-parts/back/forearm_right.svg",
+   "hand_right": "body-parts/back/hand_right.svg",
+   "sleeve_right": "body-parts/back/sleeve_right.svg",
+   "hair_back": "body-parts/back/hair_back.svg",
+   "neck": "body-parts/back/neck.svg",
+   "head_base": "body-parts/back/head_base.svg",
+   "hair_front": "body-parts/back/hair_front.svg",
+   "ear_right": "body-parts/back/ear_right.svg",
+   "ear_left": "body-parts/back/ear_left.svg"
+  }
+ },
+ "expressions": {
+  "neutral": {
+   "front34": "expressions/front34/neutral.svg",
+   "front": "expressions/front/neutral.svg",
+   "side": "expressions/side/neutral.svg",
+   "uses": {
+    "eye_right": {},
+    "eye_left": {},
+    "brow_right": [
+     0,
+     0
+    ],
+    "brow_left": [
+     0,
+     0
+    ],
+    "mouth": "rest",
+    "fx": [],
+    "head_tilt": 0
+   }
+  },
+  "happy": {
+   "front34": "expressions/front34/happy.svg",
+   "front": "expressions/front/happy.svg",
+   "side": "expressions/side/happy.svg",
+   "uses": {
+    "eye_right": {},
+    "eye_left": {},
+    "brow_right": [
+     0.12,
+     -4
+    ],
+    "brow_left": [
+     0.12,
+     -4
+    ],
+    "mouth": "smile",
+    "fx": [],
+    "head_tilt": 0
+   }
+  },
+  "big_laugh": {
+   "front34": "expressions/front34/big_laugh.svg",
+   "front": "expressions/front/big_laugh.svg",
+   "side": "expressions/side/big_laugh.svg",
+   "uses": {
+    "eye_right": {
+     "arc": 1
+    },
+    "eye_left": {
+     "arc": 1
+    },
+    "brow_right": [
+     0.3,
+     -6
+    ],
+    "brow_left": [
+     0.3,
+     -6
+    ],
+    "mouth": "laugh",
+    "fx": [],
+    "head_tilt": -5
+   }
+  },
+  "sad": {
+   "front34": "expressions/front34/sad.svg",
+   "front": "expressions/front/sad.svg",
+   "side": "expressions/side/sad.svg",
+   "uses": {
+    "eye_right": {
+     "up": 0.36,
+     "ua": -13,
+     "look": [
+      0.1,
+      0.55
+     ]
+    },
+    "eye_left": {
+     "up": 0.36,
+     "ua": -13,
+     "look": [
+      0.1,
+      0.55
+     ]
+    },
+    "brow_right": [
+     0.06,
+     -24
+    ],
+    "brow_left": [
+     0.06,
+     -24
+    ],
+    "mouth": "frown",
+    "fx": [],
+    "head_tilt": 5
+   }
+  },
+  "crying": {
+   "front34": "expressions/front34/crying.svg",
+   "front": "expressions/front/crying.svg",
+   "side": "expressions/side/crying.svg",
+   "uses": {
+    "eye_right": {
+     "tight": true
+    },
+    "eye_left": {
+     "tight": true
+    },
+    "brow_right": [
+     0.02,
+     -26
+    ],
+    "brow_left": [
+     0.02,
+     -26
+    ],
+    "mouth": "wail",
+    "fx": [
+     "tears"
+    ],
+    "head_tilt": -4
+   }
+  },
+  "angry": {
+   "front34": "expressions/front34/angry.svg",
+   "front": "expressions/front/angry.svg",
+   "side": "expressions/side/angry.svg",
+   "uses": {
+    "eye_right": {
+     "up": 0.3,
+     "ua": 14
+    },
+    "eye_left": {
+     "up": 0.3,
+     "ua": 14
+    },
+    "brow_right": [
+     -0.26,
+     22
+    ],
+    "brow_left": [
+     -0.26,
+     22
+    ],
+    "mouth": "grit",
+    "fx": [],
+    "head_tilt": 0
+   }
+  },
+  "very_angry": {
+   "front34": "expressions/front34/very_angry.svg",
+   "front": "expressions/front/very_angry.svg",
+   "side": "expressions/side/very_angry.svg",
+   "uses": {
+    "eye_right": {
+     "up": 0.28,
+     "ua": 20,
+     "lo": 0.14,
+     "pupil": 0.6,
+     "look": [
+      0,
+      0
+     ]
+    },
+    "eye_left": {
+     "up": 0.28,
+     "ua": 20,
+     "lo": 0.14,
+     "pupil": 0.6,
+     "look": [
+      0,
+      0
+     ]
+    },
+    "brow_right": [
+     -0.36,
+     30
+    ],
+    "brow_left": [
+     -0.36,
+     30
+    ],
+    "mouth": "scream",
+    "fx": [
+     "vein",
+     "steam",
+     "flush"
+    ],
+    "head_tilt": 0
+   }
+  },
+  "surprised": {
+   "front34": "expressions/front34/surprised.svg",
+   "front": "expressions/front/surprised.svg",
+   "side": "expressions/side/surprised.svg",
+   "uses": {
+    "eye_right": {
+     "grow": 1.12,
+     "pupil": 0.8
+    },
+    "eye_left": {
+     "grow": 1.12,
+     "pupil": 0.8
+    },
+    "brow_right": [
+     0.45,
+     -2
+    ],
+    "brow_left": [
+     0.45,
+     -2
+    ],
+    "mouth": "o",
+    "fx": [],
+    "head_tilt": 0
+   }
+  },
+  "shocked": {
+   "front34": "expressions/front34/shocked.svg",
+   "front": "expressions/front/shocked.svg",
+   "side": "expressions/side/shocked.svg",
+   "uses": {
+    "eye_right": {
+     "grow": 1.14,
+     "pupil": 0.42,
+     "look": [
+      0,
+      0
+     ]
+    },
+    "eye_left": {
+     "grow": 1.14,
+     "pupil": 0.42,
+     "look": [
+      0,
+      0
+     ]
+    },
+    "brow_right": [
+     0.62,
+     -8
+    ],
+    "brow_left": [
+     0.62,
+     -8
+    ],
+    "mouth": "scream",
+    "fx": [
+     "shock"
+    ],
+    "head_tilt": 0
+   }
+  },
+  "scared": {
+   "front34": "expressions/front34/scared.svg",
+   "front": "expressions/front/scared.svg",
+   "side": "expressions/side/scared.svg",
+   "uses": {
+    "eye_right": {
+     "grow": 1.1,
+     "pupil": 0.55,
+     "look": [
+      0,
+      0.1
+     ]
+    },
+    "eye_left": {
+     "grow": 1.1,
+     "pupil": 0.55,
+     "look": [
+      0,
+      0.1
+     ]
+    },
+    "brow_right": [
+     0.34,
+     -24
+    ],
+    "brow_left": [
+     0.34,
+     -24
+    ],
+    "mouth": "wobble",
+    "fx": [
+     "sweat",
+     "shiver"
+    ],
+    "head_tilt": 0
+   }
+  },
+  "confused": {
+   "front34": "expressions/front34/confused.svg",
+   "front": "expressions/front/confused.svg",
+   "side": "expressions/side/confused.svg",
+   "uses": {
+    "eye_right": {
+     "up": 0.3
+    },
+    "eye_left": {
+     "grow": 1.06
+    },
+    "brow_right": [
+     -0.16,
+     12
+    ],
+    "brow_left": [
+     0.5,
+     -8
+    ],
+    "mouth": "wobble",
+    "fx": [
+     "question"
+    ],
+    "head_tilt": 8
+   }
+  },
+  "thinking": {
+   "front34": "expressions/front34/thinking.svg",
+   "front": "expressions/front/thinking.svg",
+   "side": "expressions/side/thinking.svg",
+   "uses": {
+    "eye_right": {
+     "up": 0.16,
+     "look": [
+      0.5,
+      -0.85
+     ]
+    },
+    "eye_left": {
+     "up": 0.16,
+     "look": [
+      0.5,
+      -0.85
+     ]
+    },
+    "brow_right": [
+     -0.05,
+     8
+    ],
+    "brow_left": [
+     0.42,
+     -4
+    ],
+    "mouth": "smirk",
+    "fx": [],
+    "head_tilt": -4
+   }
+  },
+  "smug": {
+   "front34": "expressions/front34/smug.svg",
+   "front": "expressions/front/smug.svg",
+   "side": "expressions/side/smug.svg",
+   "uses": {
+    "eye_right": {
+     "up": 0.5,
+     "look": [
+      0.7,
+      0.1
+     ]
+    },
+    "eye_left": {
+     "up": 0.5,
+     "look": [
+      0.7,
+      0.1
+     ]
+    },
+    "brow_right": [
+     0.02,
+     6
+    ],
+    "brow_left": [
+     0.46,
+     -8
+    ],
+    "mouth": "smirk",
+    "fx": [],
+    "head_tilt": -6
+   }
+  },
+  "suspicious": {
+   "front34": "expressions/front34/suspicious.svg",
+   "front": "expressions/front/suspicious.svg",
+   "side": "expressions/side/suspicious.svg",
+   "uses": {
+    "eye_right": {
+     "up": 0.4,
+     "lo": 0.3,
+     "look": [
+      0.95,
+      0
+     ]
+    },
+    "eye_left": {
+     "up": 0.4,
+     "lo": 0.3,
+     "look": [
+      0.95,
+      0
+     ]
+    },
+    "brow_right": [
+     -0.2,
+     12
+    ],
+    "brow_left": [
+     -0.2,
+     12
+    ],
+    "mouth": "flat",
+    "fx": [],
+    "head_tilt": 0
+   }
+  },
+  "embarrassed": {
+   "front34": "expressions/front34/embarrassed.svg",
+   "front": "expressions/front/embarrassed.svg",
+   "side": "expressions/side/embarrassed.svg",
+   "uses": {
+    "eye_right": {
+     "up": 0.22,
+     "ua": -8,
+     "look": [
+      -0.8,
+      0.6
+     ]
+    },
+    "eye_left": {
+     "up": 0.22,
+     "ua": -8,
+     "look": [
+      -0.8,
+      0.6
+     ]
+    },
+    "brow_right": [
+     0.18,
+     -20
+    ],
+    "brow_left": [
+     0.18,
+     -20
+    ],
+    "mouth": "wobble",
+    "fx": [
+     "blush",
+     "sweat"
+    ],
+    "head_tilt": 6
+   }
+  },
+  "disgusted": {
+   "front34": "expressions/front34/disgusted.svg",
+   "front": "expressions/front/disgusted.svg",
+   "side": "expressions/side/disgusted.svg",
+   "uses": {
+    "eye_right": {
+     "up": 0.42,
+     "lo": 0.26,
+     "ua": 8
+    },
+    "eye_left": {
+     "up": 0.26,
+     "lo": 0.3
+    },
+    "brow_right": [
+     -0.24,
+     18
+    ],
+    "brow_left": [
+     0.12,
+     6
+    ],
+    "mouth": "disgust",
+    "fx": [],
+    "head_tilt": -7
+   }
+  },
+  "bored": {
+   "front34": "expressions/front34/bored.svg",
+   "front": "expressions/front/bored.svg",
+   "side": "expressions/side/bored.svg",
+   "uses": {
+    "eye_right": {
+     "up": 0.55,
+     "look": [
+      0.2,
+      0.45
+     ]
+    },
+    "eye_left": {
+     "up": 0.55,
+     "look": [
+      0.2,
+      0.45
+     ]
+    },
+    "brow_right": [
+     0,
+     -2
+    ],
+    "brow_left": [
+     0,
+     -2
+    ],
+    "mouth": "flat",
+    "fx": [],
+    "head_tilt": 6
+   }
+  },
+  "sleepy": {
+   "front34": "expressions/front34/sleepy.svg",
+   "front": "expressions/front/sleepy.svg",
+   "side": "expressions/side/sleepy.svg",
+   "uses": {
+    "eye_right": {
+     "up": 0.8,
+     "look": [
+      0,
+      0.7
+     ]
+    },
+    "eye_left": {
+     "up": 1
+    },
+    "brow_right": [
+     0.12,
+     -10
+    ],
+    "brow_left": [
+     0.12,
+     -10
+    ],
+    "mouth": "drool",
+    "fx": [
+     "zzz"
+    ],
+    "head_tilt": 9
+   }
+  },
+  "excited": {
+   "front34": "expressions/front34/excited.svg",
+   "front": "expressions/front/excited.svg",
+   "side": "expressions/side/excited.svg",
+   "uses": {
+    "eye_right": {
+     "grow": 1.1,
+     "look": [
+      0.2,
+      -0.2
+     ],
+     "pupil": 1.25,
+     "wet": true
+    },
+    "eye_left": {
+     "grow": 1.1,
+     "look": [
+      0.2,
+      -0.2
+     ],
+     "pupil": 1.25,
+     "wet": true
+    },
+    "brow_right": [
+     0.45,
+     -4
+    ],
+    "brow_left": [
+     0.45,
+     -4
+    ],
+    "mouth": "laugh",
+    "fx": [
+     "sparkle"
+    ],
+    "head_tilt": 0
+   }
+  },
+  "awkward_smile": {
+   "front34": "expressions/front34/awkward_smile.svg",
+   "front": "expressions/front/awkward_smile.svg",
+   "side": "expressions/side/awkward_smile.svg",
+   "uses": {
+    "eye_right": {
+     "look": [
+      -0.9,
+      0
+     ]
+    },
+    "eye_left": {
+     "look": [
+      -0.9,
+      0
+     ]
+    },
+    "brow_right": [
+     0.3,
+     -14
+    ],
+    "brow_left": [
+     0.16,
+     -18
+    ],
+    "mouth": "awkward",
+    "fx": [
+     "sweat"
+    ],
+    "head_tilt": 0
+   }
+  }
+ },
+ "eyes": {
+  "normal": {
+   "front34": "eyes/front34/normal.svg",
+   "front": "eyes/front/normal.svg",
+   "side": "eyes/side/normal.svg"
+  },
+  "wide_open": {
+   "front34": "eyes/front34/wide_open.svg",
+   "front": "eyes/front/wide_open.svg",
+   "side": "eyes/side/wide_open.svg"
+  },
+  "half_closed": {
+   "front34": "eyes/front34/half_closed.svg",
+   "front": "eyes/front/half_closed.svg",
+   "side": "eyes/side/half_closed.svg"
+  },
+  "closed": {
+   "front34": "eyes/front34/closed.svg",
+   "front": "eyes/front/closed.svg",
+   "side": "eyes/side/closed.svg"
+  },
+  "blink": {
+   "front34": "eyes/front34/blink.svg",
+   "front": "eyes/front/blink.svg",
+   "side": "eyes/side/blink.svg"
+  },
+  "squint": {
+   "front34": "eyes/front34/squint.svg",
+   "front": "eyes/front/squint.svg",
+   "side": "eyes/side/squint.svg"
+  },
+  "look_left": {
+   "front34": "eyes/front34/look_left.svg",
+   "front": "eyes/front/look_left.svg",
+   "side": "eyes/side/look_left.svg"
+  },
+  "look_right": {
+   "front34": "eyes/front34/look_right.svg",
+   "front": "eyes/front/look_right.svg",
+   "side": "eyes/side/look_right.svg"
+  },
+  "look_up": {
+   "front34": "eyes/front34/look_up.svg",
+   "front": "eyes/front/look_up.svg",
+   "side": "eyes/side/look_up.svg"
+  },
+  "look_down": {
+   "front34": "eyes/front34/look_down.svg",
+   "front": "eyes/front/look_down.svg",
+   "side": "eyes/side/look_down.svg"
+  },
+  "cross_eyed": {
+   "front34": "eyes/front34/cross_eyed.svg",
+   "front": "eyes/front/cross_eyed.svg",
+   "side": "eyes/side/cross_eyed.svg"
+  },
+  "rolling": {
+   "front34": "eyes/front34/rolling.svg",
+   "front": "eyes/front/rolling.svg",
+   "side": "eyes/side/rolling.svg"
+  },
+  "crying": {
+   "front34": "eyes/front34/crying.svg",
+   "front": "eyes/front/crying.svg",
+   "side": "eyes/side/crying.svg"
+  },
+  "laughing": {
+   "front34": "eyes/front34/laughing.svg",
+   "front": "eyes/front/laughing.svg",
+   "side": "eyes/side/laughing.svg"
+  },
+  "tight": {
+   "front34": "eyes/front34/tight.svg",
+   "front": "eyes/front/tight.svg",
+   "side": "eyes/side/tight.svg"
+  },
+  "tiny": {
+   "front34": "eyes/front34/tiny.svg",
+   "front": "eyes/front/tiny.svg",
+   "side": "eyes/side/tiny.svg"
+  },
+  "dizzy": {
+   "front34": "eyes/front34/dizzy.svg",
+   "front": "eyes/front/dizzy.svg",
+   "side": "eyes/side/dizzy.svg"
+  }
+ },
+ "mouths": {
+  "rest": {
+   "front34": "mouths/front34/rest.svg",
+   "front": "mouths/front/rest.svg",
+   "side": "mouths/side/rest.svg"
+  },
+  "a": {
+   "front34": "mouths/front34/a.svg",
+   "front": "mouths/front/a.svg",
+   "side": "mouths/side/a.svg"
+  },
+  "e": {
+   "front34": "mouths/front34/e.svg",
+   "front": "mouths/front/e.svg",
+   "side": "mouths/side/e.svg"
+  },
+  "i": {
+   "front34": "mouths/front34/i.svg",
+   "front": "mouths/front/i.svg",
+   "side": "mouths/side/i.svg"
+  },
+  "o": {
+   "front34": "mouths/front34/o.svg",
+   "front": "mouths/front/o.svg",
+   "side": "mouths/side/o.svg"
+  },
+  "u": {
+   "front34": "mouths/front34/u.svg",
+   "front": "mouths/front/u.svg",
+   "side": "mouths/side/u.svg"
+  },
+  "mbp": {
+   "front34": "mouths/front34/mbp.svg",
+   "front": "mouths/front/mbp.svg",
+   "side": "mouths/side/mbp.svg"
+  },
+  "fv": {
+   "front34": "mouths/front34/fv.svg",
+   "front": "mouths/front/fv.svg",
+   "side": "mouths/side/fv.svg"
+  },
+  "l": {
+   "front34": "mouths/front34/l.svg",
+   "front": "mouths/front/l.svg",
+   "side": "mouths/side/l.svg"
+  },
+  "smile": {
+   "front34": "mouths/front34/smile.svg",
+   "front": "mouths/front/smile.svg",
+   "side": "mouths/side/smile.svg"
+  },
+  "laugh": {
+   "front34": "mouths/front34/laugh.svg",
+   "front": "mouths/front/laugh.svg",
+   "side": "mouths/side/laugh.svg"
+  },
+  "scream": {
+   "front34": "mouths/front34/scream.svg",
+   "front": "mouths/front/scream.svg",
+   "side": "mouths/side/scream.svg"
+  },
+  "frown": {
+   "front34": "mouths/front34/frown.svg",
+   "front": "mouths/front/frown.svg",
+   "side": "mouths/side/frown.svg"
+  },
+  "wail": {
+   "front34": "mouths/front34/wail.svg",
+   "front": "mouths/front/wail.svg",
+   "side": "mouths/side/wail.svg"
+  },
+  "grit": {
+   "front34": "mouths/front34/grit.svg",
+   "front": "mouths/front/grit.svg",
+   "side": "mouths/side/grit.svg"
+  },
+  "smirk": {
+   "front34": "mouths/front34/smirk.svg",
+   "front": "mouths/front/smirk.svg",
+   "side": "mouths/side/smirk.svg"
+  },
+  "wobble": {
+   "front34": "mouths/front34/wobble.svg",
+   "front": "mouths/front/wobble.svg",
+   "side": "mouths/side/wobble.svg"
+  },
+  "awkward": {
+   "front34": "mouths/front34/awkward.svg",
+   "front": "mouths/front/awkward.svg",
+   "side": "mouths/side/awkward.svg"
+  },
+  "disgust": {
+   "front34": "mouths/front34/disgust.svg",
+   "front": "mouths/front/disgust.svg",
+   "side": "mouths/side/disgust.svg"
+  },
+  "drool": {
+   "front34": "mouths/front34/drool.svg",
+   "front": "mouths/front/drool.svg",
+   "side": "mouths/side/drool.svg"
+  },
+  "flat": {
+   "front34": "mouths/front34/flat.svg",
+   "front": "mouths/front/flat.svg",
+   "side": "mouths/side/flat.svg"
+  },
+  "pucker": {
+   "front34": "mouths/front34/pucker.svg",
+   "front": "mouths/front/pucker.svg",
+   "side": "mouths/side/pucker.svg"
+  }
+ },
+ "lip_sync": {
+  "REST": "rest",
+  "A": "a",
+  "E": "e",
+  "I": "i",
+  "O": "o",
+  "U": "u",
+  "M/B/P": "mbp",
+  "F/V": "fv",
+  "L": "l",
+  "WIDE_SMILE": "smile",
+  "OPEN_LAUGH": "laugh",
+  "SCREAM": "scream"
+ },
+ "hands": {
+  "right": {
+   "relaxed": "hands/right/relaxed.svg",
+   "open_palm": "hands/right/open_palm.svg",
+   "fist": "hands/right/fist.svg",
+   "point": "hands/right/point.svg",
+   "thumbs_up": "hands/right/thumbs_up.svg",
+   "thumbs_down": "hands/right/thumbs_down.svg",
+   "peace": "hands/right/peace.svg",
+   "wave": "hands/right/wave.svg",
+   "grab": "hands/right/grab.svg",
+   "hold_small": "hands/right/hold_small.svg",
+   "hold_large": "hands/right/hold_large.svg",
+   "pinch": "hands/right/pinch.svg",
+   "stop": "hands/right/stop.svg",
+   "ok": "hands/right/ok.svg",
+   "crossed": "hands/right/crossed.svg",
+   "thumbs_up_high": "hands/right/thumbs_up_high.svg",
+   "offer": "hands/right/offer.svg"
+  },
+  "left": {
+   "relaxed": "hands/left/relaxed.svg",
+   "open_palm": "hands/left/open_palm.svg",
+   "fist": "hands/left/fist.svg",
+   "point": "hands/left/point.svg",
+   "thumbs_up": "hands/left/thumbs_up.svg",
+   "thumbs_down": "hands/left/thumbs_down.svg",
+   "peace": "hands/left/peace.svg",
+   "wave": "hands/left/wave.svg",
+   "grab": "hands/left/grab.svg",
+   "hold_small": "hands/left/hold_small.svg",
+   "hold_large": "hands/left/hold_large.svg",
+   "pinch": "hands/left/pinch.svg",
+   "stop": "hands/left/stop.svg",
+   "ok": "hands/left/ok.svg",
+   "crossed": "hands/left/crossed.svg",
+   "thumbs_up_high": "hands/left/thumbs_up_high.svg",
+   "offer": "hands/left/offer.svg"
+  }
+ },
+ "feet": {
+  "right": {
+   "standing": {
+    "file": "feet/right/standing.svg",
+    "pose": {}
+   },
+   "tiptoe": {
+    "file": "feet/right/tiptoe.svg",
+    "pose": {
+     "pitch": 44,
+     "toe": -38
+    }
+   },
+   "heel_contact": {
+    "file": "feet/right/heel_contact.svg",
+    "pose": {
+     "pitch": -24
+    }
+   },
+   "walk_contact": {
+    "file": "feet/right/walk_contact.svg",
+    "pose": {
+     "pitch": -14
+    }
+   },
+   "walk_passing": {
+    "file": "feet/right/walk_passing.svg",
+    "pose": {
+     "lift": 34,
+     "pitch": 24
+    }
+   },
+   "running": {
+    "file": "feet/right/running.svg",
+    "pose": {
+     "lift": 60,
+     "pitch": 62
+    }
+   },
+   "jumping": {
+    "file": "feet/right/jumping.svg",
+    "pose": {
+     "lift": 70,
+     "pitch": 48,
+     "toe": -16
+    }
+   }
+  },
+  "left": {
+   "standing": {
+    "file": "feet/left/standing.svg",
+    "pose": {}
+   },
+   "tiptoe": {
+    "file": "feet/left/tiptoe.svg",
+    "pose": {
+     "pitch": 44,
+     "toe": -38
+    }
+   },
+   "heel_contact": {
+    "file": "feet/left/heel_contact.svg",
+    "pose": {
+     "pitch": -24
+    }
+   },
+   "walk_contact": {
+    "file": "feet/left/walk_contact.svg",
+    "pose": {
+     "pitch": -14
+    }
+   },
+   "walk_passing": {
+    "file": "feet/left/walk_passing.svg",
+    "pose": {
+     "lift": 34,
+     "pitch": 24
+    }
+   },
+   "running": {
+    "file": "feet/left/running.svg",
+    "pose": {
+     "lift": 60,
+     "pitch": 62
+    }
+   },
+   "jumping": {
+    "file": "feet/left/jumping.svg",
+    "pose": {
+     "lift": 70,
+     "pitch": 48,
+     "toe": -16
+    }
+   }
+  }
+ },
+ "accessories": {
+  "footwear_left": {
+   "front": "accessories/front/footwear_left.svg",
+   "front34": "accessories/front34/footwear_left.svg",
+   "side": "accessories/side/footwear_left.svg",
+   "back34": "accessories/back34/footwear_left.svg",
+   "back": "accessories/back/footwear_left.svg"
+  },
+  "footwear_right": {
+   "front": "accessories/front/footwear_right.svg",
+   "front34": "accessories/front34/footwear_right.svg",
+   "side": "accessories/side/footwear_right.svg",
+   "back34": "accessories/back34/footwear_right.svg",
+   "back": "accessories/back/footwear_right.svg"
+  },
+  "prop_ball": {
+   "any": "accessories/props/ball.svg"
+  },
+  "prop_box": {
+   "any": "accessories/props/box.svg"
+  },
+  "prop_stool": {
+   "any": "accessories/props/stool.svg"
+  },
+  "prop_banana": {
+   "any": "accessories/props/banana.svg"
+  }
+ },
+ "animations": {
+  "stand_idle": {
+   "file": "animations/stand_idle.json",
+   "group": "idle",
+   "view": "front34",
+   "duration": 4,
+   "loop": true,
+   "speed": 0,
+   "note": "weight shifts, breathes, blinks, glances"
+  },
+  "breathing": {
+   "file": "animations/breathing.json",
+   "group": "idle",
+   "view": "front34",
+   "duration": 3,
+   "loop": true,
+   "speed": 0
+  },
+  "blinking": {
+   "file": "animations/blinking.json",
+   "group": "idle",
+   "view": "front34",
+   "duration": 2,
+   "loop": true,
+   "speed": 0
+  },
+  "look_around": {
+   "file": "animations/look_around.json",
+   "group": "idle",
+   "view": "front",
+   "duration": 3.6,
+   "loop": true,
+   "speed": 0,
+   "note": "eyes lead, head follows, body last"
+  },
+  "scratch_head": {
+   "file": "animations/scratch_head.json",
+   "group": "idle",
+   "view": "front",
+   "duration": 3,
+   "loop": false,
+   "speed": 0,
+   "note": "thinking scratch"
+  },
+  "walk": {
+   "file": "animations/walk.json",
+   "group": "locomotion",
+   "view": "side",
+   "duration": 1,
+   "loop": true,
+   "speed": 203.9,
+   "note": "move x by speed × t (units per second) for no foot sliding"
+  },
+  "run": {
+   "file": "animations/run.json",
+   "group": "locomotion",
+   "view": "side",
+   "duration": 0.6,
+   "loop": true,
+   "speed": 617.1
+  },
+  "sneak": {
+   "file": "animations/sneak.json",
+   "group": "locomotion",
+   "view": "side",
+   "duration": 2.2,
+   "loop": true,
+   "speed": 84.7
+  },
+  "jump": {
+   "file": "animations/jump.json",
+   "group": "locomotion",
+   "view": "side",
+   "duration": 1.5,
+   "loop": false,
+   "speed": 0,
+   "note": "crouch, stretch, hang, land with squash"
+  },
+  "land": {
+   "file": "animations/land.json",
+   "group": "locomotion",
+   "view": "side",
+   "duration": 0.9,
+   "loop": false,
+   "speed": 0,
+   "note": "comes in from 260 units up"
+  },
+  "turn_around": {
+   "file": "animations/turn_around.json",
+   "group": "locomotion",
+   "view": "front",
+   "duration": 1.6,
+   "loop": false,
+   "speed": 0,
+   "note": "front to back and round to the front again; each view swap happens on a dip"
+  },
+  "wave": {
+   "file": "animations/wave.json",
+   "group": "interaction",
+   "view": "front34",
+   "duration": 2.4,
+   "loop": false,
+   "speed": 0
+  },
+  "point": {
+   "file": "animations/point.json",
+   "group": "interaction",
+   "view": "front34",
+   "duration": 1.8,
+   "loop": false,
+   "speed": 0,
+   "note": "the drawing's own gesture"
+  },
+  "pick_up": {
+   "file": "animations/pick_up.json",
+   "group": "interaction",
+   "view": "side",
+   "duration": 2.4,
+   "loop": false,
+   "speed": 0,
+   "note": "object: pass your own svg as opts.prop"
+  },
+  "hold_object": {
+   "file": "animations/hold_object.json",
+   "group": "interaction",
+   "view": "front34",
+   "duration": 2,
+   "loop": true,
+   "speed": 0,
+   "note": "the box is sized and placed for each body"
+  },
+  "throw": {
+   "file": "animations/throw.json",
+   "group": "interaction",
+   "view": "side",
+   "duration": 1.6,
+   "loop": false,
+   "speed": 0,
+   "note": "the ball leaves the hand at 0.70 s"
+  },
+  "push": {
+   "file": "animations/push.json",
+   "group": "interaction",
+   "view": "side",
+   "duration": 1.6,
+   "loop": true,
+   "speed": 47
+  },
+  "pull": {
+   "file": "animations/pull.json",
+   "group": "interaction",
+   "view": "side",
+   "duration": 1.6,
+   "loop": true,
+   "speed": 0
+  },
+  "sit_down": {
+   "file": "animations/sit_down.json",
+   "group": "interaction",
+   "view": "side",
+   "duration": 1.4,
+   "loop": false,
+   "speed": 0,
+   "note": "seat top at y 846 under x 510"
+  },
+  "stand_up": {
+   "file": "animations/stand_up.json",
+   "group": "interaction",
+   "view": "side",
+   "duration": 1.3,
+   "loop": false,
+   "speed": 0
+  },
+  "slip": {
+   "file": "animations/slip.json",
+   "group": "comedy",
+   "view": "side",
+   "duration": 2,
+   "loop": false,
+   "speed": 0,
+   "note": "feet fly forward, lands on the seat, stars"
+  },
+  "fall": {
+   "file": "animations/fall.json",
+   "group": "comedy",
+   "view": "side",
+   "duration": 1.9,
+   "loop": false,
+   "speed": 0,
+   "note": "trips and lands flat on the nose"
+  },
+  "dramatic_surprise": {
+   "file": "animations/dramatic_surprise.json",
+   "group": "comedy",
+   "view": "front34",
+   "duration": 1.6,
+   "loop": false,
+   "speed": 0,
+   "note": "dip, then a stretched leap back"
+  },
+  "laugh_hard": {
+   "file": "animations/laugh_hard.json",
+   "group": "comedy",
+   "view": "front34",
+   "duration": 1.6,
+   "loop": true,
+   "speed": 0
+  },
+  "angry_tantrum": {
+   "file": "animations/angry_tantrum.json",
+   "group": "comedy",
+   "view": "front34",
+   "duration": 1.2,
+   "loop": true,
+   "speed": 0,
+   "note": "stamps, fists pumping"
+  },
+  "facepalm": {
+   "file": "animations/facepalm.json",
+   "group": "comedy",
+   "view": "front",
+   "duration": 2.2,
+   "loop": false,
+   "speed": 0,
+   "note": "hand hits, head recoils, slow shake"
+  },
+  "panic": {
+   "file": "animations/panic.json",
+   "group": "comedy",
+   "view": "front",
+   "duration": 0.9,
+   "loop": true,
+   "speed": 0,
+   "note": "arms flail overhead, feet patter"
+  },
+  "embarrassed": {
+   "file": "animations/embarrassed.json",
+   "group": "comedy",
+   "view": "front34",
+   "duration": 2.6,
+   "loop": false,
+   "speed": 0,
+   "note": "shrinks, scratches the neck, toe draws on the floor"
+  },
+  "talk": {
+   "file": "animations/talk.json",
+   "group": "interaction",
+   "view": "front34",
+   "duration": 2.4,
+   "loop": true,
+   "speed": 0,
+   "note": "sample line; drive the mouth from your own visemes"
+  }
+ },
+ "anchors": {
+  "mouth": {
+   "front34": [
+    626,
+    352
+   ],
+   "front": [
+    600,
+    352
+   ],
+   "side": [
+    714,
+    356
+   ]
+  },
+  "hand": [
+   0,
+   0
+  ],
+  "foot": [
+   0,
+   0
+  ]
+ },
+ "constraints": {
+  "spine": [
+   -35,
+   48
+  ],
+  "neck": [
+   -52,
+   34
+  ],
+  "head": [
+   -25,
+   25
+  ],
+  "elbow": [
+   0,
+   150
+  ],
+  "knee": [
+   0,
+   140
+  ],
+  "wrist": [
+   -60,
+   60
+  ],
+  "arm_stretch": 1.25,
+  "leg_stretch": 1.12,
+  "squash": [
+   0.88,
+   1.1
+  ],
+  "notes": [
+   "never scale or recolour the face between shots",
+   "change view on a dip or a blink, as turn_around does",
+   "plant feet with legs.{x,lift,pitch}; angles only for airborne or seated legs"
+  ]
+ },
+ "files": 482
+}

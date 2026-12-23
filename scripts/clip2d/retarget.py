@@ -8,6 +8,7 @@ from __future__ import annotations
 import functools
 import json
 import math
+import random
 from pathlib import Path
 
 import numpy as np
@@ -23,8 +24,9 @@ from clip2d.signals import baselines, expressions, one_euro
 from clip2d.workspace import Workspace
 
 HEAD = (300.0, 290.0)
+STILL = ("mumble", "clip", "nod", "hands", "whisper")   # `still`: what keeps moving
 RIG_FACE_W = 280.0          # rig units per face-box width (spike)
-SKELETONS = ASSETS / "toon" / "skeleton.json"   # per character, rig units; written by assets/toon/build.py
+SKELETONS = ASSETS / "toon" / "skeleton.json"   # per character, rig units; written by `node assets/toon/toon.js`
 CONTACT_EASE = 3
 LEAN_DEG = 16.0             # a face-only profile turned to a neighbour leans in by this much (feet swing away)
 LEAN_REACH = 1.6            # ...when the heads are closer than this many mean face widths
@@ -40,9 +42,14 @@ NECK = (300.0, 403.0)        # the rig tilts its head group about this point
 
 
 @functools.lru_cache(maxsize=None)
+def _skeletons() -> dict:
+    return json.loads(SKELETONS.read_text(encoding="utf-8"))
+
+
+@functools.lru_cache(maxsize=None)
 def rig_points(character: str) -> dict:
     """Where a character's shoulders, hanging hands and touchable parts are, in its own rig units."""
-    sk = json.loads(SKELETONS.read_text(encoding="utf-8"))[character]
+    sk = _skeletons()[character]
     top = tuple(sk["head_top"])
     return {"shoulder": {"l": tuple(sk["shoulder_l"]), "r": tuple(sk["shoulder_r"])},
             "rest": {"l": tuple(sk["rest_l"]), "r": tuple(sk["rest_r"])},
@@ -265,6 +272,114 @@ def _lean(pid: str, raw: dict[str, dict], overrides: list, n: int) -> np.ndarray
     return np.convolve(np.pad(lean, pad, mode="edge"), np.ones(LEAN_EASE) / LEAN_EASE, mode="same")[pad:-pad]
 
 
+def mumble(n: int) -> list[str]:
+    """Muttering under the breath: small mouths, 3-5 frames each, a short closed pause between phrases."""
+    rng, out = random.Random(7), []
+    while len(out) < n:
+        last = "auto"
+        for _ in range(rng.randint(6, 12)):
+            last = rng.choice([m for m in ("e", "u", "o", "i", "auto") if m != last])
+            out += [last] * rng.randint(3, 5)
+        out += ["auto"] * rng.randint(8, 14)
+    return out[:n]
+
+
+def talk(n: int) -> list[str]:
+    """Talking without a break: 3-4 frames per vowel, lips meeting for 2 frames now and then."""
+    rng, out, last = random.Random(11), [], ""
+    while len(out) < n:
+        for _ in range(rng.randint(3, 6)):
+            last = rng.choice([m for m in ("a", "e", "i", "o", "u") if m != last])
+            out += [last] * rng.randint(3, 4)
+        out += ["auto"] * 2
+    return out[:n]
+
+
+def standing(value: str) -> tuple[float, float, float] | None:
+    """The `stand` override: "x floor height" in canvas pixels."""
+    try:
+        x, floor, height = map(float, value.split())
+    except ValueError:
+        return None
+    return (x, floor, height) if 200 <= height <= CANVAS_H else None
+
+
+def _ease(t: float) -> float:
+    t = min(1.0, max(0.0, t))
+    return t * t * (3 - 2 * t)
+
+
+PHRASE = 150   # frames; the listener nods while the gesturing one winds down
+
+
+def nods(n: int) -> list[dict]:
+    """A listener: two nods and a small one per phrase, blinks between them, a wink (screen-right eye) every other one."""
+    def shut(d: int, hold: int) -> float:   # lids: 2 frames down, hold, 3 up
+        return 0.0 if d < 0 else min(1.0, (d + 1) / 2) if d < 2 else 1.0 if d < 2 + hold else max(0.0, 1 - (d - 1 - hold) / 4)
+    out = []
+    for i in range(n):
+        c, t = divmod(i, PHRASE)
+        dip = sum(size * math.sin(math.pi * (t - at) / long) ** 2 for at, long, size in ((66, 20, 1), (86, 20, 0.8), (128, 18, 0.55)) if at <= t < at + long)
+        both = max(shut(t - 10, 2), shut(t - 88, 2))
+        wink = shut(t - 40, 9 if c % 2 == 0 else 2)
+        out.append({"nod": round(dip, 3), "lid_l": round(max(both, wink if c % 2 else 0), 3), "lid_r": round(max(both, wink), 3)})
+    return out
+
+
+_HANG = (13.0, -9.0, 0.0)
+_GESTURES = (   # (pose u f wrist, hand, flip), swing of f and wrist, beats per second
+    ((8.0, 118.0, -34.0), "offer", True, 13.0, -10.0, 1.5),    # "what did I tell you": palm up, bobbing
+    ((46.0, 82.0, 0.0), "point", False, 10.0, 12.0, 2.2),      # wagging a finger
+    ((30.0, 78.0, 0.0), "open_palm", False, 20.0, 12.0, 1.6),  # "enough, enough": patting the air
+)
+
+
+def gestures(n: int) -> list[dict]:
+    """The free arm talks: raise, beat, hang again, one gesture per phrase."""
+    out = []
+    for i in range(n):
+        c, t = divmod(i, PHRASE)
+        pose, hand, flip, df, dw, hz = _GESTURES[c % len(_GESTURES)]
+        up = _ease((t - 6) / 14) * (1 - _ease((t - 108) / 18))
+        beat = math.sin(2 * math.pi * hz * (t - 20) / 30) * _ease((t - 18) / 8) * (1 - _ease((t - 100) / 8))
+        u, f, wrist = (a + (b - a) * up for a, b in zip(_HANG, pose))
+        shown = up > 0.35
+        out.append({"u": round(u + 0.15 * df * beat, 2), "f": round(f + df * beat, 2), "wrist": round(wrist + dw * beat, 2),
+                    "hand": hand if shown else "relaxed", "flip": flip and shown})
+    return out
+
+
+def whispers(n: int) -> list[dict]:
+    """A hand cupped under the mouth, bobbing with the words; once per phrase it drops a little to spell something out."""
+    out = []
+    for i in range(n):
+        t = i % PHRASE
+        low = _ease((t - 62) / 12) * (1 - _ease((t - 116) / 14))
+        beat = math.sin(2 * math.pi * 1.3 * i / 30) * (3.5 + 3.5 * low)
+        out.append({"u": round(2 * low, 2), "f": round(140 - 16 * low + beat, 2), "wrist": round(-20 - 12 * low - 0.8 * beat, 2),
+                    "hand": "offer", "flip": True})
+    return out
+
+
+def _stand_still(r: dict, a: int, b: int, k: np.ndarray, ox: np.ndarray, oy: np.ndarray, sk: dict, stand=None) -> None:
+    """Frames a..b: upright where `stand` puts them, or at the middle of where the clip had them, fixed in the scene,
+    arms at rest."""
+    on = r["seen"] & np.isfinite(r["s"])
+    on = on if on.any() else np.isfinite(r["s"])
+    hx, hy, s = (float(np.median(v[on])) for v in ((r["hx"] - ox) / k, (r["hy"] - oy) / k, r["s"] / k))
+    if stand:
+        s = stand[2] / (sk["floor"] - sk["head_top"][1])
+        hx, hy = stand[0], stand[1] - s * (sk["floor"] - HEAD[1])
+    span = slice(a, b + 1)
+    r["s"][span] = s * k[span]
+    r["x"][span] = (hx - s * HEAD[0]) * k[span] + ox[span]
+    r["y"][span] = (hy - s * HEAD[1]) * k[span] + oy[span]
+    r["body"][span] = r["tilt"][span] = 0
+    r["present"][span] = r["seen"][span] = True
+    for arm in r["arms"].values():
+        arm["reach"][span] = 0
+
+
 def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_h: int,
                   baselines: dict[str, dict] | None = None) -> Params:
     n = track.frames
@@ -312,6 +427,13 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
         for arm in r["arms"].values():
             arm["tx"], arm["ty"] = one_euro(_hold(arm["tx"], r["present"])), one_euro(_hold(arm["ty"], r["present"]))
 
+    k, ox, oy = _camera_path(raw[anchor]) if anchor in raw else (np.ones(n), np.zeros(n), np.zeros(n))
+    still = {pid: [o for o in sheet.overrides if o.field == "still" and o.person == pid] for pid in raw}
+    for pid, spans in still.items():
+        stand = next((standing(o.value) for o in sheet.overrides if o.field == "stand" and o.person == pid), None)
+        for o in spans:
+            _stand_still(raw[pid], o.start, o.end, k, ox, oy, _skeletons()[character[pid]], stand)
+
     contact_w = {pid: {"l": np.zeros(n), "r": np.zeros(n)} for pid in raw}
     contact_t = {pid: {"l": np.zeros((n, 2)), "r": np.zeros((n, 2))} for pid in raw}
     for c in sheet.contacts:
@@ -323,6 +445,8 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
         if side is None:
             side = max(("l", "r"), key=lambda s: a["arms"][s]["reach"][c.start:c.end + 1].sum() if s in a["arms"] else -1)
         for i in range(max(0, c.start - CONTACT_EASE), min(n, c.end + CONTACT_EASE + 1)):
+            if any(o.start <= i <= o.end for o in still[c.actor]):
+                continue
             if not (np.isfinite(a["s"][i]) and np.isfinite(b["s"][i])):
                 continue
             if c.part == "hand":
@@ -336,7 +460,6 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
             contact_w[c.actor][side][i] = max(contact_w[c.actor][side][i], weight)
             contact_t[c.actor][side][i] = to_rig_xy(a["x"][i], a["y"][i], a["s"][i], a["body"][i], X, Y)
 
-    k, ox, oy = _camera_path(raw[anchor]) if anchor in raw else (np.ones(n), np.zeros(n), np.zeros(n))
     order = sheet.layer_order or sorted(raw, key=lambda pid: float(np.nanmean(raw[pid]["s"])))
     for pid, r in raw.items():  # world placement; with a moving camera, undetected frames hold the world position
         r["wx"], r["wy"], r["ws"] = (r["x"] - ox) / k, (r["y"] - oy) / k, r["s"] / k
@@ -347,6 +470,10 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
     for pid, r in raw.items():
         e, frames, view = r["e"], [], "front"
         overrides = [o for o in sheet.overrides if o.person == pid]
+        mouths, nod = {"mumble": mumble(n), "whisper": talk(n)}, nods(n)
+        swings = {"hands": gestures(n), "whisper": whispers(n)}
+        views = [_view(y, "front") for y, on in zip(r["yaw"], r["seen"]) if on and np.isfinite(y)]
+        usual = max(sorted(set(views)), key=views.count) if views else "front"
         # priority: eye roll (doubt brows) > surprise > doubt > smile > heavy lids > rest
         auto = debounce([("doubt" if e["roll"][i] > 0.5 else "panic" if e["surprise"][i] else "doubt" if e["doubt"][i]
                           else "happy" if e["happy"][i] else "sleepy" if e["sleepy"][i] else "neutral")
@@ -358,7 +485,11 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
             view = _view(r["yaw"][i], view)
             face = auto[i]
             mouth = e["vowel"][i] or "auto"
-            hidden = False
+            hidden, down = False, ""
+            stands = next((o for o in still[pid] if o.start <= i <= o.end), None)
+            if stands:
+                view, face = usual, "neutral"
+                mouth = mouths[stands.value][i] if stands.value in mouths else mouth if stands.value == "clip" else "auto"
             for o in overrides:
                 if o.start <= i <= o.end:
                     if o.field == "face":
@@ -367,6 +498,8 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
                         mouth = o.value
                     elif o.field == "view":
                         view = o.value
+                    elif o.field == "arms_down":
+                        down = {"left": "l", "right": "r"}.get(o.value, "lr")
                     elif o.field == "hidden":
                         hidden = o.value.lower() in ("1", "true", "yes")
             if hidden:
@@ -390,9 +523,16 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
                                  stretch=round(max(1.0, dist / rp["reach"]), 3))
             frames.append(PuppetFrame(x=round(float(r["wx"][i]), 2), y=round(float(r["wy"][i]), 2), s=round(float(r["ws"][i]), 4),
                                       tilt=round(float(r["tilt"][i]), 2), body=round(float(r["body"][i]), 2), view=view, face=face,
-                                      mouth=mouth, blink=bool(e["closed"][i]), roll_eyes=round(float(e["roll"][i]), 3),
+                                      mouth=mouth, blink=not stands and bool(e["closed"][i]),
+                                      roll_eyes=0 if stands else round(float(e["roll"][i]), 3), still=bool(stands), down=down,
+                                      **(nod[i] if stands and stands.value == "nod" else {}),
+                                      swing=swings[stands.value][i] if stands and stands.value in swings else None,
                                       arm_l=arms.get("l"), arm_r=arms.get("r"), z=order.index(pid) if pid in order else 0))
         people.append({"person": pid, "character": character[pid], "frames": frames})
+    if anchor in raw and sheet.camera.settle:
+        u = np.clip(np.arange(n) / sheet.camera.settle, 0, 1)
+        w = u * u * (3 - 2 * u)
+        k, ox, oy = np.exp(np.log(k) * (1 - w)), ox * (1 - w), oy * (1 - w)
     path = [CamKey(k=round(float(a), 4), x=round(float(b), 2), y=round(float(c), 2)) for a, b, c in zip(k, ox, oy)] if anchor in raw else None
     return Params(shot=track.shot, frames=n, bg_extend=extend, camera=cam, camera_path=path, people=people)
 

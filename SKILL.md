@@ -37,7 +37,7 @@ Flat 2D, editable SVG, bright and dressed sets drawn after the layout of the cli
 
 ## Cast
 
-The owner's own drawings: the most present person becomes **Tèo** (main character). The others follow by presence as **Béo Ú** (chubby friend), **Mi Lém** (girl), **Bà Tám** (old lady), **Ông Cộc** (grumpy old man). The owner can change any person's `character` in `cast.json` before approving; see [cast](references/cast.md). Each keeps their drawn pose at rest (Bà Tám's crossed arms, Ông Cộc's cane...) and frees an arm when the clip's hand moves. Rig: `assets/toon/` (sources, `rig.json`, `build.py`, `toon.js`), how it is built in `assets/toon/CHARACTERS.md`.
+The owner's own drawings: the most present person becomes **Tèo** (main character). The others follow by presence as **Béo Ú** (chubby friend), **Mi Lém** (girl), **Bà Tám** (old lady), **Ông Cộc** (grumpy old man). The owner can change any person's `character` in `cast.json` before approving; see [cast](references/cast.md). They are jointed vector rigs: at rest each stands the way the owner drew them (Bà Tám's crossed arms, Ông Cộc's cane...), and an arm bends at the elbow to follow the clip's hand when it moves. Only `assets/toon/rig/` is edited; `assets/toon/characters/<id>/` is the generated asset folder (model sheet, parts, expressions, moves, `character.json`) for any other animation work. How it is built and checked: `assets/toon/CHARACTERS.md`.
 
 ## Sound effects
 
