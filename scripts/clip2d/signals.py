@@ -20,6 +20,8 @@ DOUBT_SQUINT, DOUBT_BROW, DOUBT_MIN_FRAMES = 0.18, 0.22, 8
 MOUTH_OPEN, MOUTH_CLOSE = 0.15, 0.08          # Kalidokit mouth_y
 LIPS_OPEN, LIPS_CLOSE = 0.06, 0.045           # lip gap / face height, for profile faces
 VOWELS = ("a", "e", "i", "o", "u")
+HAPPY_OVER_REST, HAPPY_MIN_FRAMES = 0.25, 6          # mouthSmile over the person's rest
+SURPRISE_OPEN, SURPRISE_BROW, SURPRISE_MIN_FRAMES = 1.35, 0.2, 4   # eyes wider than rest, brows up, mouth open
 
 
 def runs(mask: np.ndarray, min_len: int) -> np.ndarray:
@@ -82,7 +84,12 @@ def _hysteresis(value: np.ndarray, on: np.ndarray, off: np.ndarray) -> np.ndarra
 
 
 def _arrays(face: dict) -> dict[str, np.ndarray]:
-    return {k: np.asarray([np.nan if v is None else v for v in vals], float) for k, vals in face.items() if k != "state"}
+    out = {k: np.asarray([np.nan if v is None else v for v in vals], float)
+           for k, vals in face.items() if k != "state" and vals is not None}
+    n = len(out["up"])
+    for k in ("smile", "jaw", "brow_up"):   # optional in older tracks
+        out.setdefault(k, np.full(n, np.nan))
+    return out
 
 
 def _openness(f: dict[str, np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
@@ -94,10 +101,11 @@ def _openness(f: dict[str, np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
 def baselines(faces: list[dict]) -> dict[str, float]:
     """A person's resting face over the whole clip (all their tracklets in all shots)."""
     parts = [_arrays(f) for f in faces]
-    cat = {k: np.concatenate([p[k] for p in parts]) for k in ("squint", "brow_down", "up", "blink")}
+    cat = {k: np.concatenate([p[k] for p in parts]) for k in ("squint", "brow_down", "up", "blink", "smile", "brow_up")}
     opens = [np.where(prof, np.nan, op) for op, prof in (_openness(p) for p in parts)]
     return {"squint": _base(cat["squint"]), "brow_down": _base(cat["brow_down"]), "up": _base(cat["up"]),
-            "blink": _base(cat["blink"]), "open": _base(np.concatenate(opens))}
+            "blink": _base(cat["blink"]), "open": _base(np.concatenate(opens)), "smile": _base(cat["smile"]),
+            "brow_up": _base(cat["brow_up"])}
 
 
 def expressions(face: dict, baseline: dict[str, float] | None = None) -> dict[str, np.ndarray]:
@@ -140,7 +148,14 @@ def expressions(face: dict, baseline: dict[str, float] | None = None) -> dict[st
             vowel[i] = "a" if f["lips"][i] > 0.1 else "o"
         else:
             vowel[i] = VOWELS[int(np.argmax(shapes[i]))]
-    return {"doubt": doubt, "roll": roll, "closed": closed, "sleepy": sleepy, "mouth_open": mouth_open, "vowel": vowel}
+    smile_rest = rest_of("smile", f["smile"])
+    happy = runs(f["smile"] > (smile_rest if np.isfinite(smile_rest) else 0.1) + HAPPY_OVER_REST, HAPPY_MIN_FRAMES)
+    brow_rest = rest_of("brow_up", f["brow_up"])
+    wide = openness > SURPRISE_OPEN * rest if np.isfinite(rest) else np.zeros(n, bool)
+    raised = f["brow_up"] > (brow_rest if np.isfinite(brow_rest) else 0.05) + SURPRISE_BROW
+    surprise = runs(wide & raised & mouth_open & ~profile, SURPRISE_MIN_FRAMES)
+    return {"doubt": doubt, "roll": roll, "closed": closed, "sleepy": sleepy, "mouth_open": mouth_open, "vowel": vowel,
+            "happy": happy, "surprise": surprise}
 
 
 def one_euro(x: np.ndarray, fps: float = 30, min_cutoff: float = 1.0, beta: float = 0.007, d_cutoff: float = 1.0) -> np.ndarray:

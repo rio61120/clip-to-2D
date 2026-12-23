@@ -8,6 +8,8 @@ def series(n=120, **over):
             "lips": 0.01, "mouth_y": 0.0, "mouth_a": 0.0, "mouth_e": 0.0, "mouth_i": 0.0, "mouth_o": 0.0, "mouth_u": 0.0, "yaw": 0.0}
     out = {k: np.full(n, v, float) for k, v in base.items()}
     for k, (a, b, v) in over.items():
+        if k not in out:
+            out[k] = np.full(n, np.nan)
         out[k][a:b] = v
     return out
 
@@ -89,3 +91,30 @@ def test_baseline_can_come_from_the_whole_clip():
     assert not expressions(s)["doubt"].any()   # its own median hides it
     clip_rest = {"squint": 0.3, "brow_down": 0.08, "up": 0.12, "open": 0.3, "blink": 0.1}
     assert expressions(s, baseline=clip_rest)["doubt"].all()
+
+
+def test_smile_run_is_happy():
+    s = series(smile=(40, 60, 0.6))
+    s["smile"][:40] = 0.1
+    s["smile"][60:] = 0.1
+    e = expressions(s)
+    assert e["happy"][42:58].all() and not e["happy"][:38].any()
+
+
+def test_short_smile_is_ignored():
+    s = series(smile=(0, 120, 0.1))
+    s["smile"][50:54] = 0.7
+    assert not expressions(s)["happy"].any()
+
+
+def test_surprise_needs_eyes_mouth_and_brows():
+    wide = series(eye_l=(50, 70, 0.6), eye_r=(50, 70, 0.6), brow_up=(0, 120, 0.05))
+    assert not expressions(wide)["surprise"].any()
+    full = series(eye_l=(50, 70, 0.6), eye_r=(50, 70, 0.6), brow_up=(0, 120, 0.05), mouth_y=(50, 70, 0.5), mouth_a=(50, 70, 0.6))
+    full["brow_up"][50:70] = 0.5
+    assert expressions(full)["surprise"][52:68].all()
+
+
+def test_old_track_without_smile_fields():
+    e = expressions(series())
+    assert not e["happy"].any() and not e["surprise"].any()

@@ -215,7 +215,9 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
                 frames.append(None)
                 continue
             view = _view(r["yaw"][i], view)
-            face = "doubt" if e["doubt"][i] or e["roll"][i] > 0.5 else "sleepy" if e["sleepy"][i] else "neutral"
+            # priority: eye roll (doubt brows) > surprise > doubt > smile > heavy lids > rest
+            face = ("doubt" if e["roll"][i] > 0.5 else "panic" if e["surprise"][i] else "doubt" if e["doubt"][i]
+                    else "happy" if e["happy"][i] else "sleepy" if e["sleepy"][i] else "neutral")
             mouth = e["vowel"][i] or "auto"
             hidden = False
             for o in overrides:

@@ -20,7 +20,7 @@ EYE = {"l": (130, 133, 160, 159, 158, 144, 145, 153), "r": (263, 362, 387, 386, 
 IRIS = {"l": 468, "r": 473}
 BLENDSHAPES = {"blink": ("eyeBlinkLeft", "eyeBlinkRight"), "squint": ("eyeSquintLeft", "eyeSquintRight"),
                "up": ("eyeLookUpLeft", "eyeLookUpRight"), "brow_down": ("browDownLeft", "browDownRight"),
-               "brow_up": ("browInnerUp",)}
+               "brow_up": ("browInnerUp",), "smile": ("mouthSmileLeft", "mouthSmileRight"), "jaw": ("jawOpen",)}
 BODY = {"nose": 0, "ear_l": 7, "ear_r": 8, "sh_l": 11, "sh_r": 12, "el_l": 13, "el_r": 14, "wr_l": 15, "wr_r": 16}
 
 

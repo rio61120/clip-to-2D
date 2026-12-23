@@ -23,6 +23,8 @@ class Strict(BaseModel):
 
 def _same_length(series: dict[str, list], n: int, where: str) -> None:
     for key, values in series.items():
+        if values is None:
+            continue
         if len(values) != n:
             raise ValueError(f"{where}.{key}: length {len(values)} != frames {n}")
 
@@ -69,6 +71,8 @@ class FaceSeries(Strict):
     mouth_a: list[Num]; mouth_e: list[Num]; mouth_i: list[Num]; mouth_o: list[Num]; mouth_u: list[Num]
     eye_l: list[Num]; eye_r: list[Num]; pupil_y: list[Num]
     blink: list[Num]; squint: list[Num]; up: list[Num]; brow_down: list[Num]; brow_up: list[Num]
+    smile: list[Num] | None = None   # added with the chibi cast; older tracks lack them
+    jaw: list[Num] | None = None
     state: list[State]
 
 

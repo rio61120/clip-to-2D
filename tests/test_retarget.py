@@ -147,3 +147,14 @@ def test_pose_wrist_drives_the_arm_when_hands_are_missed():
              "el_l": [0.68, 0.38], "el_r": None, "wr_l": [0.72, 0.25], "wr_r": None, "vis": {}}]}
     f = retarget_shot(build_track("S01", frames(30, det)), sheet(), cast_for("base"), 720, 1280).people[0].frames[15]
     assert f.arm_r is not None and f.arm_r.ty < 490   # raised above the shoulder, on the screen-right side
+
+
+def test_face_priority():
+    def det(i):
+        f = face(0.5)
+        f["smile"] = 0.7 if 20 <= i < 60 else 0.1
+        f["up"] = 0.5 if 40 <= i < 60 else 0.12
+        return {"faces": [f], "hands": [], "bodies": []}
+    p = retarget_shot(build_track("S01", frames(120, det)), sheet(), cast_for("base"), 720, 1280).people[0].frames
+    assert p[30].face == "happy"
+    assert p[50].roll_eyes > 0.5 and p[50].face == "doubt"

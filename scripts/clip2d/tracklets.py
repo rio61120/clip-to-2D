@@ -12,7 +12,7 @@ from typing import Any
 from clip2d.schemas import Track
 
 FACE_KEYS = ("cx", "cy", "w", "h", "roll", "yaw", "pitch", "lips", "mouth_y", "mouth_a", "mouth_e", "mouth_i", "mouth_o",
-             "mouth_u", "eye_l", "eye_r", "pupil_y", "blink", "squint", "up", "brow_down", "brow_up")
+             "mouth_u", "eye_l", "eye_r", "pupil_y", "blink", "squint", "up", "brow_down", "brow_up", "smile", "jaw")
 BODY_KEYS = ("sh_l", "sh_r", "el_l", "el_r", "wr_l", "wr_r", "nose", "ear_l", "ear_r")
 MAX_GAP = 9          # frames bridged by interpolation; longer gaps stay missing
 MIN_FRAMES = 6       # shorter tracklets are dropped
@@ -182,7 +182,7 @@ def build_track(shot: str, frames: list[dict[str, list[dict[str, Any]]]], max_pe
         present = [k is not None for k in p.kind]
         face, state = {}, None
         for key in FACE_KEYS:
-            face[key], state = _fill([f[key] if f else None for f in p.face], present, first, last)
+            face[key], state = _fill([f.get(key) if f else None for f in p.face], present, first, last)
         state = [("body" if p.kind[i] == "body" else s) for i, s in enumerate(state)]
         hands = {}
         for side, obs in p.hands.items():
