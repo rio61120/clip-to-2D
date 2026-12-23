@@ -95,6 +95,24 @@
   const cheeks = `<ellipse cx="116" cy="245" rx="17" ry="9" fill="#FF8F80" opacity=".55"/><ellipse cx="274" cy="245" rx="17" ry="9" fill="#FF8F80" opacity=".55"/>`
   const sway = (t) => +(3 * Math.sin(t * 2 * Math.PI / 1.6)).toFixed(2)
 
+  // Right arm at rest carries the character's prop; returns [arm markup, paw markup] in sketch space.
+  function restRightArm(c) {
+    if (c.prop === 'tra-da') return [limb('M252 350q50 20 60 -10', c.armFill),
+      `<path data-prop="tra-da" d="M296 270h50l-8 82h-34z" fill="#E7C78F" fill-opacity=".9" stroke="${K}" stroke-width="5"/><rect x="306" y="285" width="14" height="14" rx="3" fill="#fff"/><rect x="322" y="300" width="12" height="12" rx="3" fill="#fff"/>${hand(312, 336, c.skin)}`]
+    if (c.prop === 'v-sign') return [limb('M256 350q44 30 50 -40', c.armFill),
+      `<path data-prop="v-sign" d="M300 288l-6-26M312 286l4-26" stroke="${K}" stroke-width="10" stroke-linecap="round"/><path d="M300 288l-6-26M312 286l4-26" stroke="${c.skin}" stroke-width="4" stroke-linecap="round"/>${hand(306, 300, c.skin)}`]
+    if (c.prop === 'quat-nan') return [limb('M262 350q46 40 50 -30', c.armFill),
+      `<path data-prop="quat-nan" d="M312 330l40-130" stroke="#C9A066" stroke-width="10" stroke-linecap="round"/><path d="M330 200q30-60 60-40q-20 40-56 52z" fill="#E2C48C" stroke="${K}" stroke-width="5"/>${hand(312, 320, c.skin)}`]
+    return [limb('M252 350q46 40 38 110', c.armFill), hand(290, 462, c.skin)]
+  }
+
+  // Hands for redrawn arms, in rig units with the palm centre at (0, 0).
+  const parts = {
+    fist: `<circle r="21" fill="#F6C79E" stroke="${K}" stroke-width="8"/><path d="M-11 -8h20M-12 2h22M-9 11h16" stroke="${K}" stroke-width="5" stroke-linecap="round"/>`,
+    open: `<circle r="20" fill="#F6C79E" stroke="${K}" stroke-width="8"/><g stroke-linecap="round"><path d="M-12 -14l-6 -18M0 -19v-20M12 -14l6 -18" stroke="${K}" stroke-width="14"/><path d="M-12 -14l-6 -18M0 -19v-20M12 -14l6 -18" stroke="#F6C79E" stroke-width="6"/></g>`,
+  }
+  const arm = (id) => ({ outline: K, fill: characters[id].armFill, width: 41, inner: 24 })
+
   function check(field, value) {
     if (!Object.prototype.hasOwnProperty.call(names[field], value)) throw new Error(`${field}: ${value}`)
   }
@@ -111,12 +129,7 @@
     const dx = { front: 0, left3: -24, right3: 24 }[o.view], hx = Math.round(dx * 0.58)
     const shift = (inner, x) => x ? `<g transform="translate(${x} 0)">${inner}</g>` : inner
     const ear = dx ? `<ellipse cx="${195 - dx * 4.8}" cy="215" rx="16" ry="22" fill="${c.skin}" stroke="${K}" stroke-width="6"/>` : ''
-    const restRight = c.prop === 'tra-da'
-      ? `${limb('M252 350q50 20 60 -10', c.armFill)}`
-      : limb('M252 350q46 40 38 110', c.armFill)
-    const pawRight = c.prop === 'tra-da'
-      ? `<path data-prop="tra-da" d="M296 270h50l-8 82h-34z" fill="#E7C78F" fill-opacity=".9" stroke="${K}" stroke-width="5"/><rect x="306" y="285" width="14" height="14" rx="3" fill="#fff"/>${hand(312, 336, c.skin)}`
-      : hand(290, 462, c.skin)
+    const [restRight, pawRight] = restRightArm(c)
     return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1800" viewBox="0 0 600 900" data-character="${id}" stroke-linejoin="round">` +
       `<g id="legs" transform="${SK}">${legs(c)}${c.bottom(c)}</g>` +
       `<g id="torso" transform="${SK}">${c.top(c)}</g>` +
@@ -136,7 +149,7 @@
   }
 
   return {
-    render, names, characters, strands, ids: Object.keys(characters),
+    render, names, characters, strands, parts, arm, ids: Object.keys(characters),
     anchors: { head: [300, 290], neck: [300, 403], shoulderL: [221, 490], shoulderR: [379, 490], floor: 825 },
   }
 })

@@ -96,3 +96,24 @@ test('anchors stay put in every view', () => {
     assert.ok(svg.includes('data-shoulder="379 490"'), view)
   }
 })
+
+test('parts are fragments', () => {
+  for (const k of ['fist', 'open']) {
+    assert.ok(Chibi.parts[k].length > 20 && !Chibi.parts[k].includes('<svg'), k)
+  }
+  assert.deepStrictEqual(Object.keys(Chibi.arm('teo')).sort(), ['fill', 'inner', 'outline', 'width'])
+})
+
+test('rest props per character', () => {
+  assert.ok(Chibi.render('teo').match(/<g id="paw-right"[^>]*>[\s\S]*?data-prop="tra-da"/))
+})
+
+test('arm groups are removable', () => {
+  let svg = Chibi.render('teo', { view: 'left3' })
+  for (const side of ['left', 'right']) {
+    svg = svg.replace(new RegExp(`<g id="paw-${side}"[^>]*>[\\s\\S]*?</g>`), '')
+    svg = svg.replace(new RegExp(`<g id="arm-${side}"[^>]*>[\\s\\S]*?</g>`), '')
+  }
+  assert.strictEqual(count(svg, '<g'), count(svg, '</g>'))
+  assert.ok(!svg.includes('id="arm-left"') && !svg.includes('id="paw-right"') && svg.includes('id="head"'))
+})
