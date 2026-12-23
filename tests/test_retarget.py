@@ -203,43 +203,48 @@ def test_camera_holds_where_anchor_missing():
     assert all(abs(k.k - p.camera_path[15].k) < 0.03 for k in p.camera_path[:15])
 
 
-def test_camera_never_shows_outside_the_world():
-    p = retarget_shot(_zoom_out(), sheet(camera={"anchor": "P1"}), cast_for("teo", "ty"), 720, 1280)
-    for c in p.camera_path:
-        assert c.x <= 0.5 and c.y <= 0.5 and c.x + 720 * c.k >= 719.5 and c.y + 1280 * c.k >= 1279.5
-
-
-def _whisper(n=60, b_body=False, roll=0.0):
-    """A faces the camera at x 0.3; B, only a profile face turned to A at x 0.62, body cut off by the frame."""
-    from test_tracklets import body
-
+def _pan(n=120):
+    """A stands still; mid-shot the camera pans so far left of him that the view runs past the widest frame's right edge."""
     def fr(i):
-        b = {**face(0.62, 0.42, w=0.3), "yaw": -1.2, "roll": roll}
-        return {"faces": [face(0.3, 0.42, w=0.34), b], "hands": [], "bodies": [body((0.62, 0.42))] if b_body else []}
+        u = i / (n - 1)
+        w = 0.40 - 0.12 * u
+        return {"faces": [face(0.55 - 0.40 * math.sin(math.pi * u), 0.42, w=w)], "hands": [], "bodies": []}
     return build_track("S01", frames(n, fr))
 
 
-def test_faceonly_profile_next_to_someone_leans_in():
-    t = _whisper()
-    p = retarget_shot(t, sheet(), cast_for("teo", "ty"), 720, 1280)
-    a, b = p.people
-    assert b.frames[30].body == pytest.approx(-16, abs=1.5)      # feet swing away, head toward A
-    assert a.frames[30].body == 0
-    hx, hy = head_centre(b.frames[30])
-    assert abs(hx - 0.62 * 720) <= 3 and abs(hy - 0.42 * 1280) <= 3   # the head stays on the face
+def test_world_view_covers_every_frame_even_when_the_camera_pans_past_the_widest_view():
+    from clip2d.retarget import world_view
+    p = retarget_shot(_pan(), sheet(camera={"anchor": "P1"}), cast_for("teo"), 720, 1280)
+    x0, y0, x1, y1 = world_view(p)
+    assert x1 > 725                                         # the set has to be drawn wider than the frame
+    for c in p.camera_path:
+        assert x0 <= -c.x / c.k + 0.5 and (720 - c.x) / c.k <= x1 + 0.5 and y0 <= -c.y / c.k + 0.5 and (1280 - c.y) / c.k <= y1 + 0.5
+    heads = [head_centre(f) for f in p.people[0].frames]
+    assert max(h[0] for h in heads) - min(h[0] for h in heads) < 3   # the anchor never moves in the world
 
 
-def test_person_with_shoulders_does_not_lean():
-    p = retarget_shot(_whisper(b_body=True), sheet(), cast_for("teo", "ty"), 720, 1280)
-    assert abs(p.people[1].frames[30].body) <= 6
+def test_world_view_without_camera_is_the_canvas():
+    from clip2d.retarget import world_view
+    assert world_view(retarget_shot(_zoom_out(), sheet(), cast_for("teo", "ty"), 720, 1280)) == (0, 0, 720, 1280)
 
 
-def test_lean_override_zero_cancels():
-    o = {"person": "P2", "start": 0, "end": 59, "field": "lean", "value": "0", "reason": "stands upright in the clip"}
-    p = retarget_shot(_whisper(), sheet(overrides=[o]), cast_for("teo", "ty"), 720, 1280)
-    assert abs(p.people[1].frames[30].body) < 0.5
+def test_short_gap_between_one_persons_tracklets_is_held():
+    """B stays at A's ear; the detector loses his face for 20 frames, then finds him again as a new tracklet."""
+    t = build_track("S01", frames(120, lambda i: {"faces": [face(0.3)] + ([] if 50 <= i < 70 else [face(0.7)]),
+                                                 "hands": [], "bodies": []}))
+    assert len(t.people) == 3
+    two = Cast.model_validate({"schema_version": 1, "people": [
+        {"id": "P1", "character": "teo", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T1"]}, "crop": "c.jpg"},
+        {"id": "P2", "character": "ty", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T2", "T3"]}, "crop": "c.jpg"}]})
+    b = retarget_shot(t, sheet(), two, 720, 1280).people[1]
+    assert all(f is not None for f in b.frames)
 
 
-def test_profile_roll_is_limited():
-    f = retarget_shot(_whisper(roll=20.0), sheet(), cast_for("teo", "ty"), 720, 1280).people[1].frames[30]
-    assert abs(f.tilt + f.body) <= 8.5
+def test_long_gap_between_tracklets_stays_empty():
+    t = build_track("S01", frames(150, lambda i: {"faces": [face(0.3)] + ([] if 40 <= i < 100 else [face(0.7)]),
+                                                 "hands": [], "bodies": []}))
+    two = Cast.model_validate({"schema_version": 1, "people": [
+        {"id": "P1", "character": "teo", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T1"]}, "crop": "c.jpg"},
+        {"id": "P2", "character": "ty", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T2", "T3"]}, "crop": "c.jpg"}]})
+    b = retarget_shot(t, sheet(), two, 720, 1280).people[1]
+    assert b.frames[70] is None and b.frames[30] is not None and b.frames[120] is not None

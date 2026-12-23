@@ -41,7 +41,7 @@ def suggest_contacts(track: Track, cast: Cast, shot: str) -> list[Contact]:
             if hand is None or actor.id not in owner:
                 continue
             for target in track.people:
-                if target is actor or target.id not in owner:
+                if target.id not in owner or owner[target.id] == owner[actor.id]:
                     continue
                 parts: list[str | None] = []
                 for i in range(track.frames):
@@ -163,14 +163,23 @@ def validate(job_dir: Path, r: Result) -> None:
         else:
             from clip2d.camera import shot_camera, visible_region
 
-            cam, _ = shot_camera(load(Track, folder / "track.json"), cast, clip.work.width, clip.work.height)
+            track = load(Track, folder / "track.json")
+            cam, _ = shot_camera(track, cast, clip.work.width, clip.work.height)
             vx, vy, vw, vh = visible_region(cam)
-            need = [math.floor(vx), math.floor(vy), math.ceil(vx + vw) - math.floor(vx), math.ceil(vy + vh) - math.floor(vy)]
+            x0, y0, x1, y1 = vx, vy, vx + vw, vy + vh
+            anchor = sheet.camera.anchor if sheet.camera else None
+            if anchor in people_in_shot(cast, shot.id).values() and all(_angle(o.value) for o in sheet.overrides if o.field == "lean"):
+                from clip2d.retarget import retarget_shot, world_view
+
+                wx0, wy0, wx1, wy1 = world_view(retarget_shot(track, sheet, cast, clip.work.width, clip.work.height))
+                x0, y0 = min(x0, (wx0 - cam.x) / cam.scale), min(y0, (wy0 - cam.y) / cam.scale)
+                x1, y1 = max(x1, (wx1 - cam.x) / cam.scale), max(y1, (wy1 - cam.y) / cam.scale)
+            need = [math.floor(x0), math.floor(y0), math.ceil(x1) - math.floor(x0), math.ceil(y1) - math.floor(y0)]
             r.outputs[shot.id] = {"work_size": [clip.work.width, clip.work.height], "draw_viewbox": need}
             bx, by, bw, bh = viewbox(job_dir / sheet.background.svg)
             if bx > need[0] + 0.5 or by > need[1] + 0.5 or bx + bw < need[0] + need[2] - 0.5 or by + bh < need[1] + need[3] - 0.5:
                 r.error(f"{shot.id}: bg.svg viewBox must cover {' '.join(map(str, need))} in work-video coordinates "
-                        f"(the clip is {clip.work.width}x{clip.work.height}; the camera shows that region)")
+                        f"(the clip is {clip.work.width}x{clip.work.height}; the camera shows that region over the shot)")
         if not sheet.background.description.strip():
             r.error(f"{shot.id}: describe the background in shot.json")
         present = set(people_in_shot(cast, shot.id).values())

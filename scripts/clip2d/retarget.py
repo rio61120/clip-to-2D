@@ -33,6 +33,7 @@ LEAN_YAW = 0.5
 LEAN_EASE = 15              # frames over which a lean comes and goes
 PROFILE_YAW = 0.8           # beyond this the eye line is foreshortened and roll is unreliable
 PROFILE_ROLL = 8.0
+BRIDGE = 30                 # a gap this short between one person's tracklets is the detector losing them, not an exit
 
 
 NECK = (300.0, 403.0)        # the rig tilts its head group about this point
@@ -87,13 +88,21 @@ def _fill_nearest(v: np.ndarray) -> np.ndarray:
 
 def _camera_path(anchor: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """The anchor stands still, so their apparent zoom and drift is the camera. World = canvas at the frame where the
-    anchor looks smallest (widest view): the camera then only zooms in and the background never runs out."""
+    anchor looks smallest (widest view), so the camera mostly zooms in; where it pans past that view the set is drawn
+    wider (see world_view)."""
     s, hx, hy = (_fill_nearest(np.where(anchor["present"], anchor[k], np.nan)) for k in ("s", "hx", "hy"))
     ref = int(np.argmin(s))
     k = s / s[ref]
-    ox = np.clip(hx - k * hx[ref], CANVAS_W * (1 - k), 0)
-    oy = np.clip(hy - k * hy[ref], CANVAS_H * (1 - k), 0)
-    return k, ox, oy
+    return k, hx - k * hx[ref], hy - k * hy[ref]
+
+
+def world_view(params: Params) -> tuple[float, float, float, float]:
+    """(x0, y0, x1, y1) of the world, in canvas units at the widest frame, that the camera shows over the shot."""
+    if params.camera_path is None:
+        return (0, 0, CANVAS_W, CANVAS_H)
+    c = params.camera_path
+    return (min(-p.x / p.k for p in c), min(-p.y / p.k for p in c),
+            max((CANVAS_W - p.x) / p.k for p in c), max((CANVAS_H - p.y) / p.k for p in c))
 
 
 def _view(yaw: float | None, last: str) -> str:
@@ -221,6 +230,11 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
         pid = owner[t.id]
         parts.setdefault(pid, []).append(_puppet(t, cam, work_w, work_h, n, (baselines or {}).get(pid)))
     raw = {pid: _merge(ps) for pid, ps in parts.items()}
+    for r in raw.values():
+        on = np.flatnonzero(r["present"])
+        for a, b in zip(on[:-1], on[1:]):
+            if 1 < b - a <= BRIDGE + 1:
+                r["present"][a + 1:b] = True
 
     for o in sheet.overrides:  # the agent says the person was there before/after detection caught them
         if o.field == "extend" and o.person in raw:

@@ -152,3 +152,27 @@ def test_validate_rejects_lean_that_is_not_an_angle(tmp_path):
     r = Result("direct")
     validate(d, r)
     assert not any("lean" in m["msg"] for m in r.messages)
+
+
+def test_no_contact_between_two_tracklets_of_one_person():
+    """B's face was split in two tracklets: his hand must not be suggested as touching himself."""
+    one = Cast.model_validate({"schema_version": 1, "people": [
+        {"id": "P1", "character": "teo", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T1", "T2"]}, "crop": "cast/P1.jpg"}]})
+    assert suggest_contacts(two_people((0.33, 0.40 + 1.3 * 0.39)), one, "S01") == []
+
+
+def test_camera_anchor_widens_the_region_to_draw(tmp_path):
+    from test_retarget import _pan
+    d = _job(tmp_path)
+    atomic_write_json(d / "shots/S01/track.json", _pan(30).model_dump())
+    atomic_write_json(d / "cast.json", {"schema_version": 1, "people": [CAST.people[0].model_dump()]})
+    scaffold(d)
+    (d / "shots/S01/bg.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><rect width="720" height="1280"/></svg>')
+    sheet = read_json(d / "shots/S01/shot.json")
+    sheet["background"]["description"] = "living room, window left"
+    sheet["camera"] = {"anchor": "P1"}
+    atomic_write_json(d / "shots/S01/shot.json", sheet)
+    r = Result("direct")
+    validate(d, r)
+    x, y, w, h = r.outputs["S01"]["draw_viewbox"]
+    assert x <= 0 and x + w > 725 and r.code == 30 and any("viewBox" in m["msg"] for m in r.messages)
