@@ -248,3 +248,11 @@ def test_long_gap_between_tracklets_stays_empty():
         {"id": "P2", "character": "ty", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T2", "T3"]}, "crop": "c.jpg"}]})
     b = retarget_shot(t, sheet(), two, 720, 1280).people[1]
     assert b.frames[70] is None and b.frames[30] is not None and b.frames[120] is not None
+
+
+def test_a_two_frame_expression_flicker_is_absorbed():
+    from clip2d.retarget import debounce
+    faces = ["sleepy"] * 5 + ["neutral"] * 2 + ["sleepy"] * 5 + ["happy"] * 6 + [None] * 2 + ["neutral"] * 3
+    out = debounce(faces, 4)
+    assert out[5:7] == ["sleepy", "sleepy"] and out[12:18] == ["happy"] * 6
+    assert out[18:20] == [None, None] and out[20:] == ["neutral"] * 3   # gaps and runs at the edges stay

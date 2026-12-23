@@ -33,6 +33,7 @@ LEAN_YAW = 0.5
 LEAN_EASE = 15              # frames over which a lean comes and goes
 PROFILE_YAW = 0.8           # beyond this the eye line is foreshortened and roll is unreliable
 PROFILE_ROLL = 8.0
+MIN_FACE = 4                # an expression shorter than this between two equal ones is a flicker
 BRIDGE = 30                 # a gap this short between one person's tracklets is the detector losing them, not an exit
 
 
@@ -196,6 +197,23 @@ def _hold(values: np.ndarray, present: np.ndarray) -> np.ndarray:
     return out
 
 
+def debounce(faces: list, min_run: int) -> list:
+    """Absorb runs shorter than min_run that sit between two runs of the same value (A B A -> A A A)."""
+    runs, i = [], 0
+    while i < len(faces):
+        j = i
+        while j < len(faces) and faces[j] == faces[i]:
+            j += 1
+        runs.append([faces[i], i, j])
+        i = j
+    out = list(faces)
+    for k in range(1, len(runs) - 1):
+        v, a, b = runs[k]
+        if v is not None and b - a < min_run and runs[k - 1][0] == runs[k + 1][0] is not None:
+            out[a:b] = [runs[k - 1][0]] * (b - a)
+    return out
+
+
 def _lean(pid: str, raw: dict[str, dict], overrides: list, n: int) -> np.ndarray:
     """Lean for a person whose shoulders are off-frame or hidden: a profile face turned to a close neighbour is
     someone leaning in (whispering, nagging, peeking). Negative = head toward screen-left, feet swing right."""
@@ -288,14 +306,16 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
     for pid, r in raw.items():
         e, frames, view = r["e"], [], "front"
         overrides = [o for o in sheet.overrides if o.person == pid]
+        # priority: eye roll (doubt brows) > surprise > doubt > smile > heavy lids > rest
+        auto = debounce([("doubt" if e["roll"][i] > 0.5 else "panic" if e["surprise"][i] else "doubt" if e["doubt"][i]
+                          else "happy" if e["happy"][i] else "sleepy" if e["sleepy"][i] else "neutral")
+                         if r["present"][i] else None for i in range(n)], MIN_FACE)
         for i in range(n):
             if not r["present"][i] or not np.isfinite(r["s"][i]):
                 frames.append(None)
                 continue
             view = _view(r["yaw"][i], view)
-            # priority: eye roll (doubt brows) > surprise > doubt > smile > heavy lids > rest
-            face = ("doubt" if e["roll"][i] > 0.5 else "panic" if e["surprise"][i] else "doubt" if e["doubt"][i]
-                    else "happy" if e["happy"][i] else "sleepy" if e["sleepy"][i] else "neutral")
+            face = auto[i]
             mouth = e["vowel"][i] or "auto"
             hidden = False
             for o in overrides:
