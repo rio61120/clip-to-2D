@@ -12,7 +12,6 @@ from typing import Any, Protocol
 
 import numpy as np
 
-from clip2d.ffmpeg import run
 from clip2d.probe import probe
 from clip2d.schemas import ShotRef
 
@@ -144,15 +143,25 @@ class MediaPipeDetector:
 
 
 def run_shot(work: Path, shot: ShotRef, detector: Detector) -> list[FrameDetections]:
-    """Decode exactly frames shot.start..shot.end-1 of the 30 fps work copy and detect on each."""
+    """Stream exactly frames shot.start..shot.end-1 of the 30 fps work copy, one frame in memory at a time."""
+    import subprocess
+
     p = probe(work)
     w, h = p.width, p.height
-    raw = run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(work), "-vf", f"select='between(n\\,{shot.start}\\,{shot.end - 1})'",
-               "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], f"decode {shot.id}").stdout
     size = w * h * 3
+    seek = max(0.0, (shot.start - 0.5) / 30)  # half a frame early: the first frame at or after it is shot.start
+    proc = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{seek:.6f}", "-i", str(work),
+                             "-frames:v", str(shot.end - shot.start), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     detector.reset()
     out = []
-    for k in range(len(raw) // size):
-        frame = np.frombuffer(raw[k * size:(k + 1) * size], np.uint8).reshape(h, w, 3)
-        out.append(detector(frame, round((shot.start + k) * 1000 / 30)))
+    try:
+        for k in range(shot.end - shot.start):
+            buf = proc.stdout.read(size)
+            if len(buf) < size:
+                break
+            out.append(detector(np.frombuffer(buf, np.uint8).reshape(h, w, 3), round((shot.start + k) * 1000 / 30)))
+    finally:
+        proc.stdout.close()
+        proc.wait()
     return out

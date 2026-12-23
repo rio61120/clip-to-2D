@@ -10,6 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from clip2d.cast import require_approval
+from clip2d.direct import viewbox
 from clip2d.doctor import browser
 from clip2d.ffmpeg import count_frames, run as ff
 from clip2d.jsonio import digest, file_sha, read_json
@@ -49,12 +50,18 @@ def build_scene(job_dir: Path, ws: Workspace, shot: str) -> Path:
     for p in sorted(sheet.props, key=lambda p: p.z):
         props[p.z < 0].append(f'<g transform="translate({p.x} {p.y})">{_embed((job_dir / p.svg).read_text())}</g>')
     parts = {k: (ASSETS / "meo-que" / "parts" / f"paw-{k}.svg").read_text() for k in ("fist", "open")}
+    cam = params["camera"]
+    vx, vy, vw, vh = viewbox(bg)
+    world = f'<g transform="translate({cam["x"]:g} {cam["y"]:g}) scale({cam["scale"]:g})">'
+    bg_svg = re.sub(r"<svg\b([^>]*)>", lambda m: "<svg" + re.sub(r'\s(width|height|x|y|preserveAspectRatio)="[^"]*"', "", m.group(1))
+                    + f' x="{vx:g}" y="{vy:g}" width="{vw:g}" height="{vh:g}" preserveAspectRatio="none">',
+                    _embed(bg.read_text()), count=1)
     html = (template.read_text()
             .replace("{{PARAMS}}", json.dumps(params, separators=(",", ":"), ensure_ascii=False).replace("<", "\\u003c"))
             .replace("{{PARTS}}", json.dumps(parts))
-            .replace("{{BG}}", _embed(bg.read_text(), 720, 1280))
-            .replace("{{PROPS_BACK}}", "".join(props[True]))
-            .replace("{{PROPS_FRONT}}", "".join(props[False]))
+            .replace("{{BG}}", world + bg_svg + "</g>")
+            .replace("{{PROPS_BACK}}", world + "".join(props[True]) + "</g>")
+            .replace("{{PROPS_FRONT}}", world + "".join(props[False]) + "</g>")
             .replace("{{DURATION}}", str(params["frames"] / 30)))
     (scene / "index.html").write_text(html, encoding="utf-8")
     shutil.copyfile(ws.tools / "hf/node_modules/gsap/dist/gsap.min.js", scene / "gsap.min.js")

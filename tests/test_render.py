@@ -95,3 +95,15 @@ def test_scene_picks_the_nearest_frame():
 
     template = (ASSETS / "scene.html").read_text()
     assert "Math.round(t * FPS)" in template and "Math.floor(t * FPS" not in template
+
+
+def test_background_follows_the_camera(tmp_path):
+    ws, d = job(tmp_path)
+    p = d / "shots/S01/params.json"
+    data = json.loads(p.read_text())
+    data["camera"] = {"scale": 0.5, "x": 40, "y": 460}
+    p.write_text(json.dumps(data))
+    (d / "shots/S01/bg.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 0 1480 720"><rect id="wall" width="9" height="9"/></svg>')
+    html = (render.build_scene(d, ws, "S01") / "index.html").read_text()
+    assert 'transform="translate(40 460) scale(0.5)"' in html
+    assert 'x="-100" y="0" width="1480" height="720" preserveAspectRatio="none"' in html

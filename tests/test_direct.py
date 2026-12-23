@@ -88,3 +88,24 @@ def test_validate_rejects_active_or_external_svg(tmp_path):
                 '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><foreignObject/></svg>',
                 '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><use href="https://x.example/a.svg#b"/></svg>'):
         assert svg_problem(bad), bad
+
+
+def test_landscape_background_must_cover_the_camera_view(tmp_path):
+    d = _job(tmp_path)
+    clip = read_json(d / "clip.json")
+    clip["work"].update(width=1280, height=720)
+    atomic_write_json(d / "clip.json", clip)
+    scaffold(d)
+    sheet = read_json(d / "shots/S01/shot.json")
+    sheet["background"]["description"] = "room"
+    atomic_write_json(d / "shots/S01/shot.json", sheet)
+    bg = d / "shots/S01/bg.svg"
+    bg.write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><rect width="720" height="1280"/></svg>')
+    r = Result("direct")
+    validate(d, r)
+    assert r.code == 30 and any("viewBox" in m["msg"] and "work-video" in m["msg"] for m in r.messages)
+    x, y, w, h = r.outputs["S01"]["draw_viewbox"]
+    bg.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {w} {h}"><rect x="{x}" y="{y}" width="{w}" height="{h}"/></svg>')
+    r = Result("direct")
+    validate(d, r)
+    assert r.code == 0, r.messages

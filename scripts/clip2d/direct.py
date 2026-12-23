@@ -1,6 +1,7 @@
 """Stage 5: the agent's shot sheets (background, props, contacts, overrides) and machine contact suggestions."""
 from __future__ import annotations
 
+import math
 import statistics
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -101,6 +102,11 @@ def svg_problem(text: str) -> str | None:
     return None
 
 
+def viewbox(path: Path) -> tuple[float, float, float, float]:
+    x, y, w, h = (float(v) for v in ET.parse(path).getroot().attrib["viewBox"].replace(",", " ").split())
+    return x, y, w, h
+
+
 def _check_svg(path: Path) -> str | None:
     if not path.is_file():
         return f"{path.name} missing: draw the background SVG"
@@ -120,6 +126,17 @@ def validate(job_dir: Path, r: Result) -> None:
         problem = _check_svg(job_dir / sheet.background.svg)
         if problem:
             r.error(f"{shot.id}: {problem} ({sheet.background.svg})")
+        else:
+            from clip2d.camera import shot_camera, visible_region
+
+            cam, _ = shot_camera(load(Track, folder / "track.json"), cast, clip.work.width, clip.work.height)
+            vx, vy, vw, vh = visible_region(cam)
+            need = [math.floor(vx), math.floor(vy), math.ceil(vx + vw) - math.floor(vx), math.ceil(vy + vh) - math.floor(vy)]
+            r.outputs[shot.id] = {"work_size": [clip.work.width, clip.work.height], "draw_viewbox": need}
+            bx, by, bw, bh = viewbox(job_dir / sheet.background.svg)
+            if bx > need[0] + 0.5 or by > need[1] + 0.5 or bx + bw < need[0] + need[2] - 0.5 or by + bh < need[1] + need[3] - 0.5:
+                r.error(f"{shot.id}: bg.svg viewBox must cover {' '.join(map(str, need))} in work-video coordinates "
+                        f"(the clip is {clip.work.width}x{clip.work.height}; the camera shows that region)")
         if not sheet.background.description.strip():
             r.error(f"{shot.id}: describe the background in shot.json")
         present = set(people_in_shot(cast, shot.id).values())

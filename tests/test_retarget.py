@@ -138,3 +138,12 @@ def test_person_with_two_tracklets_is_absent_between_them():
         {"id": "P1", "outfit": "base", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T1", "T2"]}, "crop": "c.jpg"}]})
     f = retarget_shot(t, sheet(), cast, 720, 1280).people[0].frames
     assert f[30] is not None and all(x is None for x in f[51:120]) and f[150] is not None
+
+
+def test_pose_wrist_drives_the_arm_when_hands_are_missed():
+    def det(i):
+        return {"faces": [face(0.5, 0.3, w=0.2)], "hands": [], "bodies": [
+            {"nose": [0.5, 0.3], "ear_l": None, "ear_r": None, "sh_l": [0.6, 0.45], "sh_r": [0.4, 0.45],
+             "el_l": [0.68, 0.38], "el_r": None, "wr_l": [0.72, 0.25], "wr_r": None, "vis": {}}]}
+    f = retarget_shot(build_track("S01", frames(30, det)), sheet(), cast_for("base"), 720, 1280).people[0].frames[15]
+    assert f.arm_r is not None and f.arm_r.ty < 490   # raised above the shoulder, on the screen-right side

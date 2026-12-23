@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
+from clip2d.camera import CANVAS_H, CANVAS_W, fit_frame, shot_camera  # noqa: F401  (fit_frame re-exported)
 from clip2d.cast import require_approval
 from clip2d.direct import people_in_shot
 from clip2d.jsonio import atomic_write_json
@@ -18,8 +19,6 @@ from clip2d.schemas import Arm, Camera, Cast, Clip, Params, PuppetFrame, ShotShe
 from clip2d.signals import baselines, expressions, one_euro
 from clip2d.workspace import Workspace
 
-CANVAS_W, CANVAS_H = 720, 1280
-SAFE_X = (43, 634)
 HEAD = (300.0, 290.0)
 RIG_FACE_W = 280.0          # rig units per face-box width (spike)
 SHOULDER = {"l": (221.0, 490.0), "r": (379.0, 490.0)}
@@ -65,25 +64,6 @@ def drawn_head(f: PuppetFrame) -> tuple[float, float]:
 head_centre = drawn_head
 
 
-def fit_frame(boxes: list[tuple[float, float, float, float]], work_w: int, work_h: int) -> tuple[Camera, bool]:
-    """Map work pixels onto the 9:16 canvas. boxes: face (cx, cy, w, h) in work pixels."""
-    if abs(work_w * 16 - work_h * 9) <= 0.01 * work_w * 16:
-        return Camera(scale=CANVAS_W / work_w, x=0, y=0), False
-    scale = CANVAS_H / work_h
-    win = CANVAS_W / scale
-    mean_cx = float(np.mean([b[0] for b in boxes])) if boxes else work_w / 2
-    left = min(max(mean_cx - win / 2, 0), max(0, work_w - win))
-    cam = Camera(scale=scale, x=-left * scale, y=0)
-    if not boxes:
-        return cam, False
-    lo, hi = min(b[0] - b[2] / 2 for b in boxes), max(b[0] + b[2] / 2 for b in boxes)
-    if cam.x + lo * scale >= SAFE_X[0] and cam.x + hi * scale <= SAFE_X[1]:
-        return cam, False
-    scale = min(scale, (SAFE_X[1] - SAFE_X[0]) / max(1e-6, hi - lo))
-    x = SAFE_X[0] - lo * scale + ((SAFE_X[1] - SAFE_X[0]) - (hi - lo) * scale) / 2
-    return Camera(scale=scale, x=x, y=(CANVAS_H - work_h * scale) / 2), True
-
-
 def _view(yaw: float | None, last: str) -> str:
     if yaw is None or not math.isfinite(yaw):
         return last
@@ -115,17 +95,27 @@ def _puppet(t: Tracklet, cam: Camera, work_w: int, work_h: int, n: int, baseline
     arms = {}
     for side, key in (("l", "left"), ("r", "right")):
         hand = getattr(t.hands, key)
-        if hand is None:
+        if hand is not None:
+            hx = np.array([np.nan if v is None else v for v in hand.cx], float)
+            hy = np.array([np.nan if v is None else v for v in hand.cy], float)
+            fist = np.array([np.nan if v is None else v for v in hand.curl], float) < 1.6
+        elif t.body is not None:  # HandLandmarker misses small hands; the pose wrist on that side still moves the arm
+            hx, hy = np.full(n, np.nan), np.full(n, np.nan)
+            for i in range(n):
+                for w in (t.body.wr_l[i], t.body.wr_r[i]):
+                    if w and np.isfinite(cx[i]) and (w[0] < cx[i]) == (side == "l"):
+                        hx[i], hy[i] = w
+            if not np.isfinite(hx).any():
+                continue
+            fist = np.zeros(n, bool)
+        else:
             continue
-        hx = np.array([np.nan if v is None else v for v in hand.cx], float)
-        hy = np.array([np.nan if v is None else v for v in hand.cy], float)
-        curl = np.array([np.nan if v is None else v for v in hand.curl], float)
         seen = np.isfinite(hx).astype(float)
         reach = np.convolve(np.pad(seen, 4, mode="edge"), np.ones(9) / 9, mode="same")[4:-4]
         below = (hy - shoulder_y) * work_h * cam.scale
         tx = HEAD[0] + (hx - cx) * work_w * cam.scale / s * 0.62
         ty = SHOULDER[side][1] + np.where(below > 0, below * 0.13, below * 0.5) / s
-        arms[side] = {"tx": tx, "ty": ty, "reach": reach, "fist": curl < 1.6}
+        arms[side] = {"tx": tx, "ty": ty, "reach": reach, "fist": fist}
     return {"hx": X, "hy": Y, "s": s, "tilt": np.clip(roll - body, -18, 18), "body": body,
             "yaw": _series(t, "yaw"), "e": e, "present": present, "arms": arms}
 
@@ -167,9 +157,7 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
     owner = people_in_shot(cast, track.shot)
     outfit = {p.id: p.outfit for p in cast.people}
     tracklets = [t for t in track.people if t.id in owner]
-    boxes = [(t.face.cx[i] * work_w, t.face.cy[i] * work_h, t.face.w[i] * work_w, t.face.h[i] * work_h)
-             for t in tracklets for i in range(n) if t.face.state[i] == "measured"]
-    cam, extend = fit_frame(boxes, work_w, work_h)
+    cam, extend = shot_camera(track, cast, work_w, work_h)
     parts: dict[str, list[dict]] = {}
     for t in tracklets:
         pid = owner[t.id]

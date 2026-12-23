@@ -66,3 +66,16 @@ def test_formulas():
     opened[14, 1] = 0.63
     m = detect.mouth(opened)
     assert m["mouth_y"] > 0.3 and max(m, key=lambda k: m[k] if k != "mouth_y" else -1) == "mouth_a"
+
+
+def test_run_shot_reads_the_right_pixels(tmp_path):
+    clip = colors(tmp_path / "c.mp4", [("red", 1.0), ("blue", 2.0)], size="72x128")
+    seen = []
+
+    class Probe(FakeDetector):
+        def __call__(self, rgb, ts_ms):
+            seen.append("red" if rgb[64, 36, 0] > 150 else "blue")
+            return super().__call__(rgb, ts_ms)
+
+    detect.run_shot(clip, ShotRef(id="S02", start=25, end=35), Probe())
+    assert seen == ["red"] * 5 + ["blue"] * 5
