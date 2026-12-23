@@ -90,6 +90,16 @@ def assign_outfits(people: dict[str, Lab], colors: dict[str, Lab]) -> dict[str, 
     return dict(zip(ids, best))
 
 
+SUPPORTING = ("ty", "cuong", "na", "tu")
+CHARACTER_NAMES = {"teo": "Tèo Trà Đá (vai chính)", "ty": "Tý Lầy", "na": "Bé Na", "tu": "Bà Tư", "cuong": "Anh Cường"}
+
+
+def assign_characters(presence: dict[str, float]) -> dict[str, str]:
+    """The most present person is Tèo; the others follow by presence as Tý Lầy, Anh Cường, Bé Na, Bà Tư (cycling)."""
+    ranked = sorted(presence, key=lambda pid: -presence[pid])
+    return {pid: "teo" if k == 0 else SUPPORTING[(k - 1) % len(SUPPORTING)] for k, pid in enumerate(ranked)}
+
+
 def require_approval(job_dir: Path, r: Result) -> bool:
     state = approval_state(job_dir)
     if state == "valid":
@@ -118,7 +128,26 @@ def sheet_font(size: int):
     return ImageFont.truetype(str(ASSETS / "fonts" / "Sriracha-Regular.ttf"), size)
 
 
-def _sheet(job_dir: Path, cast: Cast, images: Path | None, colors: dict) -> None:
+def _chibi_image(ws: Workspace, cid: str) -> Path | None:
+    out = ws.tools / "cache" / "chibi" / f"{cid}.png"
+    if out.is_file():
+        return out
+    modules = ws.tools / "hf" / "node_modules"
+    if not ((modules / "sharp").is_dir() and shutil.which("node")):
+        return None
+    out.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["node", str(ASSETS / "chibi" / "sheet.cjs"), str(modules), str(out), "--one", cid], capture_output=True, check=False)
+    return out if out.is_file() else None
+
+
+def _character_image(images: dict, p) -> Path | None:
+    if p.character != "man":
+        return images.get(p.character)
+    outfits = images.get("man")
+    return outfits / f"{p.outfit}.png" if outfits else None
+
+
+def _sheet(job_dir: Path, cast: Cast, images: dict, colors: dict) -> None:
     from PIL import Image, ImageDraw
 
     font = sheet_font(24)
@@ -130,7 +159,7 @@ def _sheet(job_dir: Path, cast: Cast, images: Path | None, colors: dict) -> None
         crop = Image.open(job_dir / p.crop).convert("RGB")
         crop.thumbnail((200, 200))
         sheet.paste(crop, (10, y))
-        pic = images / f"{p.outfit}.png" if images else None
+        pic = _character_image(images, p)
         if pic and pic.is_file():
             im = Image.open(pic).convert("RGBA")
             im.thumbnail((200, 200))
@@ -141,7 +170,8 @@ def _sheet(job_dir: Path, cast: Cast, images: Path | None, colors: dict) -> None
             lab = np.array([[colors.get(p.outfit, (50, 0, 0))]], np.float32)
             rgb = (np.clip(cv2.cvtColor(lab, cv2.COLOR_Lab2RGB)[0, 0], 0, 1) * 255).astype(int)
             draw.rectangle((240, y + 20, 420, y + 180), fill=tuple(rgb), outline="black")
-        draw.text((450, y + 40), f"{p.id}  ·  Mận, outfit: {p.outfit}", fill="black", font=font)
+        who = f"Mận, outfit: {p.outfit}" if p.character == "man" else CHARACTER_NAMES[p.character]
+        draw.text((450, y + 40), f"{p.id}  ·  {who}", fill="black", font=font)
         draw.text((450, y + 80), "shots: " + ", ".join(sorted(p.tracklets)), fill="black", font=font)
     sheet.save(job_dir / "cast.png")
 
@@ -151,6 +181,7 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
     work = job_dir / clip.work.path
     W, H = clip.work.width, clip.work.height
     per_shot: dict[str, list[tuple[str, Lab, float]]] = {}
+    presence_of: dict[tuple[str, str], float] = {}
     best_crop: dict[tuple[str, str], tuple[int, dict]] = {}
     tracks: dict[str, Track] = {}
     for shot in clip.shots:
@@ -178,7 +209,9 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
             if lab is None:
                 r.review(f"{shot.id} {t.id}: shirt colour not measured (cut off by the frame): it gets its own person, "
                          "check the identity in cast.png")
-            per_shot.setdefault(shot.id, []).append((t.id, lab, float(np.nanmean([x for x in t.face.w if x])), t.first, t.last))
+            mean_w = float(np.nanmean([x for x in t.face.w if x]))
+            per_shot.setdefault(shot.id, []).append((t.id, lab, mean_w, t.first, t.last))
+            presence_of[(shot.id, t.id)] = mean_w * len([s for s in t.face.state if s in ("measured", "body")])
     notes: list[str] = []
     groups = match_across_shots(per_shot, notes=notes)
     for note in notes:
@@ -187,8 +220,9 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
     for k, g in enumerate(groups, 1):
         found = [item[1] for s, tid in g for item in per_shot[s] if item[0] == tid and item[1] is not None]
         labs[f"P{k}"] = tuple(np.mean(found, axis=0)) if found else (50.0, 0.0, 0.0)
+    characters = assign_characters({f"P{k}": sum(presence_of.get(m, 0.0) for m in g) for k, g in enumerate(groups, 1)})
     colors = {k: tuple(v) for k, v in read_json(ASSETS / "outfit-colors.json").items()}
-    outfits = assign_outfits(labs, colors)
+    outfits = assign_outfits({pid: lab for pid, lab in labs.items() if characters[pid] == "man"}, colors)
     (job_dir / "cast").mkdir(exist_ok=True)
     people = []
     for k, g in enumerate(groups, 1):
@@ -203,11 +237,12 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
         tracklets: dict[str, list[str]] = {}
         for s_id, tid in g:
             tracklets.setdefault(s_id, []).append(tid)
-        people.append({"id": pid, "character": "man", "outfit": outfits[pid], "color_lab": [round(v, 1) for v in labs[pid]],
+        people.append({"id": pid, "character": characters[pid], "outfit": outfits.get(pid, "base"), "color_lab": [round(v, 1) for v in labs[pid]],
                        "tracklets": tracklets, "crop": f"cast/{pid}.jpg"})
     cast = Cast.model_validate({"schema_version": 1, "people": people})
     atomic_write_json(job_dir / "cast.json", cast.model_dump())
-    _sheet(job_dir, cast, _outfit_images(ws), colors)
-    r.outputs.update(people={p.id: {"outfit": p.outfit, "shots": sorted(p.tracklets)} for p in cast.people},
+    images = {"man": _outfit_images(ws), **{p.character: _chibi_image(ws, p.character) for p in cast.people if p.character != "man"}}
+    _sheet(job_dir, cast, images, colors)
+    r.outputs.update(people={p.id: {"character": p.character, "outfit": p.outfit, "shots": sorted(p.tracklets)} for p in cast.people},
                      sheet=str(job_dir / "cast.png"))
     r.info("show cast.png and the shot list to the owner, then run approve")

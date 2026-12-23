@@ -51,7 +51,7 @@ def test_cast_run_splits_by_shirt_colour(tmp_path):
     run(d, ws, r)
     cast = read_json(d / "cast.json")
     assert r.code == 0, r.messages
-    assert len(cast["people"]) == 2 and len({p["outfit"] for p in cast["people"]}) == 2
+    assert len(cast["people"]) == 2 and len({p["character"] for p in cast["people"]}) == 2
     assert (d / "cast.png").is_file() and all((d / p["crop"]).is_file() for p in cast["people"])
 
 
@@ -105,3 +105,52 @@ def test_tracklet_without_shirt_colour_is_kept_and_flagged(tmp_path):
     cast = read_json(d / "cast.json")
     assert any("S02" in p["tracklets"] for p in cast["people"])
     assert r.code == 20 and any("shirt colour" in m["msg"] for m in r.messages)
+
+
+def test_characters_by_presence():
+    from clip2d.cast import assign_characters
+
+    assert assign_characters({"P1": 1.0, "P2": 5.0, "P3": 3.0}) == {"P2": "teo", "P3": "ty", "P1": "cuong"}
+    six = assign_characters({f"P{k}": float(10 - k) for k in range(1, 7)})
+    assert [six[f"P{k}"] for k in range(1, 7)] == ["teo", "ty", "cuong", "na", "tu", "ty"]
+
+
+def test_single_person_clip_is_teo():
+    from clip2d.cast import assign_characters
+
+    assert assign_characters({"P1": 2.0}) == {"P1": "teo"}
+
+
+def test_cast_run_assigns_one_teo_and_outfits_only_for_man(tmp_path):
+    ws, d = _job_with_tracks(tmp_path)
+    run(d, ws, Result("cast"))
+    people = read_json(d / "cast.json")["people"]
+    assert sorted(p["character"] for p in people) == ["teo", "ty"]
+
+
+def test_character_edit_voids_approval_and_renders_as_written(tmp_path):
+    ws, d = _job_with_tracks(tmp_path)
+    run(d, ws, Result("cast"))
+    approve(d, None)
+    cast = read_json(d / "cast.json")
+    for p in cast["people"]:
+        p["character"] = "man"
+    atomic_write_json(d / "cast.json", cast)
+    r = Result("retarget")
+    assert require_approval(d, r) is False and "approval stale" in r.messages[0]["msg"]
+    approve(d, None)
+    from clip2d.retarget import retarget_shot
+    from clip2d.schemas import Cast, ShotSheet, Track, load
+
+    sheet = ShotSheet.model_validate({"shot": "S01", "set_id": "x", "background": {"svg": "b.svg", "description": "x"}})
+    params = retarget_shot(load(Track, d / "shots/S01/track.json"), sheet, load(Cast, d / "cast.json"), 180, 320)
+    assert [p.character for p in params.people] == ["man"]
+
+
+def test_old_cast_and_params_load_as_man():
+    from clip2d.schemas import Cast, Puppet
+
+    old = Cast.model_validate({"schema_version": 1, "people": [
+        {"id": "P1", "outfit": "base", "color_lab": [1, 2, 3], "tracklets": {"S01": ["T1"]}, "crop": "c.jpg"}]})
+    assert old.people[0].character == "man"
+    assert Puppet.model_validate({"person": "P1", "outfit": "base", "frames": []}).character == "man"

@@ -12,6 +12,7 @@ from clip2d.jsonio import read_json
 PERSON = r"^P\d+$"
 SHOT = r"^S\d{2,3}$"
 State = Literal["measured", "interpolated", "missing", "body"]
+Character = Literal["man", "teo", "ty", "na", "tu", "cuong"]   # man = Mận (Mèo Que); the rest = chibi cast
 Num = float | None
 Point = tuple[float, float] | None
 
@@ -122,7 +123,7 @@ class Track(Strict):
 
 class Person(Strict):
     id: str = Field(pattern=PERSON)
-    character: Literal["man"] = "man"
+    character: Character = "man"
     outfit: str
     color_lab: tuple[float, float, float]
     tracklets: dict[str, list[str]]  # shot id -> tracklet ids (a person can leave and come back within a shot)
@@ -213,6 +214,7 @@ class Camera(Strict):
 class Puppet(Strict):
     person: str = Field(pattern=PERSON)
     outfit: str
+    character: Character = "man"
     frames: list[PuppetFrame | None]
 
 

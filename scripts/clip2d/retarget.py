@@ -156,6 +156,7 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
     n = track.frames
     owner = people_in_shot(cast, track.shot)
     outfit = {p.id: p.outfit for p in cast.people}
+    character = {p.id: p.character for p in cast.people}
     tracklets = [t for t in track.people if t.id in owner]
     cam, extend = shot_camera(track, cast, work_w, work_h)
     parts: dict[str, list[dict]] = {}
@@ -248,7 +249,7 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
                                       tilt=round(float(r["tilt"][i]), 2), body=round(float(r["body"][i]), 2), view=view, face=face,
                                       mouth=mouth, blink=bool(e["closed"][i]), roll_eyes=round(float(e["roll"][i]), 3),
                                       arm_l=arms.get("l"), arm_r=arms.get("r"), z=order.index(pid) if pid in order else 0))
-        people.append({"person": pid, "outfit": outfit[pid], "frames": frames})
+        people.append({"person": pid, "outfit": outfit[pid], "character": character[pid], "frames": frames})
     return Params(shot=track.shot, frames=n, bg_extend=extend, camera=cam, people=people)
 
 

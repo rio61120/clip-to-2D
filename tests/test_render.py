@@ -107,3 +107,9 @@ def test_background_follows_the_camera(tmp_path):
     html = (render.build_scene(d, ws, "S01") / "index.html").read_text()
     assert 'transform="translate(40 460) scale(0.5)"' in html
     assert 'x="-100" y="0" width="1480" height="720" preserveAspectRatio="none"' in html
+
+
+def test_scene_ships_chibi_js(tmp_path):
+    ws, d = job(tmp_path)
+    scene = render.build_scene(d, ws, "S01")
+    assert (scene / "chibi.js").is_file() and '<script src="chibi.js">' in (scene / "index.html").read_text()
