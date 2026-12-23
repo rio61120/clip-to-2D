@@ -116,3 +116,36 @@ def test_exit_then_entry_makes_a_new_tracklet():
     t = build_track("S01", det)
     spans = sorted((p.first, p.last) for p in t.people)
     assert spans == [(0, 50), (0, 199), (120, 199)]
+
+
+def _arm_body(nose, wrist, vis=0.9):
+    b = body(nose)
+    b["wr_l"] = list(wrist)
+    b["vis"]["wr_l"] = vis
+    return b
+
+
+def test_invisible_wrist_is_dropped():
+    """The pose model guesses wrists it cannot see (vis ~0.05): they must not move an arm."""
+    det = frames(20, lambda i: {"faces": [face(0.5)], "hands": [], "bodies": [_arm_body((0.5, 0.4), (0.6, 0.8), vis=0.05)]})
+    (p,) = build_track("S01", det).people
+    assert p.body is not None and all(w is None for w in p.body.wr_l)
+    assert all(s is not None for s in p.body.sh_l)
+
+
+def test_wrist_outside_frame_is_dropped():
+    det = frames(20, lambda i: {"faces": [face(0.5)], "hands": [], "bodies": [_arm_body((0.5, 0.4), (0.6, 1.3))]})
+    (p,) = build_track("S01", det).people
+    assert all(w is None for w in p.body.wr_l)
+
+
+def test_wrist_on_another_persons_hand_is_dropped():
+    """B's hand on A's shoulder: the single pose (A's) claims it as A's wrist; the hand belongs to B."""
+    b_hand = hand(0.62, 0.62, wrist=(0.66, 0.66), mid=(0.6, 0.6))
+    det = frames(20, lambda i: {"faces": [face(0.3), face(0.75)], "hands": [b_hand],
+                                "bodies": [_arm_body((0.3, 0.4), (0.665, 0.655))]})
+    a, b = build_track("S01", det).people
+    assert round(a.face.cx[0], 1) == 0.3 and (b.hands.left or b.hands.right)
+    assert all(w is None for w in a.body.wr_l)
+    assert all(w is not None for w in build_track("S01", frames(20, lambda i: {
+        "faces": [face(0.3)], "hands": [], "bodies": [_arm_body((0.3, 0.4), (0.4, 0.7))]})).people[0].body.wr_l)

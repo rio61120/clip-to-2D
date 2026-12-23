@@ -17,6 +17,8 @@ BODY_KEYS = ("sh_l", "sh_r", "el_l", "el_r", "wr_l", "wr_r", "nose", "ear_l", "e
 MAX_GAP = 9          # frames bridged by interpolation; longer gaps stay missing
 MIN_FRAMES = 6       # shorter tracklets are dropped
 HAND_JUMP = 0.12
+VIS_MIN = 0.5        # pose landmarks the model itself rates below this are guesses (off-frame or hidden)
+HAND_CLAIM = 0.07    # a pose wrist this close to another person's tracked hand is that hand, not this person's
 
 
 def _dist(a, b) -> float:
@@ -98,6 +100,17 @@ def _fill(values: list, present: list[bool], first: int, last: int, numeric: boo
                 state[k] = "interpolated"
         i = j
     return out, state
+
+
+def _landmark(b: dict, key: str, foreign_wrists: list) -> list | None:
+    """A body landmark, or None when the pose model is guessing it or it is someone else's hand."""
+    pt = b.get(key)
+    if pt is None or b.get("vis", {}).get(key, 1.0) < VIS_MIN:
+        return None
+    if key in ("wr_l", "wr_r"):
+        if not (0 <= pt[0] <= 1 and 0 <= pt[1] <= 1) or any(_dist(pt, w) < HAND_CLAIM for w in foreign_wrists):
+            return None
+    return pt
 
 
 def build_track(shot: str, frames: list[dict[str, list[dict[str, Any]]]], max_people: int = 4, max_jump: float = 0.12,
@@ -199,7 +212,9 @@ def build_track(shot: str, frames: list[dict[str, list[dict[str, Any]]]], max_pe
         has_body = [b is not None for b in p.body]
         body = None
         if any(has_body):
-            body = {key: [b.get(key) if b else None for b in p.body] for key in BODY_KEYS}
+            others = [q for q in kept if q is not p]
+            body = {key: [_landmark(b, key, [h["wrist"] for q in others for h in (q.hands["left"][i], q.hands["right"][i]) if h])
+                          if b else None for i, b in enumerate(p.body)] for key in BODY_KEYS}
             body["state"] = ["measured" if x else "missing" for x in has_body]
         hand_frames = sum(1 for i in range(n) if p.hands["left"][i] or p.hands["right"][i])
         out.append({"id": f"T{idx}", "first": first, "last": last, "face": {**face, "state": state}, "hands": hands, "body": body,
