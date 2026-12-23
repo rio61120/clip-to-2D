@@ -1,0 +1,216 @@
+{
+  "version": 1,
+  "format": "Ogg Opus, 48 kHz (Freesound HQ previews of CC0 sounds, peaks normalised to -1.5 dBFS)",
+  "paths": "Relative to this manifest.",
+  "sounds": [
+    {
+      "name": "cartoon-boing",
+      "file": "boing/cartoon-boing.ogg",
+      "category": "boing",
+      "duration_s": 2.259,
+      "use": "Nảy lò xo kiểu hoạt hình: bật dậy, nhảy, bị bật ngược",
+      "title": "Cartoon Boing.wav",
+      "author": "reelworldstudio",
+      "source_url": "https://freesound.org/people/reelworldstudio/sounds/161122/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "name": "boing-short",
+      "file": "boing/boing-short.ogg",
+      "category": "boing",
+      "duration_s": 0.73,
+      "use": "Boing ngắn: gật mạnh, giật mình nhẹ, nảy đầu",
+      "title": "Boing 1",
+      "author": "magnuswaker",
+      "source_url": "https://freesound.org/people/magnuswaker/sounds/540788/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "name": "cartoon-fall",
+      "file": "whistle/cartoon-fall.ogg",
+      "category": "whistle",
+      "duration_s": 2.053,
+      "use": "Còi trượt xuống: ngã, rơi, ý tưởng xẹp",
+      "title": "Cartoon Fall",
+      "author": "plasterbrain",
+      "source_url": "https://freesound.org/people/plasterbrain/sounds/395443/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "name": "swanee-up",
+      "file": "whistle/swanee-up.ogg",
+      "category": "whistle",
+      "duration_s": 1.206,
+      "use": "Còi kéo lên: nhướn mày, nhấc bổng, hứng lên",
+      "title": "FX swanee whistle up.wav",
+      "author": "v0idation",
+      "source_url": "https://freesound.org/people/v0idation/sounds/497092/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "name": "swanee-down",
+      "file": "whistle/swanee-down.ogg",
+      "category": "whistle",
+      "duration_s": 1.181,
+      "use": "Còi kéo xuống: xìu, thất vọng, ngồi phịch",
+      "title": "FX swanee whistle down.wav",
+      "author": "v0idation",
+      "source_url": "https://freesound.org/people/v0idation/sounds/497093/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "name": "dizzy-take",
+      "file": "whistle/dizzy-take.ogg",
+      "category": "whistle",
+      "duration_s": 1.09,
+      "use": "Còi chóng mặt: quay cuồng, choáng, ngơ ngác",
+      "title": "classic dizzy take slide whistle.wav",
+      "author": "martian",
+      "source_url": "https://freesound.org/people/martian/sounds/403002/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "name": "rimshot",
+      "file": "sting/rimshot.ogg",
+      "category": "sting",
+      "duration_s": 1.519,
+      "use": "Ba dum tss: chốt câu đùa nhạt",
+      "title": "Ryan_Cheesy_Rimshot.flac",
+      "author": "Babij",
+      "source_url": "https://freesound.org/people/Babij/sounds/115813/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "name": "sad-trombone",
+      "file": "sting/sad-trombone.ogg",
+      "category": "sting",
+      "duration_s": 5.212,
+      "use": "Kèn wah wah buồn: thất bại, quê độ",
+      "title": "wah wah sad trombone.wav",
+      "author": "kirbydx",
+      "source_url": "https://freesound.org/people/kirbydx/sounds/175409/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "name": "dun-dun-dun",
+      "file": "sting/dun-dun-dun.ogg",
+      "category": "sting",
+      "duration_s": 5.144,
+      "use": "Dun dun duuun: hé lộ kịch tính, quay ngoắt",
+      "title": "Dun-dun-duuuuun",
+      "author": "notKlaatu",
+      "source_url": "https://freesound.org/people/notKlaatu/sounds/668130/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "name": "tada",
+      "file": "sting/tada.ogg",
+      "category": "sting",
+      "duration_s": 1.723,
+      "use": "Ta-da: khoe, thành công, xuất hiện",
+      "title": "Tada Fanfare A",
+      "author": "plasterbrain",
+      "source_url": "https://freesound.org/people/plasterbrain/sounds/397355/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "name": "record-scratch",
+      "file": "scratch/record-scratch.ogg",
+      "category": "scratch",
+      "duration_s": 0.455,
+      "use": "Rít đĩa: khựng lại, \"khoan đã\"",
+      "title": "record_scratch.wav",
+      "author": "ludvique",
+      "source_url": "https://freesound.org/people/ludvique/sounds/71853/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "name": "clown-horn",
+      "file": "horn/clown-horn.ogg",
+      "category": "horn",
+      "duration_s": 1.039,
+      "use": "Còi hề: hành động ngớ ngẩn, bóp mũi",
+      "title": "Clown_Horn.mp3",
+      "author": "inplay",
+      "source_url": "https://freesound.org/people/inplay/sounds/251611/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "name": "bike-honk",
+      "file": "horn/bike-honk.ogg",
+      "category": "horn",
+      "duration_s": 1.156,
+      "use": "Còi xe đạp honk: chọc, véo, bóp",
+      "title": "Honk! (Vintage Bicycle Horn)",
+      "author": "Breviceps",
+      "source_url": "https://freesound.org/people/Breviceps/sounds/468441/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "name": "cartoon-bonk",
+      "file": "impact/cartoon-bonk.ogg",
+      "category": "impact",
+      "duration_s": 0.641,
+      "use": "Cốc đầu: gõ đầu, va đầu",
+      "title": "Cartoon Bonk Head Hit",
+      "author": "Qvantor",
+      "source_url": "https://freesound.org/people/Qvantor/sounds/882289/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "name": "cartoon-splat",
+      "file": "impact/cartoon-splat.ogg",
+      "category": "impact",
+      "duration_s": 0.792,
+      "use": "Bẹp: rơi phịch, bị ném trúng",
+      "title": "Cartoon - Splat!",
+      "author": "Breviceps",
+      "source_url": "https://freesound.org/people/Breviceps/sounds/445118/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "name": "squeaky-toy",
+      "file": "squeak/squeaky-toy.ogg",
+      "category": "squeak",
+      "duration_s": 0.453,
+      "use": "Đồ chơi chút chít: bóp, bước rón rén, đáng yêu",
+      "title": "Squeaky Toy #1",
+      "author": "Breviceps",
+      "source_url": "https://freesound.org/people/Breviceps/sounds/468443/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "name": "cartoon-gulp",
+      "file": "mouth/cartoon-gulp.ogg",
+      "category": "mouth",
+      "duration_s": 1.118,
+      "use": "Nuốt ực: lo sợ, bị bắt quả tang",
+      "title": "Cartoon - Gulp!",
+      "author": "Breviceps",
+      "source_url": "https://freesound.org/people/Breviceps/sounds/450624/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "name": "fart",
+      "file": "mouth/fart.ogg",
+      "category": "mouth",
+      "duration_s": 0.331,
+      "use": "Xì hơi ngắn: trò bậy, đánh lạc hướng",
+      "title": "perfect-fart.mp3",
+      "author": "TV_LING",
+      "source_url": "https://freesound.org/people/TV_LING/sounds/523467/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "name": "crickets",
+      "file": "ambience/crickets.ogg",
+      "category": "ambience",
+      "duration_s": 2.838,
+      "use": "Dế kêu: im lặng ngượng ngùng sau câu nói",
+      "title": "cricket chirping (slow)",
+      "author": "_sinny_",
+      "source_url": "https://freesound.org/people/_sinny_/sounds/822935/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/"
+    }
+  ]
+}

@@ -37,4 +37,8 @@ Flat 2D, editable SVG, bright and dressed sets drawn after the layout of the cli
 
 ## Cast ("Hội quán trà đá")
 
-The most present person becomes **Tèo Trà Đá** (main character). The others follow by presence as **Tý Lầy** (troublemaker friend), **Anh Cường** (tough guy / boss), **Bé Na** (girl / crush), **Bà Tư** (landlady / mum).  The owner can change any person's `character` in `cast.json` before approving; see [cast](references/cast.md). Rig: `assets/chibi/chibi.js`, identities in `assets/chibi/CHARACTERS.md`.
+The most present person becomes **Tèo Trà Đá** (main character). The others follow by presence as **Tý Lầy** (troublemaker friend), **Anh Cường** (tough guy / boss), **Bé Na** (girl / crush), **Bà Tư** (landlady / mum). The owner can change any person's `character` in `cast.json` before approving; see [cast](references/cast.md). Rig: `assets/chibi/chibi.js`, identities in `assets/chibi/CHARACTERS.md`.
+
+## Sound effects
+
+`assets/sfx/` holds 19 funny CC0 one-shots (boing, slide whistles, rimshot, sad trombone, record scratch, clown horn, bonk, splat, gulp, crickets…), listed with their use in `manifest.json` and credited in `LICENSES.md`. The pipeline does not place them yet: renders stay silent.
