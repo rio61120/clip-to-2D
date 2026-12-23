@@ -2,6 +2,7 @@ import json
 import subprocess
 
 from clip2d import review
+from clip2d.finish import finish
 from clip2d.jsonio import atomic_write_json, read_json
 from clip2d.result import Result
 from clip2d.tracklets import build_track
@@ -78,13 +79,13 @@ def test_finish_refuses_unwatched(tmp_path):
     ws, d = setup(tmp_path, final_spans=(("red", 1.0), ("blue", 1.0)))
     review.run(d, ws, Result("review"))
     r = Result("finish")
-    review.finish(d, ws, r)
+    finish(d, ws, r)
     assert r.code == 30 and d.is_dir()
     critic = d / "review/critic.md"
     critic.write_text(critic.read_text().replace("watched at real speed: no", "watched at real speed: yes, twice"))
     r = Result("finish")
-    review.finish(d, ws, r)
-    assert r.code == 0 and not d.exists() and (review.outputs_root(ws) / d.name / "final.mp4").is_file()
+    finish(d, ws, r)
+    assert r.code == 0 and not d.exists() and (ws.outputs / d.name / "final.mp4").is_file()
 
 
 def test_late_entry_is_reported(tmp_path):
@@ -117,3 +118,12 @@ def test_cuts_are_checked_by_construction_not_redetection(tmp_path):
     review.run(d, ws, r)
     report = read_json(d / "review/report.json")
     assert r.code < 30 and report["cuts"] == [{"source": 30, "final": 30, "delta": 0}]
+
+
+def test_a_single_jump_is_a_pop_but_a_cut_or_a_move_is_not():
+    import numpy as np
+
+    calm = np.zeros((40, 160, 90), np.float32)
+    calm[20:] += 30
+    assert review.pops(calm, []) == [20] and review.pops(calm, [20]) == []
+    assert review.pops(np.cumsum(np.full((40, 160, 90), 15, np.float32), axis=0), []) == []

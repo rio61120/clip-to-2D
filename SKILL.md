@@ -1,13 +1,13 @@
 ---
 name: clip-to-2d
-description: Turn a short clip (TikTok, Reels, Shorts link or a video file) into a 2D animation (silent, or with the clip's own sound on request) where every person becomes one of the owner's five toon characters (Tèo and friends), keeping the clip's cuts, timing, head motion, gestures, contacts and expressions. Use for "make this clip into animation", "biến clip này thành hoạt hình", "re-animate this video with Tèo". Not for narrated explainers (use smart-content-studio).
+description: Turn a short clip (TikTok, Reels, Shorts link or a video file) into a 2D animation with funny sound effects (and the clip's own sound on request) where every person becomes one of the owner's five toon characters (Tèo and friends), keeping the clip's cuts, timing, head motion, gestures, contacts and expressions. Use for "make this clip into animation", "biến clip này thành hoạt hình", "re-animate this video with Tèo". Not for narrated explainers (use smart-content-studio).
 ---
 
 # Clip to 2D
 
 Reply in the user's language. The clip is a motion reference: the owner is responsible for the right to post a derivative of it. Never put source frames, faces or on-screen text of the clip into the output, and never package the source.
 
-The machine measures (cuts, faces, hands, bodies, expressions); you judge (who is who, backgrounds, contacts, fixes); the owner approves the cast once and watches the compare video. Output: `final.mp4`, 720×1280, 30 fps, silent unless the owner asks for the clip's sound (`render --sound`), no outro, same frames and cuts as the clip.
+The machine measures (cuts, faces, hands, bodies, expressions); you judge (who is who, backgrounds, contacts, fixes); the owner approves the cast once and watches the compare video. Output: `final.mp4`, 720×1280, 30 fps, sound effects only unless the owner asks for the clip's own sound under them (`render --sound`), no outro, same frames and cuts as the clip.
 
 ## Run rules
 
@@ -26,10 +26,22 @@ The machine measures (cuts, faces, hands, bodies, expressions); you judge (who i
 | 2 | Track people per shot | [track](references/track.md) | `$C2D track JOB` | coverage read; empty shots noted |
 | 3 | Cast: who is who, which character | [cast](references/cast.md) | `$C2D cast JOB` | cast.png checked by you |
 | 4 | Owner approval | [cast](references/cast.md#approval) | show cast.png + shot list, then `$C2D approve JOB` | owner said yes |
-| 5 | Direct each shot | [direct](references/direct.md) | write `bg.svg` + `shot.json`, `$C2D direct JOB` | PASS (REVIEW only for illustration shots) |
+| 5 | Direct each shot | [direct](references/direct.md), then every guide it lists: [composition](engines/motion/shot-composition/guide.md), [colour](engines/motion/color-motion/guide.md), [set drawing](engines/motion/set-drawing/guide.md), [ambient](engines/hyperframes/rules/ambient-world.md); with added acting also [motion](engines/motion/animation-principles/guide.md), [holds](engines/hyperframes/rules/moving-holds.md), [moves](engines/hyperframes/rules/acting-moves.md) | write `bg.svg` + `shot.json`, `$C2D direct JOB` | PASS or a warning you accept (REVIEW only for illustration shots) |
 | 6 | Retarget onto the characters | [retarget](references/retarget.md) | `$C2D retarget JOB` | PASS |
+| 6b | Sound effects on the beats retarget prints | [sound](references/sound.md) | write `sfx` in `shot.json`, `$C2D direct JOB` | every sound has a visible cause |
 | 7 | Render | [render](references/render.md) | `$C2D render JOB [--sound]` | final.mp4 frames match |
-| 8 | Review, finish | [review](references/review.md) | `$C2D review JOB`, watch, `$C2D finish JOB` | critic.md filled, finish PASS |
+| 8 | Review, finish | [review](references/review.md) | `$C2D review JOB`, watch, `$C2D finish JOB` | critic.md filled, finish PASS: exported to `.outputs/clip2d/JOB/`, job gone from the workspace |
+
+To change a finished video: `$C2D restore JOB` opens it as a new job ([restore](references/review.md#restore)).
+
+## Motion
+
+The clip gives the timing; tracked movement is never re-timed. What we add (acting the owner asks for, hair, blinks, camera moves, the living set) follows `engines/`:
+
+- `engines/motion/`: motion principles, composition and camera, colour, set drawing.
+- `engines/hyperframes/`: moving holds, ambient world, the 29 library moves, timeline and seeking.
+
+They are guides opened from a step, not entry points, and never replace a step.
 
 ## Look
 
@@ -41,4 +53,4 @@ The owner's own drawings: the most present person becomes **Tèo** (main charact
 
 ## Sound effects
 
-`assets/sfx/` holds 19 funny CC0 one-shots (boing, slide whistles, rimshot, sad trombone, record scratch, clown horn, bonk, splat, gulp, crickets…), listed with their use in `manifest.json` and credited in `LICENSES.md`. They are a library for the owner's own edit only: the pipeline never places them in a render.
+`assets/sfx/` holds 19 funny CC0 one-shots (boing, slide whistles, rimshot, sad trombone, record scratch, clown horn, bonk, splat, gulp, crickets…), listed with their use in `manifest.json` and credited in `LICENSES.md`. You place them in step 6b ([sound](references/sound.md)); `render` mixes them in. `render --sound` adds the clip's own sound underneath, only when the owner asks.

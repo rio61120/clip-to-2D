@@ -64,6 +64,7 @@ def test_validate_rejects_unknown_person_in_contact(tmp_path):
     (d / "shots/S01/bg.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><rect width="720" height="1280"/></svg>')
     sheet = read_json(d / "shots/S01/shot.json")
     sheet["background"]["description"] = "living room, window left"
+    sheet["ambient"] = []
     sheet["contacts"] = [{"start": 1, "end": 5, "actor": "P3", "hand": "auto", "target": "P1", "part": "chest"}]
     atomic_write_json(d / "shots/S01/shot.json", sheet)
     r = Result("direct")
@@ -97,7 +98,7 @@ def test_landscape_background_must_cover_the_camera_view(tmp_path):
     atomic_write_json(d / "clip.json", clip)
     scaffold(d)
     sheet = read_json(d / "shots/S01/shot.json")
-    sheet["background"]["description"] = "room"
+    sheet.update(ambient=[], background={**sheet["background"], "description": "room"})
     atomic_write_json(d / "shots/S01/shot.json", sheet)
     bg = d / "shots/S01/bg.svg"
     bg.write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><rect width="720" height="1280"/></svg>')
@@ -129,6 +130,7 @@ def test_validate_rejects_camera_anchor_not_in_shot(tmp_path):
     (d / "shots/S01/bg.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><rect width="720" height="1280"/></svg>')
     sheet = read_json(d / "shots/S01/shot.json")
     sheet["background"]["description"] = "living room, window left"
+    sheet["ambient"] = []
     sheet["camera"] = {"anchor": "P3"}
     atomic_write_json(d / "shots/S01/shot.json", sheet)
     r = Result("direct")
@@ -142,6 +144,7 @@ def test_validate_rejects_lean_that_is_not_an_angle(tmp_path):
     (d / "shots/S01/bg.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><rect width="720" height="1280"/></svg>')
     sheet = read_json(d / "shots/S01/shot.json")
     sheet["background"]["description"] = "living room, window left"
+    sheet["ambient"] = []
     sheet["overrides"] = [{"person": "P2", "start": 0, "end": 5, "field": "lean", "value": "toward P1", "reason": "leans to whisper"}]
     atomic_write_json(d / "shots/S01/shot.json", sheet)
     r = Result("direct")
@@ -170,9 +173,58 @@ def test_camera_anchor_widens_the_region_to_draw(tmp_path):
     (d / "shots/S01/bg.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><rect width="720" height="1280"/></svg>')
     sheet = read_json(d / "shots/S01/shot.json")
     sheet["background"]["description"] = "living room, window left"
+    sheet["ambient"] = []
     sheet["camera"] = {"anchor": "P1"}
     atomic_write_json(d / "shots/S01/shot.json", sheet)
     r = Result("direct")
     validate(d, r)
     x, y, w, h = r.outputs["S01"]["draw_viewbox"]
     assert x <= 0 and x + w > 725 and r.code == 30 and any("viewBox" in m["msg"] for m in r.messages)
+
+
+def _directed(tmp_path, **extra):
+    d = _job(tmp_path)
+    scaffold(d)
+    (d / "shots/S01/bg.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><g id="curtain"><rect width="9" height="9"/></g></svg>')
+    sheet = {**read_json(d / "shots/S01/shot.json"), "ambient": [], **extra}
+    sheet["background"]["description"] = "room"
+    atomic_write_json(d / "shots/S01/shot.json", sheet)
+    r = Result("direct")
+    validate(d, r)
+    return r.code, " | ".join(m["msg"] for m in r.messages)
+
+
+def _over(field, value, start=0, end=29):
+    return {"person": "P1", "start": start, "end": end, "field": field, "value": value, "reason": "the owner asked"}
+
+
+def test_ambient_is_asked_for_and_checked(tmp_path):
+    sway = {"kind": "sway", "target": "curtain", "pivot": [10, 0]}
+    assert _directed(tmp_path / "a", ambient=None)[0] == 10
+    assert _directed(tmp_path / "b", ambient=[sway, {"kind": "motes"}])[0] == 0
+    for k, (bad, word) in enumerate((({**sway, "target": "sofa"}, "no element"), ({**sway, "pivot": None}, "pivot"),
+                                     ({**sway, "amp": 20}, "over 6"), ({"kind": "rain", "target": "curtain"}, "drop the target"))):
+        code, text = _directed(tmp_path / f"c{k}", ambient=[bad])
+        assert code == 30 and word in text, text
+
+
+def test_moves_are_checked_against_the_library(tmp_path):
+    hold = _over("still", "hold")
+    assert _directed(tmp_path / "a", overrides=[hold, _over("move", "laugh_hard")])[0] == 0
+    for k, (items, word) in enumerate((([hold, _over("move", "moonwalk")], "one of"), ([_over("move", "wave")], "needs a still"),
+                                       ([hold, _over("move", "wave 300")], "does not travel"),
+                                       ([hold, _over("move", "laugh_hard", 0, 20), _over("move", "talk", 15, 29)], "two moves"))):
+        code, text = _directed(tmp_path / f"b{k}", overrides=items)
+        assert code == 30 and word in text, text
+    code, text = _directed(tmp_path / "c", overrides=[hold, _over("move", "wave")])
+    assert code == 10 and "cut it short" in text
+
+
+def test_camera_moves_follow_the_camera_rules(tmp_path):
+    push = {"kind": "push", "start": 0, "end": 14, "to": 1.2, "on": "P1"}
+    assert _directed(tmp_path / "a", camera={"moves": [push, {"kind": "pull", "start": 15, "end": 29}]})[0] == 0
+    for k, (moves, word) in enumerate((([{**push, "to": 1.6}], "at most"), ([{**push, "end": 5}], "0.4 s"),
+                                       ([push, {"kind": "pull", "start": 10, "end": 28}], "overlaps"),
+                                       ([{"kind": "pan", "start": 0, "end": 20, "dx": 40}], "push in first"), ([{**push, "on": "P9"}], "P9"))):
+        code, text = _directed(tmp_path / f"b{k}", camera={"moves": moves})
+        assert code == 30 and word in text, text

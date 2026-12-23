@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 import os
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -11,6 +12,9 @@ from clip2d.jsonio import atomic_write_json, digest, file_sha, read_json
 APPROVED_FILES = ("clip.json", "cast.json")
 STAGE_FILES = {"clip": "clip.json", "cast": "cast.json", "approved": None, "final": "final.mp4",
                "review": "review/report.json"}
+
+
+JOB_ID = re.compile(r"\d{4}-\d{2}-\d{2}-\d{2,}")
 
 
 def workspace_root(arg: str | None) -> Path:
@@ -33,14 +37,23 @@ class Workspace:
     def tools(self) -> Path:
         return self.root / "tools"
 
+    @property
+    def outputs(self) -> Path:
+        project = self.root.parent.parent if self.root.parent.name == "workspace" else self.root
+        return project / ".outputs" / "clip2d"
+
+    def next_id(self) -> str:
+        """Counts finished jobs too: a new job must never take the name of an export."""
+        day = dt.date.today().isoformat()
+        used = [int(p.name.rsplit("-", 1)[1]) for root in (self.jobs, self.outputs) for p in root.glob(f"{day}-*") if JOB_ID.fullmatch(p.name)]
+        return f"{day}-{1 + max(used, default=0):02d}"
+
     def job_dir(self, job_id: str) -> Path:
         return self.jobs / job_id
 
     def new_job(self, source: str) -> tuple[str, Path]:
-        day = dt.date.today().isoformat()
         self.jobs.mkdir(parents=True, exist_ok=True)
-        n = 1 + max((int(p.name[-2:]) for p in self.jobs.glob(f"{day}-[0-9][0-9]")), default=0)
-        job_id = f"{day}-{n:02d}"
+        job_id = self.next_id()
         d = self.job_dir(job_id)
         d.mkdir()
         atomic_write_json(d / "job.json", {"schema_version": 1, "job_id": job_id,

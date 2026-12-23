@@ -378,7 +378,7 @@
       }
       const up = chain(M, R(-u)), fo = chain(up, T(0, L.upper * k), R(-f)), ha = chain(fo, T(0, L.fore * kf), R(-wrist))
       bones['upper_arm_' + side] = up; bones['forearm_' + side] = fo; bones['hand_' + side] = ha
-      info['arm_' + side] = { k, kf, f, hand: a.hand, flip: a.flip }
+      info['arm_' + side] = { k, kf, u, f, wrist, hand: a.hand, flip: a.flip }
     }
     for (const side of ['right', 'left']) {
       const g = { ...((p.legs || {})[side]) }, hip = j['hip_' + side], rest = v.feet[side]
@@ -484,6 +484,7 @@
       if (s.line) return line(d, c.colors[s.color] || INK, s.line)
       return (s.inkD ? line(sway ? hs(s.inkD) : s.inkD, INK, 2 * (s.w || c.headInk || c.ink)) : s.w ? path(d, INK, `stroke="${INK}" stroke-width="${f1(2 * s.w)}"`) : '') + path(d, f)
     }).join('')
+    const tail = (s) => (h.tail && p.tail ? `<g transform="rotate(${f1(p.tail)} ${h.tail.join(' ')})">${s}</g>` : s)   // a ponytail swings about its tie
     const ear = (side) => (h['ear_' + side] ? g('ear_' + side, art(h['ear_' + side])) : '')
     let eyes = '', brows = ''
     for (const e of h.eyes) {
@@ -501,7 +502,7 @@
     const under = effects(c, v, h.eyes.length ? face.fx.filter((k) => k === 'blush') : [], p.t)
     const over = effects(c, v, h.eyes.length ? face.fx.filter((k) => k !== 'blush' && k !== 'flush') : [], p.t)
     return {
-      back: `<g ${HM}>${g('hair_back', art(h.hair_back || (h.hair_front || []).slice(0, 1), true))}${h.far_ear ? ear(h.far_ear) : ''}</g>`,
+      back: `<g ${HM}>${tail(g('hair_back', art(h.hair_back || (h.hair_front || []).slice(0, 1), true)))}${h.far_ear ? ear(h.far_ear) : ''}</g>`,
       ink: `<g id="${px}neck_ink" ${NM}>${path(v.neck, INK, sw)}</g><g id="${px}head_base_ink" ${HM}>${path(h.face, INK, sw)}${h.face_extra ? path(h.face_extra, INK, sw) : ''}</g>`,
       neck: `<g id="${px}neck" ${NM}>${path(v.neck, skin)}</g>`,
       face: `<g ${HM}>` + g('head_base', path(h.face, skin) + art(h.shade)) +

@@ -322,7 +322,7 @@ def test_nodder_and_gesturer_stand_where_told_and_move_one_thing():
         assert len({(f.x, f.y, f.s, f.tilt, f.body, f.view, f.face, f.mouth, f.blink) for f in fr}) == 1
         s = fr[0].s
         assert abs(fr[0].x + s * 300 - 500) < 1 and abs(fr[0].y + s * 1142.9 - 1180) < 1
-        assert (max(f.nod for f in fr) > 0.9) == (value == "nod") and (max(f.lid_r for f in fr) == 1) == (value == "nod")
+        assert (max(f.nod for f in fr) > 0.9) == (value == "nod") and (min(f.nod for f in fr) < -0.1) == (value == "nod") and (max(f.lid_r for f in fr) == 1) == (value == "nod")
         assert (len({f.swing.f for f in fr if f.swing}) > 20) == (value == "hands")
 
 
@@ -332,3 +332,49 @@ def test_whisperer_never_stops_talking_and_keeps_a_hand_at_the_mouth():
     assert max(map(len, closed)) <= 2 and len({f.mouth for f in fr}) == 6
     assert all(f.swing and 110 < f.swing.f < 150 for f in fr)
     assert len({(f.x, f.y, f.s, f.tilt, f.body) for f in fr}) == 1
+
+
+def _hold(*moves, character="teo", **extra):
+    over = [{"person": "P1", "start": 0, "end": 239, "field": f, "value": v, "reason": "the owner asked"} for f, v in (("still", "hold"), ("stand", "200 1180 700"))]
+    over += [{"person": "P1", "start": a, "end": b, "field": "move", "value": v, "reason": "the owner asked"} for a, b, v in moves]
+    t = build_track("S01", frames(240, lambda i: {"faces": [face(0.5)], "hands": [], "bodies": []}))
+    return retarget_shot(t, sheet(overrides=over, **extra), cast_for(character), 720, 1280)
+
+
+def test_a_move_eases_in_and_out_and_two_in_a_row_join():
+    f = _hold((30, 71, "sit_down"), (72, 110, "stand_up")).people[0].frames
+    assert f[29].move is None and f[29].hold and not f[29].still and f[111].move is None
+    assert f[30].move.name == "sit_down" and 0 < f[30].move.mix < f[33].move.mix < 1 and f[60].move.mix == 1
+    assert f[71].move.mix == 1 and f[72].move.name == "stand_up" and f[72].move.mix == 1 and f[110].move.mix < 0.3
+    assert f[45].move.t == pytest.approx(0.5)
+
+
+def test_walking_carries_the_person_and_the_feet_do_not_slide():
+    from clip2d.retarget import _skeletons
+
+    f = _hold((30, 149, "walk 520")).people[0].frames
+    head = [q.x + q.s * 300 for q in f]
+    assert head[29] == pytest.approx(200, abs=1) and all(h == pytest.approx(520, abs=1) for h in head[149:])
+    assert {q.view for q in f[30:150]} == {"right3"}
+    speed = _skeletons()["teo"]["moves"]["walk"]["speed"] * f[0].s       # canvas px per second of the cycle
+    for a, b in zip(range(31, 148), range(32, 149)):
+        assert head[b] - head[a] == pytest.approx((f[b].move.t - f[a].move.t) * speed, abs=0.05)
+
+
+def test_hair_trails_a_moving_head_and_rests_with_it():
+    nod = [q for q in retarget_shot(_zoom_out(), _still("nod"), cast_for("teo", "milem"), 720, 1280).people[1].frames]
+    top = max(range(120), key=lambda i: nod[i].nod)
+    assert max(q.tail for q in nod[top - 8:top + 6]) > 3 and min(q.tail for q in nod[top:top + 25]) < -1      # drags, then swings past
+    assert nod[5].tail == 0 and max(abs(q.tail) for q in nod) <= 16
+    still = retarget_shot(_zoom_out(), _still(), cast_for("teo", "milem"), 720, 1280).people[1].frames
+    assert {(q.hair, q.tail) for q in still} == {(0, 0)}
+
+
+def test_camera_push_keeps_the_face_where_it_is_and_stays_inside_the_frame():
+    p = _hold(camera={"moves": [{"kind": "push", "start": 30, "end": 90, "to": 1.2, "on": "P1"}, {"kind": "pull", "start": 120, "end": 180}]})
+    path, f = p.camera_path, p.people[0].frames[100]
+    face_x, face_y = f.x + f.s * 300, f.y + f.s * 290
+    assert (path[0].k, path[29].k, path[100].k, path[200].k) == (1, 1, 1.2, 1)
+    assert path[100].k * face_x + path[100].x == pytest.approx(face_x, abs=1) and path[100].k * face_y + path[100].y == pytest.approx(face_y, abs=1)
+    for c in path:
+        assert c.x <= 0.1 and c.y <= 0.1 and c.x >= 720 * (1 - c.k) - 0.1 and c.y >= 1280 * (1 - c.k) - 0.1

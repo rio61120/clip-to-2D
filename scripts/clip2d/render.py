@@ -1,4 +1,4 @@
-"""Stage 7: one HyperFrames composition per shot, rendered frame-exact, then cut together (silent, or with the clip's own sound)."""
+"""Stage 7: one HyperFrames composition per shot, rendered frame-exact, then cut together with the sound effects of the shot sheets (and the clip's own sound when asked)."""
 from __future__ import annotations
 
 import json
@@ -9,6 +9,7 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
+from clip2d import sfx
 from clip2d.cast import require_approval
 from clip2d.direct import viewbox
 from clip2d.doctor import browser
@@ -19,7 +20,7 @@ from clip2d.result import Result
 from clip2d.schemas import Clip, ShotSheet, load
 from clip2d.workspace import Workspace
 
-RUNTIME = {"life.js": ASSETS / "life.js", "puppet.js": ASSETS / "puppet.js", **{p.name: p for p in TOON_RUNTIME}}
+RUNTIME = {"life.js": ASSETS / "life.js", "ambient.js": ASSETS / "ambient.js", "puppet.js": ASSETS / "puppet.js", **{p.name: p for p in TOON_RUNTIME}}
 
 
 class RenderError(RuntimeError):
@@ -40,8 +41,9 @@ def build_scene(job_dir: Path, ws: Workspace, shot: str) -> Path:
     sheet = load(ShotSheet, folder / "shot.json")
     bg = job_dir / sheet.background.svg
     template = ASSETS / "scene.html"
-    signature = digest([file_sha(folder / "params.json"), file_sha(folder / "shot.json"), file_sha(bg), file_sha(template),
-                        *(file_sha(p) for p in RUNTIME.values()), *(file_sha(job_dir / p.svg) for p in sheet.props)])
+    start = next((s.start for s in load(Clip, job_dir / "clip.json").shots if s.id == shot), 0) / 30
+    signature = digest([file_sha(folder / "params.json"), sheet.model_dump(exclude={"sfx"}), file_sha(bg), file_sha(template),
+                        *(file_sha(p) for p in RUNTIME.values()), *(file_sha(job_dir / p.svg) for p in sheet.props), start])
     if (scene / ".signature").is_file() and (scene / ".signature").read_text() == signature:
         return scene
     scene.mkdir(parents=True, exist_ok=True)
@@ -57,6 +59,7 @@ def build_scene(job_dir: Path, ws: Workspace, shot: str) -> Path:
                     _embed(bg.read_text()), count=1)
     html = (template.read_text()
             .replace("{{PARAMS}}", json.dumps(params, separators=(",", ":"), ensure_ascii=False).replace("<", "\\u003c"))
+            .replace("{{AMBIENT}}", json.dumps({"t0": start, "items": [a.model_dump() for a in sheet.ambient or []]}).replace("<", "\\u003c"))
             .replace("{{BG}}", world + bg_svg + "</g>")
             .replace("{{PROPS_BACK}}", world + "".join(props[True]) + "</g>")
             .replace("{{PROPS_FRONT}}", world + "".join(props[False]) + "</g>")
@@ -100,9 +103,17 @@ def assemble(job_dir: Path, sound: Path | None = None) -> Path:
     listing = job_dir / "media" / "concat.txt"
     listing.write_text("".join(f"file '{(job_dir / 'media' / f'{s.id}.mp4').resolve()}'\n" for s in clip.shots))
     out = job_dir / "final.mp4"
-    ff(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listing),
-        *(["-i", str(sound), "-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-b:a", "192k", "-t", f"{clip.work.frames / 30:.6f}"]
-          if sound else ["-an"]), "-r", "30", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", str(out)], "assemble")
+    sounds = sfx.cues(job_dir)
+    inputs, audio = [], ["-an"]
+    if sounds:
+        inputs, graph = sfx.mix_args(sounds, clip.work.frames, 1, sound)
+        audio = ["-filter_complex", graph, "-map", "0:v", "-map", "[sfx]", "-c:a", "aac", "-b:a", "192k"]
+    elif sound:
+        inputs = ["-i", str(sound)]
+        audio = ["-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-b:a", "192k", "-t", f"{clip.work.frames / 30:.6f}"]
+    ff(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listing), *inputs, *audio, "-r", "30",
+        "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)], "assemble")
+    (job_dir / "media" / "final.signature").write_text(sfx.signature(sounds) + ("\nclip sound" if sound else ""))
     listing.unlink()
     got = count_frames(out)
     if abs(got - clip.work.frames) > 1:
@@ -118,8 +129,15 @@ def run(job_dir: Path, ws: Workspace, r: Result, only: str | None = None, runner
     source = clip_sound(job_dir) if sound else None
     if sound and source is None:
         r.error("the downloaded clip has no sound: render without --sound (a clip downloaded by an older version "
-                "may have lost it: start a new job)")
+                "may have lost it, and a restored job has no clip: start a new job)")
         return
+    for shot in clip.shots:
+        for problem in sfx.problems(load(ShotSheet, job_dir / "shots" / shot.id / "shot.json"), shot.end - shot.start):
+            r.error(f"{shot.id}: {problem}")
+    if r.code >= 20:
+        return
+    for a, b in sfx.crowded(sfx.cues(job_dir)):
+        r.warn(f"{a['sound']} and {b['sound']} start within {b['frame'] - a['frame']} frames of each other (frame {a['frame']}): they blur into one")
     try:
         for shot in clip.shots:
             if only and shot.id != only:

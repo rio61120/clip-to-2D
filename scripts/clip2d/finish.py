@@ -1,0 +1,183 @@
+"""Finish: a job's own work goes to .outputs, checked copy by copy, and only then leaves the workspace. Restore opens it again.
+
+The clip, its frames and the crops of real people never leave the workspace: they are deleted with the job."""
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import tempfile
+import zipfile
+from pathlib import Path, PurePosixPath
+
+from clip2d.jsonio import atomic_write_json, file_sha, read_json
+from clip2d.result import Result
+from clip2d.review import UNWATCHED
+from clip2d.schemas import Clip, ShotSheet, load
+from clip2d.workspace import JOB_ID, Workspace
+
+ARCHIVE = "production.zip"
+KEEP = ("final.mp4", "job.json", "clip.json", "cast.json", "review/report.json", "review/critic.md",
+        "shots/*/shot.json", "shots/*/params.json", "shots/*/track.json", "shots/*/*.svg", "shots/*/scene/*")
+# made from the clip, or rebuilt by a command
+DROP = ("source/*", "media/*", "cast/*", "cast.png", "review/compare.mp4", "review/strips/*", "shots/*/keyframes/*",
+        "shots/*/detections.json", "shots/*/suggestions.json")
+JUNK = {".DS_Store"}
+SUFFIXES = {".json", ".md", ".svg", ".mp4", ".html", ".js", ".signature", ""}
+MAX_FILES, MAX_BYTES = 5000, 2 * 1024**3
+
+
+def _match(rel: str, patterns: tuple[str, ...]) -> bool:
+    # each * stays inside one folder, except a trailing /* which takes everything below
+    for p in patterns:
+        rx = re.escape(p).replace(r"\*", "[^/]+")
+        if re.fullmatch(rx[:-len("[^/]+")] + ".+" if p.endswith("/*") else rx, rel):
+            return True
+    return False
+
+
+def sort_files(job_dir: Path) -> tuple[list[str], list[str]]:
+    """(files to export, files this skill does not know)."""
+    drawn = set()
+    for shot in load(Clip, job_dir / "clip.json").shots:
+        sheet = load(ShotSheet, job_dir / "shots" / shot.id / "shot.json")
+        for svg in [sheet.background.svg, *(p.svg for p in sheet.props)]:
+            path = (job_dir / svg).resolve()
+            if not path.is_relative_to(job_dir.resolve()) or not path.is_file():
+                raise ValueError(f"{shot.id}: {svg} is not a file inside the job")
+            drawn.add(path.relative_to(job_dir.resolve()).as_posix())
+    keep, unknown = [], []
+    for path in sorted(p for p in job_dir.rglob("*") if p.is_file() or p.is_symlink()):
+        rel = path.relative_to(job_dir).as_posix()
+        if path.name in JUNK or path.suffix == ".tmp":
+            continue
+        if path.is_symlink():
+            unknown.append(rel)
+        elif rel in drawn or _match(rel, KEEP):
+            keep.append(rel)
+        elif not _match(rel, DROP):
+            unknown.append(rel)
+    return keep, unknown
+
+
+def _pack(folder: Path, sums: dict[str, str], job_id: str) -> None:
+    archive = folder / ARCHIVE
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
+        for rel in sums:
+            z.write(folder / rel, rel)
+        z.writestr("manifest.json", json.dumps({"schema_version": 1, "skill": "clip-to-2d", "job_id": job_id, "sha256": sums}, indent=1))
+    with zipfile.ZipFile(archive) as z:
+        if z.testzip():
+            raise ValueError("the ZIP does not read back")
+
+
+def finish(job_dir: Path, ws: Workspace, r: Result) -> None:
+    if job_dir.resolve().parent != ws.jobs.resolve() or not JOB_ID.fullmatch(job_dir.name):
+        r.error(f"{job_dir} is not a job of this workspace")
+        return
+    report = job_dir / "review" / "report.json"
+    if not report.is_file():
+        r.error("review/report.json missing: run review first")
+        return
+    data = read_json(report)
+    if not data["frames"]["ok"] or any(c["delta"] is None or abs(c["delta"]) > 1 for c in data["cuts"]):
+        r.error("review found frame or cut errors: fix and rerun render and review")
+        return
+    if not (job_dir / "final.mp4").is_file() or data.get("final_sha") != file_sha(job_dir / "final.mp4"):
+        r.error("final.mp4 is not the one that was reviewed: rerun review")
+        return
+    if UNWATCHED in (job_dir / "review" / "critic.md").read_text(encoding="utf-8"):
+        r.error("watch review/compare.mp4 at real speed and record it in review/critic.md first")
+        return
+    dest = ws.outputs / job_dir.name
+    if dest.exists():
+        r.error(f"{dest} already exists: nothing was copied and the job stays. Rename or remove that folder first")
+        return
+    try:
+        keep, unknown = sort_files(job_dir)
+    except (OSError, ValueError) as exc:
+        r.error(str(exc))
+        return
+    if unknown:
+        r.review(f"files this skill does not know would be deleted with the job: {', '.join(unknown[:8])}. "
+                 "Move or delete them, then finish again; nothing was copied")
+        return
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix=f".{job_dir.name}-", dir=dest.parent))
+    try:
+        sums = {}
+        for rel in keep:
+            (work / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(job_dir / rel, work / rel)
+            sums[rel] = file_sha(job_dir / rel)
+        _pack(work, sums, job_dir.name)
+        wrong = [rel for rel, sha in sums.items() if file_sha(work / rel) != sha]
+        if wrong:
+            raise ValueError(f"the copy differs: {', '.join(wrong[:5])}")
+        work.chmod(0o755)
+        work.rename(dest)
+    except (OSError, ValueError, zipfile.BadZipFile) as exc:
+        shutil.rmtree(work, ignore_errors=True)
+        r.error(f"export failed, the job stays in the workspace: {exc}")
+        return
+    r.outputs.update(project=str(dest), video=str(dest / "final.mp4"), package=str(dest / ARCHIVE), files=len(sums))
+    try:
+        shutil.rmtree(job_dir)
+        r.outputs["workspace_job"] = "removed"
+    except OSError as exc:
+        r.outputs["workspace_job"] = "kept"
+        r.warn(f"exported, but {job_dir} could not be removed completely: {exc}")
+
+
+def _safe(name: str) -> bool:
+    p = PurePosixPath(name)
+    return (not p.is_absolute() and ".." not in p.parts and "\\" not in name and ":" not in name and str(p) == name
+            and p.suffix in SUFFIXES and (p.suffix != "" or p.name == ".signature"))
+
+
+def restore(source: str, ws: Workspace, r: Result) -> None:
+    """Open a finished job as a new job, so that finishing it again never touches the earlier export."""
+    archive = ws.outputs / source / ARCHIVE if JOB_ID.fullmatch(source) else Path(source).expanduser()
+    if not archive.is_file():
+        r.error(f"no archive at {archive}")
+        return
+    ws.root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=ws.root) as tmp:
+        root = Path(tmp) / "job"
+        try:
+            with zipfile.ZipFile(archive) as z:
+                infos = z.infolist()
+                if len(infos) > MAX_FILES or sum(i.file_size for i in infos) > MAX_BYTES:
+                    raise ValueError("the archive is larger than any job")
+                manifest = json.loads(z.read("manifest.json"))
+                sums = manifest["sha256"]
+                if manifest.get("skill") != "clip-to-2d" or manifest.get("schema_version") != 1:
+                    raise ValueError("not an archive of this skill version")
+                if sorted(i.filename for i in infos) != sorted([*sums, "manifest.json"]) or not all(map(_safe, sums)):
+                    raise ValueError("unexpected files in the archive")
+                for rel, sha in sums.items():
+                    if "/scene/" in rel:   # render builds the page again from the data and this skill's own runtime
+                        continue
+                    (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                    with z.open(rel) as src, open(root / rel, "xb") as out:
+                        shutil.copyfileobj(src, out)
+                    if file_sha(root / rel) != sha:
+                        raise ValueError(f"{rel} does not match its checksum")
+            job = read_json(root / "job.json")
+            load(Clip, root / "clip.json")
+        except (OSError, KeyError, TypeError, ValueError, zipfile.BadZipFile) as exc:
+            r.error(f"cannot restore {archive}: {exc}")
+            return
+        had_clip_sound = (root / "review/report.json").is_file() and read_json(root / "review/report.json").get("clip_sound")
+        shutil.rmtree(root / "review", ignore_errors=True)   # the next render needs its own review
+        (root / "media").mkdir()
+        job_id = ws.next_id()
+        atomic_write_json(root / "job.json", {**job, "job_id": job_id, "restored_from": manifest["job_id"]})
+        ws.jobs.mkdir(parents=True, exist_ok=True)
+        root.rename(ws.job_dir(job_id))
+    r.job_id = job_id
+    r.outputs.update(job_id=job_id, job_dir=str(ws.job_dir(job_id)), restored_from=manifest["job_id"])
+    if had_clip_sound:
+        r.warn("the export has the clip's own sound; the clip is not in the archive, so the next render cannot put it back")
+    r.info("the clip itself is not in an archive: edit shot.json, then direct, retarget, render, review, finish. "
+           "To track again start a new job from the clip")

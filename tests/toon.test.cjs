@@ -77,3 +77,27 @@ test('down lets an idle arm hang; a cane stays in the hand', () => {
   }
   assert.deepStrictEqual(Toon.joints('ongcoc', { down: 'lr' }).wrist_right, Toon.joints('ongcoc').wrist_right)
 })
+
+test('every move of the library plays on every character, comes in and goes out', () => {
+  for (const id of Toon.ids) for (const name of Toon.moves) for (const [t, mix] of [[0, 0.2], [0.4, 0.6], [0.7, 1]]) {
+    const svg = Toon.render(id, { view: 'left3', move: { name, t, mix } })
+    assert.ok(!/NaN|undefined|Infinity/.test(svg), `${id} ${name} ${mix}`)
+    assert.deepStrictEqual(svgProblems(svg), [], `${id} ${name} ${mix}`)
+  }
+})
+
+test('a move starts from the resting pose without a jump', () => {
+  const still = Toon.joints('milem', { view: 'right3' }), first = Toon.joints('milem', { view: 'right3', move: { name: 'talk', t: 0, mix: 0.001 } })
+  for (const j of Object.keys(still)) assert.ok(close(still[j], first[j], 2.5), `${j} ${still[j]} ${first[j]}`)
+})
+
+test('coming out of a move into another view changes the drawing, not the pose', () => {
+  const j = (mix) => Toon.joints('milem', { view: 'front', move: { name: 'laugh_hard', t: 3, mix } }), a = j(0.51), b = j(0.49)
+  const gap = (n) => Math.hypot(a[n][0] - b[n][0], a[n][1] - b[n][1])
+  for (const n of Object.keys(a)) if (/wrist|elbow|ankle|neck/.test(n)) assert.ok(gap(n) < 30, `${n} jumps ${gap(n).toFixed(0)}`)
+})
+test('gaze and ponytail move only their own part', () => {
+  const at = (o) => Toon.render('milem', { ...o }), base = at({})
+  assert.notStrictEqual(at({ gaze: 0.3 }), base)
+  assert.ok(at({ tail: 8 }).includes('rotate(8 176 102)') && !base.includes('rotate(8 176 102)'))
+})

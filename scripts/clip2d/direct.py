@@ -8,6 +8,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from clip2d import sfx
 from clip2d.jsonio import atomic_write_json
 from clip2d.result import Result
 from clip2d.schemas import Cast, Clip, Contact, ShotSheet, Track, load
@@ -148,6 +149,59 @@ def _angle(value: str) -> bool:
         return False
 
 
+def _check_move(shot: str, item, sheet: ShotSheet, cast: Cast, skeletons: dict, spec_of, r: Result) -> None:
+    spec = spec_of(item.value)
+    if spec is None:
+        r.error(f"{shot}: move for {item.person} must be '<name>' or '<name> <x>', name one of {', '.join(skeletons['teo']['moves'])}")
+        return
+    name, goal = spec
+    who = next((p.character for p in cast.people if p.id == item.person), None)
+    if who is None:
+        return   # reported as not in the shot
+    m = skeletons[who]["moves"][name]
+    if not any(o.field == "still" and o.person == item.person and o.start <= item.start and o.end >= item.end for o in sheet.overrides):
+        r.error(f"{shot}: move {name} for {item.person} needs a still override (for instance hold) over the same frames")
+    if any(o is not item and o.field == "move" and o.person == item.person and o.start <= item.end and item.start <= o.end for o in sheet.overrides):
+        r.error(f"{shot}: {item.person} has two moves at once around frame {item.start}")
+    if goal is not None and not m["speed"]:
+        r.error(f"{shot}: {name} does not travel: drop the x")
+    if goal is None and m["speed"] and name != "push":
+        r.warn(f"{shot}: {name} without an x stays on the spot and the feet slide: write '{name} <x>'")
+    if not m["loop"] and item.end - item.start + 1 < round(m["dur"] * 30):
+        r.warn(f"{shot}: {name} lasts {m['dur']} s ({round(m['dur'] * 30)} frames); {item.end - item.start + 1} frames cut it short")
+    if m.get("drops"):
+        r.warn(f"{shot}: {item.person} has no cane during {name}")
+
+
+AMBIENT_MAX = {"sway": 6, "cloth": 3, "bob": 8, "drift": 15, "flicker": 0.2}   # degrees, degrees, px, px/s, share of light
+
+
+def _ids(path: Path) -> set[str]:
+    try:
+        return {el.get("id") for el in ET.parse(path).getroot().iter() if el.get("id")}
+    except (OSError, ET.ParseError):
+        return set()   # reported by the background or prop check
+
+
+def _check_ambient(shot: str, sheet: ShotSheet, job_dir: Path, r: Result) -> None:
+    if sheet.ambient is None:
+        r.warn(f"{shot}: no `ambient` yet: give the set one gentle motion (ambient-world.md), or [] when it must stand still")
+        return
+    ids = set().union(*(_ids(job_dir / p) for p in [sheet.background.svg, *(p.svg for p in sheet.props)]))
+    for a in sheet.ambient:
+        if a.kind in AMBIENT_MAX:
+            if a.target not in ids:
+                r.error(f"{shot}: ambient {a.kind}: no element with id {a.target!r} in the background or props")
+            if a.kind in ("sway", "cloth") and a.pivot is None:
+                r.error(f"{shot}: ambient {a.kind} on {a.target}: give the pivot it hangs from or grows out of")
+            if a.amp and a.amp > AMBIENT_MAX[a.kind]:
+                r.error(f"{shot}: ambient {a.kind} amp {a.amp:g} is over {AMBIENT_MAX[a.kind]}: it would pull the eye from the faces")
+        elif a.target:
+            r.error(f"{shot}: ambient {a.kind} fills the frame: drop the target")
+    if sum(a.count or 24 for a in sheet.ambient if a.kind not in AMBIENT_MAX) > 120:
+        r.error(f"{shot}: over 120 moving particles")
+
+
 def validate(job_dir: Path, r: Result) -> None:
     clip, cast = load(Clip, job_dir / "clip.json"), load(Cast, job_dir / "cast.json")
     for shot in clip.shots:
@@ -184,7 +238,8 @@ def validate(job_dir: Path, r: Result) -> None:
             r.error(f"{shot.id}: describe the background in shot.json")
         present = set(people_in_shot(cast, shot.id).values())
         frames = shot.end - shot.start
-        from clip2d.retarget import STILL, standing   # retarget imports this module
+        from clip2d.acting import STILL
+        from clip2d.retarget import _skeletons, move_spec, standing   # retarget imports this module
         for item in [*sheet.contacts, *sheet.overrides]:
             names = [item.actor, item.target] if isinstance(item, Contact) else [item.person]
             for name in names:
@@ -198,12 +253,27 @@ def validate(job_dir: Path, r: Result) -> None:
                 r.error(f"{shot.id}: stand for {item.person} needs a still override too")
             if getattr(item, "field", None) == "stand" and standing(item.value) is None:
                 r.error(f"{shot.id}: stand for {item.person} must be 'x floor height' in canvas pixels, height 200-1280")
+            if getattr(item, "field", None) == "move":
+                _check_move(shot.id, item, sheet, cast, _skeletons(), move_spec, r)
             if getattr(item, "field", None) == "arms_down" and item.value not in ("left", "right", "both"):
                 r.error(f"{shot.id}: arms_down for {item.person} must be left, right or both (screen sides)")
             if getattr(item, "field", None) == "lean" and not _angle(item.value):
                 r.error(f"{shot.id}: lean for {item.person} must be degrees between -30 and 30 (negative leans toward screen-left)")
         if sheet.camera and sheet.camera.anchor and sheet.camera.anchor not in present:
             r.error(f"{shot.id}: camera anchor {sheet.camera.anchor} is not in this shot (present: {sorted(present)})")
+        if sheet.camera and sheet.camera.moves:
+            from clip2d.camera import camera_problems
+
+            for problem in camera_problems(sheet.camera.moves, frames):
+                r.error(f"{shot.id}: {problem}")
+            if sheet.camera.anchor and any(m.start < (sheet.camera.settle or frames) for m in sheet.camera.moves):
+                r.error(f"{shot.id}: a camera move on top of the clip's own camera: start it after `settle`")
+            for m in sheet.camera.moves:
+                if m.on and m.on not in present:
+                    r.error(f"{shot.id}: camera {m.kind} on {m.on}, who is not in this shot")
+        _check_ambient(shot.id, sheet, job_dir, r)
+        for problem in sfx.problems(sheet, frames):
+            r.error(f"{shot.id}: {problem}")
         if sheet.layer_order is not None and set(sheet.layer_order) != present:
             r.error(f"{shot.id}: layer_order must list exactly {sorted(present)}")
         for prop in sheet.props:

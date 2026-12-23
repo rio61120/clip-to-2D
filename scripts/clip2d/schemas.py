@@ -166,16 +166,46 @@ class Override(Strict):
     person: str = Field(pattern=PERSON)
     start: int
     end: int
-    field: Literal["face", "mouth", "view", "hidden", "extend", "lean", "still", "arms_down", "stand"]
-    # extend: "start" | "end" | "both"; lean: degrees; still: "mumble" | "clip" | "nod" | "hands" | "whisper" (what moves); arms_down: "left" | "right" | "both" (screen sides)
-    # stand: "x floor height" on the canvas, where a still person stands
+    field: Literal["face", "mouth", "view", "hidden", "extend", "lean", "still", "arms_down", "stand", "move"]
+    # extend: "start" | "end" | "both"; lean: degrees; still: "hold" | "mumble" | "clip" | "nod" | "hands" | "whisper" (what moves); arms_down: "left" | "right" | "both" (screen sides)
+    # stand: "x floor height" on the canvas, where a still person stands; move: "<name>" or "<name> <x>", a move of the rig library
     value: str
     reason: str = Field(min_length=5)
+
+
+class CameraMove(Strict):
+    """A move the owner asked for (the clip's own camera comes from `anchor`)."""
+    kind: Literal["push", "pull", "pan"]
+    start: int = Field(ge=0)
+    end: int
+    to: float | None = None                                    # zoom reached by push / pull
+    on: str | None = Field(default=None, pattern=PERSON)       # push toward this person's face
+    dx: float = 0                                              # pan, screen px: + looks right / down
+    dy: float = 0
+
+
+class Ambient(Strict):
+    """One thing of the set that keeps moving gently (engines/hyperframes/rules/ambient-world.md)."""
+    kind: Literal["sway", "cloth", "bob", "drift", "flicker", "motes", "rain", "snow"]
+    target: str | None = None                                  # id of a <g> or shape in bg.svg or a prop; not for particles
+    pivot: tuple[float, float] | None = None                   # sway, cloth: where it hangs or grows, in the drawing's units
+    amp: float | None = Field(default=None, gt=0)
+    period: float | None = Field(default=None, gt=0)
+    count: int | None = Field(default=None, ge=1, le=60)       # particles
+
+
+class Sfx(Strict):
+    """One sound of assets/sfx starting on a frame of the shot (references/sound.md)."""
+    sound: str
+    at: int = Field(ge=0)
+    gain: float = Field(default=-6, ge=-30, le=0)              # dB; every file of the library peaks at -1.5 dBFS
+    reason: str = Field(min_length=1)
 
 
 class ShotCamera(Strict):
     anchor: str | None = Field(default=None, pattern=PERSON)   # this person stands still: their apparent zoom/pan is the camera
     settle: int | None = Field(default=None, ge=1)             # the camera eases to the widest view by this frame and stays there
+    moves: list[CameraMove] = []
 
 
 class ShotSheet(Strict):
@@ -188,6 +218,8 @@ class ShotSheet(Strict):
     overrides: list[Override] = []
     layer_order: list[str] | None = None
     camera: ShotCamera | None = None
+    ambient: list[Ambient] | None = None    # None: not decided yet (a warning); []: the set stands still on purpose
+    sfx: list[Sfx] | None = None            # None: not decided yet (a warning); []: silent on purpose
     illustration: bool = False
 
 
@@ -209,6 +241,13 @@ class Swing(Strict):
     flip: bool = False
 
 
+class Move(Strict):
+    """A move of assets/toon/rig/anims.js at its own time; mix brings it in from the resting pose and out again."""
+    name: str
+    t: float
+    mix: float = Field(default=1, ge=0, le=1)
+
+
 class PuppetFrame(Strict):
     x: float
     y: float
@@ -225,10 +264,14 @@ class PuppetFrame(Strict):
     z: int = 0
     down: Literal["", "l", "r", "lr"] = ""   # screen sides whose resting arm hangs instead of holding the drawn pose
     still: bool = False   # no breath, sway or blink of its own: only mouth, nod, lids and swing below move
-    nod: float = 0        # 0..1 head dip
+    nod: float = 0        # 0..1 head dip, slightly negative when the chin lifts first
     lid_l: float = 0      # 0..1 eye shut, screen sides
     lid_r: float = 0
     swing: Swing | None = None
+    hold: bool = False    # stands in place but breathes, blinks and glances about
+    hair: float = 0       # hair trails behind the head (rig units, + = screen-right)
+    tail: float = 0       # ponytail, degrees
+    move: Move | None = None
 
 
 class Camera(Strict):
@@ -278,9 +321,16 @@ class Review(Strict):
     cuts: list[dict]
     still_ratio: float
     mean_lightness: float
+    mean_chroma: float = 0
+    dark_ratio: float = 0
+    pops: list[int] = []   # frames where the picture jumps once, away from a cut
     coverage: dict
     missing: list[dict]
     overrides: list[dict]
+    sfx: list[dict] = []         # the sounds in final.mp4, on its own frames
+    clip_sound: bool = False     # the clip's own sound is in it too (render --sound)
+    audio_peak: float | None = None
+    final_sha: str = ""          # finish exports only the video that was reviewed
     illustration_shots: list[str]
 
 

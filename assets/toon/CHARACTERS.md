@@ -16,7 +16,7 @@ The owner's five drawings (`src/<id>.svg`, untouched) rebuilt as jointed vector 
 |---|---|
 | `rig/rig.js` | the engine (`ToonRig`): bones, inverse kinematics, hands, eyes, mouths, expressions, drawing order |
 | `rig/chars/<id>.js` | one character: outlines per view, joints, colours, line weights. **Edit these** |
-| `rig/anims.js` | 29 moves (`ToonAnims`), written once and fitted to every body |
+| `rig/anims.js` | 29 moves (`ToonAnims`), written once and fitted to every body. The pipeline plays them through the `move` override ([acting moves](../../engines/hyperframes/rules/acting-moves.md)) |
 | `rig/export.cjs` | writes `characters/<id>/` |
 | `rig/qa.cjs` | checks outline, joints, feet, exported files, palette |
 | `characters/<id>/` | generated asset folder: model sheet, parts, expressions, eyes, mouths, hands, feet, accessories, animations, previews, `character.json`, `README.md`. Never edit by hand |

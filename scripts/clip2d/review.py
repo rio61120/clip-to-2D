@@ -1,15 +1,15 @@
-"""Stage 8: machine checks of the render, the side-by-side compare video, and moving a finished job out."""
+"""Stage 8: machine checks of the render, and the side-by-side compare video."""
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 
 import numpy as np
 
+from clip2d import sfx
 from clip2d.cuts import cut_frames, scene_changes
 from clip2d.direct import people_in_shot
 from clip2d.ffmpeg import count_frames, run as ff
-from clip2d.jsonio import atomic_write_json, read_json
+from clip2d.jsonio import atomic_write_json, file_sha
 from clip2d.result import Result
 from clip2d.retarget import BRIDGE
 from clip2d.schemas import Cast, Clip, Params, Review, ShotSheet, Track, load
@@ -17,18 +17,37 @@ from clip2d.workspace import Workspace
 
 STILL_DIFF = 2.0
 STILL_LIMIT = 0.3
+DARK_LIMIT = 0.5
+POP_JUMP = 0.04        # mean grey change in one frame that reads as a jump at phone size
+POP_ISOLATION = 0.35   # its neighbours change less than this share of it (a camera move changes on every frame)
 UNWATCHED = "watched at real speed: no"
-
-
-def outputs_root(ws: Workspace) -> Path:
-    project = ws.root.parent.parent if ws.root.parent.name == "workspace" else ws.root
-    return project / ".outputs" / "clip2d"
 
 
 def _grey(path: Path) -> np.ndarray:
     raw = ff(["ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-vf", "scale=90:160,format=gray", "-f", "rawvideo", "-"],
              "grey frames").stdout
     return np.frombuffer(raw, np.uint8).reshape(-1, 160, 90).astype(np.float32)
+
+
+def pops(frames: np.ndarray, cuts: list[int]) -> list[int]:
+    """Frames where the picture jumps once, away from a cut: a pose or a prop popping."""
+    d = np.abs(np.diff(frames, axis=0)).mean(axis=(1, 2)) / 255 if len(frames) > 1 else np.zeros(0)
+    return [i + 1 for i in range(1, len(d) - 1)
+            if d[i] > POP_JUMP and max(d[i - 1], d[i + 1]) < POP_ISOLATION * d[i] and all(abs(i + 1 - c) > 1 for c in cuts)]
+
+
+def colour(path: Path) -> tuple[float, float]:
+    """(mean OKLCH chroma, share of dark frames), two frames a second."""
+    raw = ff(["ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-vf", "fps=2,scale=45:80,format=rgb24", "-f", "rawvideo", "-"], "colour frames").stdout
+    rgb = np.frombuffer(raw, np.uint8).reshape(-1, 80, 45, 3) / 255.0
+    if not len(rgb):
+        return 0.0, 0.0
+    lin = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    lms = np.cbrt(lin @ np.array([[0.4122214708, 0.5363325363, 0.0514459929], [0.2119034982, 0.6806995451, 0.1073969566],
+                                  [0.0883024619, 0.2817188376, 0.6299787005]]).T)
+    lab = lms @ np.array([[0.2104542553, 0.7936177850, -0.0040720468], [1.9779984951, -2.4285922050, 0.4505937099],
+                          [0.0259040371, 0.7827717662, -0.8086757660]]).T
+    return round(float(np.hypot(lab[..., 1], lab[..., 2]).mean()), 4), round(float((lab[..., 0].mean(axis=(1, 2)) < 0.5).mean()), 3)
 
 
 def look(path: Path) -> tuple[float, float]:
@@ -52,7 +71,7 @@ def _runs(mask: list[bool]) -> list[tuple[int, int]]:
 def _strip(compare: Path, centre: int, dest: Path) -> None:
     first = max(0, centre - 6)
     ff(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(compare), "-vf",
-        f"select='between(n\\,{first}\\,{first + 11})',scale=360:320,tile=4x3", "-frames:v", "1", str(dest)], "strip")
+        f"select='between(n\\,{first}\\,{first + 11})',scale=-2:320,tile=4x3", "-frames:v", "1", str(dest)], "strip")
 
 
 def run(job_dir: Path, ws: Workspace, r: Result) -> None:
@@ -86,7 +105,21 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
         r.review(f"final.mp4 looks like it cuts at frame {extra}, where the source does not")
     still, light = look(final)
     if still > STILL_LIMIT:
-        r.review(f"still_ratio {still} over {STILL_LIMIT}: the animation freezes")
+        r.review(f"still_ratio {still} over {STILL_LIMIT}: the animation freezes, unless the owner asked for people who stand still")
+    chroma, dark = colour(final)
+    if dark > DARK_LIMIT:
+        r.review(f"{dark:.0%} of the frames are dark: the look is bright (engines/motion/color-motion/guide.md)")
+    jumps = pops(_grey(final), [c["source"] for c in cuts])
+    if jumps:
+        r.warn(f"the picture jumps on frames {', '.join(map(str, jumps))}: a pose or prop pops. In critic.md say why it is meant, "
+               "or bridge it (engines/hyperframes/rules/acting-moves.md)")
+
+    sounds, heard = sfx.cues(job_dir), sfx.peak(final)
+    stamp = job_dir / "media" / "final.signature"
+    if (stamped := stamp.read_text().splitlines() if stamp.is_file() else [sfx.signature([])])[0] != sfx.signature(sounds):
+        r.error("the sounds in shot.json are not the ones in final.mp4: run render")
+    elif sounds and (heard is None or heard < -50):
+        r.error("final.mp4 has sounds in shot.json but none can be heard: run render")
 
     coverage, missing, overrides, illustration = {}, [], [], []
     for shot in clip.shots:
@@ -127,8 +160,11 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
     review = job_dir / "review"
     (review / "strips").mkdir(parents=True, exist_ok=True)
     compare = review / "compare.mp4"
-    ff(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(work), "-i", str(final), "-filter_complex",
-        "[0:v]scale=720:1280,setsar=1[a];[1:v]scale=720:1280,setsar=1[b];[a][b]hstack", "-an",
+    if not work.is_file():
+        r.warn("the clip is not here (restored job): compare.mp4 shows the animation only")
+    pair = (["-i", str(work), "-i", str(final)], "[0:v]scale=720:1280,setsar=1[a];[1:v]scale=720:1280,setsar=1[b];[a][b]hstack[v]", "1:a?") \
+        if work.is_file() else (["-i", str(final)], "[0:v]scale=720:1280,setsar=1[v]", "0:a?")
+    ff(["ffmpeg", "-nostdin", "-v", "error", "-y", *pair[0], "-filter_complex", pair[1], "-map", "[v]", "-map", pair[2], "-c:a", "copy",
         "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-pix_fmt", "yuv420p", str(compare)], "compare video")
     for shot in clip.shots:
         folder = job_dir / "shots" / shot.id
@@ -141,29 +177,11 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
         for k, (kind, centre) in enumerate(events, 1):
             _strip(compare, centre, review / "strips" / f"{shot.id}-{kind}-{k}.jpg")
 
-    report = Review(frames=frames, cuts=cuts, still_ratio=still, mean_lightness=light, coverage=coverage, missing=missing,
-                    overrides=overrides, illustration_shots=illustration)
+    report = Review(frames=frames, cuts=cuts, still_ratio=still, mean_lightness=light, mean_chroma=chroma, dark_ratio=dark, pops=jumps, coverage=coverage, missing=missing,
+                    overrides=overrides, sfx=sounds, clip_sound=len(stamped) > 1, audio_peak=heard, final_sha=file_sha(final), illustration_shots=illustration)
     atomic_write_json(review / "report.json", report.model_dump())
     critic = review / "critic.md"
     if not critic.is_file():
         critic.write_text("# Review\n\nChecked by `review`: frame count, cut alignment, still ratio, coverage, missing spans.\n"
                           f"Strips: review/strips/. Compare video: review/compare.mp4.\n\n{UNWATCHED}\n\n## Notes\n", encoding="utf-8")
-    r.outputs.update(frames=frames, still_ratio=still, mean_lightness=light, compare=str(compare))
-
-
-def finish(job_dir: Path, ws: Workspace, r: Result) -> None:
-    report = job_dir / "review" / "report.json"
-    if not report.is_file():
-        r.error("review/report.json missing: run review first")
-        return
-    data = read_json(report)
-    if not data["frames"]["ok"] or any(c["delta"] is None or abs(c["delta"]) > 1 for c in data["cuts"]):
-        r.error("review found frame or cut errors: fix and rerun render and review")
-        return
-    if UNWATCHED in (job_dir / "review" / "critic.md").read_text(encoding="utf-8"):
-        r.error("watch review/compare.mp4 at real speed and record it in review/critic.md first")
-        return
-    dest = outputs_root(ws) / job_dir.name
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.move(str(job_dir), dest)
-    r.outputs["moved_to"] = str(dest)
+    r.outputs.update(frames=frames, still_ratio=still, mean_lightness=light, mean_chroma=chroma, pops=jumps, sounds=len(sounds), clip_sound=len(stamped) > 1, audio_peak=heard, compare=str(compare))

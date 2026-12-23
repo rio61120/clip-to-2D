@@ -185,9 +185,22 @@ def review_cmd(args: argparse.Namespace) -> int:
 
 @command("finish", _job_arg)
 def finish_cmd(args: argparse.Namespace) -> int:
-    from clip2d import review
+    from clip2d.finish import finish
 
     ws, r, d = _job(args, "finish")
     if d:
-        review.finish(d, ws, r)
+        finish(d, ws, r)
+    return r.emit(args.json)
+
+
+def _restore_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("source", help="a finished job id, or the path of its production.zip")
+
+
+@command("restore", _restore_args)
+def restore_cmd(args: argparse.Namespace) -> int:
+    from clip2d.finish import restore
+
+    r = Result("restore")
+    restore(args.source, Workspace(workspace_root(args.workspace)), r)
     return r.emit(args.json)
