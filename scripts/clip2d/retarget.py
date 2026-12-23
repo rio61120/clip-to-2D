@@ -198,20 +198,19 @@ def _hold(values: np.ndarray, present: np.ndarray) -> np.ndarray:
 
 
 def debounce(faces: list, min_run: int) -> list:
-    """Absorb runs shorter than min_run that sit between two runs of the same value (A B A -> A A A)."""
-    runs, i = [], 0
-    while i < len(faces):
-        j = i
-        while j < len(faces) and faces[j] == faces[i]:
-            j += 1
-        runs.append([faces[i], i, j])
-        i = j
-    out = list(faces)
-    for k in range(1, len(runs) - 1):
-        v, a, b = runs[k]
-        if v is not None and b - a < min_run and runs[k - 1][0] == runs[k + 1][0] is not None:
-            out[a:b] = [runs[k - 1][0]] * (b - a)
-    return out
+    """Absorb runs shorter than min_run that sit between two runs of the same value (A B A -> A A A), merging as it
+    goes so alternating flickers collapse instead of swapping."""
+    stack: list[list] = []
+    for v in faces:
+        if stack and stack[-1][0] == v:
+            stack[-1][1] += 1
+            continue
+        stack.append([v, 1])
+        while (len(stack) >= 3 and stack[-2][0] is not None and stack[-2][1] < min_run
+               and stack[-3][0] == stack[-1][0] is not None):
+            stack[-3][1] += stack[-2][1] + stack[-1][1]
+            del stack[-2:]
+    return [v for v, n in stack for _ in range(n)]
 
 
 def _lean(pid: str, raw: dict[str, dict], overrides: list, n: int) -> np.ndarray:

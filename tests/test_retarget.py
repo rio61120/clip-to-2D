@@ -256,3 +256,9 @@ def test_a_two_frame_expression_flicker_is_absorbed():
     out = debounce(faces, 4)
     assert out[5:7] == ["sleepy", "sleepy"] and out[12:18] == ["happy"] * 6
     assert out[18:20] == [None, None] and out[20:] == ["neutral"] * 3   # gaps and runs at the edges stay
+
+
+def test_alternating_short_flickers_merge_instead_of_swapping():
+    from clip2d.retarget import debounce
+    faces = ["neutral"] * 6 + ["sleepy"] * 3 + ["neutral"] * 2 + ["sleepy"] * 2 + ["neutral"] * 6
+    assert debounce(faces, 4) == ["neutral"] * 19
