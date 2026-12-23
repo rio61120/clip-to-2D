@@ -149,3 +149,9 @@ test('Tý Lầy is shaved bald: no hair, a shiny scalp', () => {
   assert.ok(!svg.includes('#F2C443'))
   assert.ok(front.includes('id="scalp-shine"'))
 })
+
+test('Tèo wears a real tank top: skin above the neckline, no white band across the neck', () => {
+  const torso = Chibi.render('teo').match(/<g id="torso"[^>]*>([\s\S]*?)<\/g><g id="arm-left"/)[1]
+  assert.ok(torso.includes('id="neck-skin"'))
+  assert.ok(!torso.includes('q57-26 114 0'))   // the old one-piece top edge
+})

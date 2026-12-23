@@ -29,7 +29,7 @@
     teo: {
       name: 'Tèo Trà Đá', skin: '#F6C79E', shoes: '#2F6FD6', eyes: 'dot', teeth: 'rabbit', armFill: '#F6C79E', prop: 'tra-da',
       bottom: () => `<path d="M132 455h126l10 75h-66l-7-20-7 20h-66z" fill="#2BA6A0" stroke="${K}" stroke-width="7"/><g fill="#F7D04A"><circle cx="160" cy="480" r="8"/><circle cx="230" cy="500" r="8"/><circle cx="185" cy="510" r="6"/><circle cx="245" cy="470" r="6"/></g>`,
-      top: (c) => `<path d="M138 335q57-26 114 0q30 70 14 130q-71 18-142 0q-16-60 14-130z" fill="#FFFFFF" stroke="${K}" stroke-width="7"/><path d="M160 340q35 40 70 0" fill="${c.skin}" stroke="${K}" stroke-width="5"/><ellipse cx="195" cy="430" rx="62" ry="38" fill="#F4F0E8"/><circle cx="195" cy="440" r="4" fill="${K}"/>`,
+      top: (c) => `<path id="neck-skin" d="M140 340q55-30 110 0v50h-110z" fill="${c.skin}"/><path d="M138 337q8-5 22-7q35 66 70 0q14 2 22 7q30 70 14 130q-71 18-142 0q-16-60 14-130z" fill="#FFFFFF" stroke="${K}" stroke-width="7"/><ellipse cx="195" cy="430" rx="62" ry="38" fill="#F4F0E8"/><circle cx="195" cy="440" r="4" fill="${K}"/>`,
       hairBack: () => '',
       hairFront: () => `<path d="M80 175q10-95 115-95t115 95q-50-44-115-44t-115 44z" fill="#3A2B35" stroke="${K}" stroke-width="6"/>`,
       accessory: (o) => `<path id="hair-strand" d="${strands[FACES[o.face].s]}" transform="rotate(${sway(o.t)} 196 84)" stroke="#3A2B35" stroke-width="9" fill="none" stroke-linecap="round"/>`,
