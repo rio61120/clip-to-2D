@@ -48,3 +48,15 @@ def test_schema_export_writes_files(tmp_path):
     assert sorted(p.name for p in tmp_path.glob("*.schema.json")) == [
         "cast.schema.json", "clip.schema.json", "params.schema.json", "review.schema.json",
         "shot.schema.json", "track.schema.json"]
+
+
+def test_characters_are_the_chibi_cast_only():
+    from clip2d.schemas import Cast, Puppet
+
+    person = {"id": "P1", "color_lab": [1, 2, 3], "tracklets": {"S01": ["T1"]}, "crop": "c.jpg"}
+    assert Cast.model_validate({"schema_version": 1, "people": [{**person, "character": "na"}]}).people[0].character == "na"
+    for bad in ({**person, "character": "man"}, {**person, "character": "teo", "outfit": "base"}):
+        with pytest.raises(ValidationError):
+            Cast.model_validate({"schema_version": 1, "people": [bad]})
+    with pytest.raises(ValidationError):
+        Puppet.model_validate({"person": "P1", "frames": []})   # character is required

@@ -26,7 +26,7 @@ def setup(tmp_path, final_spans, work_spans=(("red", 1.0), ("blue", 1.0)), shots
         ids[s] = [t.id for t in track.people]
         atomic_write_json(d / "shots" / s / "track.json", track.model_dump())
     atomic_write_json(d / "cast.json", {"schema_version": 1, "people": [
-        {"id": "P1", "outfit": "base", "color_lab": [50, 0, 0], "tracklets": ids, "crop": "c.jpg"}]})
+        {"id": "P1", "character": "teo", "color_lab": [50, 0, 0], "tracklets": ids, "crop": "c.jpg"}]})
     return ws, d
 
 

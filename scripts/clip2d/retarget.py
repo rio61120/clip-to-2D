@@ -1,4 +1,4 @@
-"""Stage 6: tracked people → per-frame Mận puppet parameters (params.json).
+"""Stage 6: tracked people → per-frame chibi puppet parameters (params.json).
 
 Canvas 720×1280. A puppet frame places the rig (600×900 frame, head centre at (300, 290)) with
 translate(x, y) scale(s); arm targets are in that puppet's own rig units.
@@ -22,7 +22,7 @@ from clip2d.workspace import Workspace
 HEAD = (300.0, 290.0)
 RIG_FACE_W = 280.0          # rig units per face-box width (spike)
 SHOULDER = {"l": (221.0, 490.0), "r": (379.0, 490.0)}
-REST = {"l": (166.0, 626.0), "r": (434.0, 626.0)}
+REST = {"l": (171.0, 640.0), "r": (429.0, 640.0)}   # the chibi's hanging hands
 ANCHORS = {"head": (300.0, 250.0), "shoulder_left": (221.0, 490.0), "shoulder_right": (379.0, 490.0),
            "chest": (300.0, 540.0), "belly": (300.0, 590.0)}
 ARM_REACH = 156.0           # two bones of 78
@@ -155,7 +155,6 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
                   baselines: dict[str, dict] | None = None) -> Params:
     n = track.frames
     owner = people_in_shot(cast, track.shot)
-    outfit = {p.id: p.outfit for p in cast.people}
     character = {p.id: p.character for p in cast.people}
     tracklets = [t for t in track.people if t.id in owner]
     cam, extend = shot_camera(track, cast, work_w, work_h)
@@ -251,7 +250,7 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
                                       tilt=round(float(r["tilt"][i]), 2), body=round(float(r["body"][i]), 2), view=view, face=face,
                                       mouth=mouth, blink=bool(e["closed"][i]), roll_eyes=round(float(e["roll"][i]), 3),
                                       arm_l=arms.get("l"), arm_r=arms.get("r"), z=order.index(pid) if pid in order else 0))
-        people.append({"person": pid, "outfit": outfit[pid], "character": character[pid], "frames": frames})
+        people.append({"person": pid, "character": character[pid], "frames": frames})
     return Params(shot=track.shot, frames=n, bg_extend=extend, camera=cam, people=people)
 
 

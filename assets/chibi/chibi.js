@@ -1,5 +1,5 @@
 /* Chibi cast rig ("Hội quán trà đá") for clip-to-2d.
- * Chibi.render(id, opts) draws one character on Mận's 600x900 anchor contract: head centre (300,290),
+ * Chibi.render(id, opts) draws one character on the 600x900 anchor contract: head centre (300,290),
  * neck pivot (300,403), shoulders (221,490)/(379,490), floor y 825. Art is drawn in the approved sketch
  * space (head centre (195,205), feet y 598) and mapped with SK. A pure function of its options. */
 (function (root, factory) {

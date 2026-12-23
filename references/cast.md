@@ -1,8 +1,8 @@
 # Steps 3–4 · Cast and approval
 
-`$C2D cast JOB` matches tracklets across shots by shirt colour (CIELAB, ΔE < 18; two people in the same shot never merge), gives each person a distinct everyday outfit nearest their shirt colour (`base, hoodie, tee, scarf, lab, pajama`), and writes `cast.json`, `cast/P#.jpg` and `cast.png` (crop · Mận in the outfit · shots).
+`$C2D cast JOB` gives each person a character: the most present person (face size × time on screen) is `teo`; the others in descending presence `ty`, `cuong`, `na`, `tu` (cycling past five). It also matches tracklets across shots by shirt colour (CIELAB, ΔE < 18; tracklets that overlap in time inside one shot are never the same person) and writes `cast.json`, `cast/P#.jpg` and `cast.png` (crop · the character · shots).
 
-Check cast.png yourself first: one row per real person, the same person never split, crops showing the right face. Fix `cast.json` by hand when needed (move a tracklet to another person, change an outfit — `pajama` comes with its nightcap).
+Check cast.png yourself first: the right person is Tèo, and the supporting characters fit (a woman as Bé Na or Bà Tư, an older or tougher man as Anh Cường). Change `character` in cast.json when they do not (`teo`, `ty`, `na`, `tu`, `cuong`). Then: one row per real person, the same person never split, crops showing the right face. Fix `cast.json` by hand when needed (move a tracklet to another person).
 
 ## Approval
 

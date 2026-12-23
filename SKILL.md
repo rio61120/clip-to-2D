@@ -1,6 +1,6 @@
 ---
 name: clip-to-2d
-description: Turn a short clip (TikTok, Reels, Shorts link or a video file) into a silent 2D animation where every person becomes Mận (Mèo Que V04), keeping the clip's cuts, timing, head motion, gestures, contacts and expressions. Use for "make this clip into animation", "biến clip này thành hoạt hình", "re-animate this video with Mận". Not for narrated explainers (use smart-content-studio).
+description: Turn a short clip (TikTok, Reels, Shorts link or a video file) into a silent 2D animation where every person becomes a character of the chibi cast (Tèo Trà Đá and friends), keeping the clip's cuts, timing, head motion, gestures, contacts and expressions. Use for "make this clip into animation", "biến clip này thành hoạt hình", "re-animate this video with Tèo". Not for narrated explainers (use smart-content-studio).
 ---
 
 # Clip to 2D
@@ -24,13 +24,17 @@ The machine measures (cuts, faces, hands, bodies, expressions); you judge (who i
 | 0 | Setup | [intake](references/intake.md#setup) | `bash install.sh`, `$C2D doctor --net` | doctor PASS |
 | 1 | Intake: download, work copy, shots | [intake](references/intake.md) | `$C2D new <url-or-file>` | shots look right on the keyframes |
 | 2 | Track people per shot | [track](references/track.md) | `$C2D track JOB` | coverage read; empty shots noted |
-| 3 | Cast: who is who, outfits | [cast](references/cast.md) | `$C2D cast JOB` | cast.png checked by you |
+| 3 | Cast: who is who, which character | [cast](references/cast.md) | `$C2D cast JOB` | cast.png checked by you |
 | 4 | Owner approval | [cast](references/cast.md#approval) | show cast.png + shot list, then `$C2D approve JOB` | owner said yes |
 | 5 | Direct each shot | [direct](references/direct.md) | write `bg.svg` + `shot.json`, `$C2D direct JOB` | PASS (REVIEW only for illustration shots) |
-| 6 | Retarget onto Mận | [retarget](references/retarget.md) | `$C2D retarget JOB` | PASS |
+| 6 | Retarget onto the characters | [retarget](references/retarget.md) | `$C2D retarget JOB` | PASS |
 | 7 | Render | [render](references/render.md) | `$C2D render JOB` | final.mp4 frames match |
 | 8 | Review, finish | [review](references/review.md) | `$C2D review JOB`, watch, `$C2D finish JOB` | critic.md filled, finish PASS |
 
 ## Look
 
-Flat 2D, editable SVG, bright and dressed sets drawn after the layout of the clip's own set (where the window, sofa, door are). Mận keeps the approved V04 rig; never a back view. Each person keeps one outfit across all shots.
+Flat 2D, editable SVG, bright and dressed sets drawn after the layout of the clip's own set (where the window, sofa, door are). Never a back view. Each person keeps one character across all shots.
+
+## Cast ("Hội quán trà đá")
+
+The most present person becomes **Tèo Trà Đá** (main character). The others follow by presence as **Tý Lầy** (troublemaker friend), **Anh Cường** (tough guy / boss), **Bé Na** (girl / crush), **Bà Tư** (landlady / mum).  The owner can change any person's `character` in `cast.json` before approving; see [cast](references/cast.md). Rig: `assets/chibi/chibi.js`, identities in `assets/chibi/CHARACTERS.md`.

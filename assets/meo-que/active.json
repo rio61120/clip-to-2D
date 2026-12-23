@@ -1,9 +1,0 @@
-{
-  "character": "meo-que",
-  "design": "V04",
-  "version": "1.2.0",
-  "library": "character-library",
-  "default_outfit": "base",
-  "hat": false,
-  "master_sha256": "b8ca55b0b981e3e6ef1941f24dd85f67fca559e1f5186a91b482f1b33bdef397"
-}

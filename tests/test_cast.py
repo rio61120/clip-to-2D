@@ -1,4 +1,4 @@
-from clip2d.cast import assign_outfits, match_across_shots, require_approval, run
+from clip2d.cast import match_across_shots, require_approval, run
 from clip2d.intake import run as intake
 from clip2d.jsonio import atomic_write_json, read_json
 from clip2d.result import Result
@@ -6,7 +6,6 @@ from clip2d.workspace import Workspace, approve
 from media import colors
 from test_schemas import track
 
-OUTFITS = {"base": (95, 0, 0), "hoodie": (80, 5, 75), "pajama": (40, 20, -50)}
 
 
 def test_same_shirt_colour_joins_across_cuts():
@@ -21,12 +20,6 @@ def test_different_shirts_stay_apart():
 
 def test_two_people_in_one_shot_never_merge():
     assert len(match_across_shots({"S01": [("T1", (50, 0, 0), 0.3), ("T2", (50, 0, 0), 0.3)]})) == 2
-
-
-def test_outfits_unique_and_nearest():
-    got = assign_outfits({"P1": (90, 0, 2), "P2": (75, 8, 70), "P3": (35, 15, -45)}, OUTFITS)
-    assert got == {"P1": "base", "P2": "hoodie", "P3": "pajama"}
-    assert len(set(assign_outfits({"P1": (90, 0, 0), "P2": (91, 0, 0)}, OUTFITS).values())) == 2
 
 
 def _job_with_tracks(tmp_path):
@@ -62,7 +55,7 @@ def test_retarget_blocked_when_cast_edited_after_approve(tmp_path):
     r = Result("retarget")
     assert require_approval(d, r) is True
     cast = read_json(d / "cast.json")
-    cast["people"][0]["outfit"] = "tee"
+    cast["people"][0]["character"] = "na"
     atomic_write_json(d / "cast.json", cast)
     r = Result("retarget")
     assert require_approval(d, r) is False and r.code == 40 and "approval stale" in r.messages[0]["msg"]
@@ -121,7 +114,7 @@ def test_single_person_clip_is_teo():
     assert assign_characters({"P1": 2.0}) == {"P1": "teo"}
 
 
-def test_cast_run_assigns_one_teo_and_outfits_only_for_man(tmp_path):
+def test_cast_run_assigns_one_teo(tmp_path):
     ws, d = _job_with_tracks(tmp_path)
     run(d, ws, Result("cast"))
     people = read_json(d / "cast.json")["people"]
@@ -134,7 +127,7 @@ def test_character_edit_voids_approval_and_renders_as_written(tmp_path):
     approve(d, None)
     cast = read_json(d / "cast.json")
     for p in cast["people"]:
-        p["character"] = "man"
+        p["character"] = "cuong"
     atomic_write_json(d / "cast.json", cast)
     r = Result("retarget")
     assert require_approval(d, r) is False and "approval stale" in r.messages[0]["msg"]
@@ -144,13 +137,13 @@ def test_character_edit_voids_approval_and_renders_as_written(tmp_path):
 
     sheet = ShotSheet.model_validate({"shot": "S01", "set_id": "x", "background": {"svg": "b.svg", "description": "x"}})
     params = retarget_shot(load(Track, d / "shots/S01/track.json"), sheet, load(Cast, d / "cast.json"), 180, 320)
-    assert [p.character for p in params.people] == ["man"]
+    assert [p.character for p in params.people] == ["cuong"]
 
 
-def test_old_cast_and_params_load_as_man():
+def test_cast_and_params_carry_the_character():
     from clip2d.schemas import Cast, Puppet
 
     old = Cast.model_validate({"schema_version": 1, "people": [
-        {"id": "P1", "outfit": "base", "color_lab": [1, 2, 3], "tracklets": {"S01": ["T1"]}, "crop": "c.jpg"}]})
-    assert old.people[0].character == "man"
-    assert Puppet.model_validate({"person": "P1", "outfit": "base", "frames": []}).character == "man"
+        {"id": "P1", "character": "tu", "color_lab": [1, 2, 3], "tracklets": {"S01": ["T1"]}, "crop": "c.jpg"}]})
+    assert old.people[0].character == "tu"
+    assert Puppet.model_validate({"person": "P1", "character": "na", "frames": []}).character == "na"

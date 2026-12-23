@@ -11,7 +11,7 @@ SHEET = {"shot": "S01", "set_id": "room", "background": {"svg": "shots/S01/bg.sv
 
 def cast_for(*ids):
     return Cast.model_validate({"schema_version": 1, "people": [
-        {"id": f"P{k}", "outfit": o, "color_lab": [50, 0, 0], "tracklets": {"S01": [f"T{k}"]}, "crop": "c.jpg"}
+        {"id": f"P{k}", "character": o, "color_lab": [50, 0, 0], "tracklets": {"S01": [f"T{k}"]}, "crop": "c.jpg"}
         for k, o in zip(range(1, len(ids) + 1), ids)]})
 
 
@@ -21,7 +21,7 @@ def sheet(**extra):
 
 def test_head_lands_on_face_centre():
     t = build_track("S01", frames(20, lambda i: {"faces": [face(0.3, 0.4, w=0.38)], "hands": [], "bodies": []}))
-    p = retarget_shot(t, sheet(), cast_for("base"), 720, 1280)
+    p = retarget_shot(t, sheet(), cast_for("teo"), 720, 1280)
     f = p.people[0].frames[10]
     hx, hy = head_centre(f)
     assert abs(hx - 216) <= 2 and abs(hy - 512) <= 2
@@ -30,7 +30,7 @@ def test_head_lands_on_face_centre():
 
 def test_landscape_source_fits_faces_or_extends():
     t = build_track("S01", frames(20, lambda i: {"faces": [face(0.1, 0.5, w=0.1), face(0.9, 0.5, w=0.1)], "hands": [], "bodies": []}))
-    p = retarget_shot(t, sheet(), cast_for("base", "hoodie"), 1280, 720)
+    p = retarget_shot(t, sheet(), cast_for("teo", "ty"), 1280, 720)
     assert p.bg_extend is True
     for person in p.people:
         hx, _ = head_centre(person.frames[10])
@@ -41,7 +41,7 @@ def test_contact_snaps_hand_to_target_shoulder():
     t = build_track("S01", frames(150, lambda i: {"faces": [face(0.3), face(0.75)], "bodies": [],
                                                  "hands": [hand(0.5, 0.75, wrist=(0.54, 0.75), mid=(0.47, 0.75))]}))
     contact = {"start": 105, "end": 130, "actor": "P2", "hand": "auto", "target": "P1", "part": "shoulder_right"}
-    p = retarget_shot(t, sheet(contacts=[contact]), cast_for("base", "hoodie"), 720, 1280)
+    p = retarget_shot(t, sheet(contacts=[contact]), cast_for("teo", "ty"), 720, 1280)
     a, b = p.people
     for i in range(108, 128):
         fa, fb = a.frames[i], b.frames[i]
@@ -54,7 +54,7 @@ def test_contact_snaps_hand_to_target_shoulder():
 def test_puppet_absent_outside_tracklet():
     t = build_track("S01", frames(120, lambda i: {"faces": [face(0.3)] + ([face(0.7)] if 40 <= i <= 90 else []),
                                                  "hands": [], "bodies": []}))
-    late = retarget_shot(t, sheet(), cast_for("base", "hoodie"), 720, 1280).people[1]
+    late = retarget_shot(t, sheet(), cast_for("teo", "ty"), 720, 1280).people[1]
     assert all(f is None for f in late.frames[:40]) and late.frames[40] is not None and late.frames[100] is None
 
 
@@ -64,10 +64,10 @@ def test_override_beats_signal():
         f["squint"] = 0.8 if i < 40 else 0.3
         return {"faces": [f], "hands": [], "bodies": []}
     t = build_track("S01", frames(120, det))
-    plain = retarget_shot(t, sheet(), cast_for("base"), 720, 1280).people[0]
+    plain = retarget_shot(t, sheet(), cast_for("teo"), 720, 1280).people[0]
     assert plain.frames[20].face == "doubt"
     over = {"person": "P1", "start": 0, "end": 30, "field": "face", "value": "neutral", "reason": "deadpan in the clip"}
-    fixed = retarget_shot(t, sheet(overrides=[over]), cast_for("base"), 720, 1280).people[0]
+    fixed = retarget_shot(t, sheet(overrides=[over]), cast_for("teo"), 720, 1280).people[0]
     assert fixed.frames[20].face == "neutral" and fixed.frames[35].face == "doubt"
 
 
@@ -92,10 +92,10 @@ def test_blocked_without_approval(tmp_path):
 
 def test_extend_override_holds_first_pose_back_to_shot_start():
     t = build_track("S01", frames(120, lambda i: {"faces": [face(0.4)] if i >= 21 else [], "hands": [], "bodies": []}))
-    plain = retarget_shot(t, sheet(), cast_for("base"), 720, 1280).people[0]
+    plain = retarget_shot(t, sheet(), cast_for("teo"), 720, 1280).people[0]
     assert plain.frames[10] is None
     over = {"person": "P1", "start": 0, "end": 20, "field": "extend", "value": "start", "reason": "face too close to detect"}
-    held = retarget_shot(t, sheet(overrides=[over]), cast_for("base"), 720, 1280).people[0]
+    held = retarget_shot(t, sheet(overrides=[over]), cast_for("teo"), 720, 1280).people[0]
     assert held.frames[0] is not None and head_centre(held.frames[0]) == head_centre(held.frames[21])
 
 
@@ -107,7 +107,7 @@ def test_head_stays_on_face_with_lean_and_tilt():
         f["roll"] = 15.0
         return {"faces": [f], "hands": [], "bodies": [{"nose": [0.5, 0.4], "ear_l": None, "ear_r": None,
                 "sh_l": [0.7, 0.62], "sh_r": [0.3, 0.70], "el_l": None, "el_r": None, "wr_l": None, "wr_r": None, "vis": {}}]}
-    f = retarget_shot(build_track("S01", frames(30, det)), sheet(), cast_for("base"), 720, 1280).people[0].frames[15]
+    f = retarget_shot(build_track("S01", frames(30, det)), sheet(), cast_for("teo"), 720, 1280).people[0].frames[15]
     assert f.body != 0 and f.tilt != 0
     hx, hy = drawn_head(f)
     assert abs(hx - 360) <= 2 and abs(hy - 512) <= 2
@@ -122,7 +122,7 @@ def test_contact_lands_with_both_bodies_leaning():
             {"nose": [0.3, 0.4], "ear_l": None, "ear_r": None, "sh_l": [0.45, 0.66], "sh_r": [0.15, 0.62],
              "el_l": None, "el_r": None, "wr_l": None, "wr_r": None, "vis": {}}]}
     contact = {"start": 10, "end": 40, "actor": "P2", "hand": "auto", "target": "P1", "part": "chest"}
-    a, b = retarget_shot(build_track("S01", frames(60, det)), sheet(contacts=[contact]), cast_for("base", "hoodie"), 720, 1280).people
+    a, b = retarget_shot(build_track("S01", frames(60, det)), sheet(contacts=[contact]), cast_for("teo", "ty"), 720, 1280).people
     fa, fb = a.frames[25], b.frames[25]
     assert fa.body != 0
     arm = fb.arm_l or fb.arm_r
@@ -135,7 +135,7 @@ def test_person_with_two_tracklets_is_absent_between_them():
     det = frames(200, lambda i: {"faces": [face(0.30)] if i <= 50 or i >= 120 else [], "hands": [], "bodies": []})
     t = build_track("S01", det)
     cast = Cast.model_validate({"schema_version": 1, "people": [
-        {"id": "P1", "outfit": "base", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T1", "T2"]}, "crop": "c.jpg"}]})
+        {"id": "P1", "character": "teo", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T1", "T2"]}, "crop": "c.jpg"}]})
     f = retarget_shot(t, sheet(), cast, 720, 1280).people[0].frames
     assert f[30] is not None and all(x is None for x in f[51:120]) and f[150] is not None
 
@@ -145,7 +145,7 @@ def test_pose_wrist_drives_the_arm_when_hands_are_missed():
         return {"faces": [face(0.5, 0.3, w=0.2)], "hands": [], "bodies": [
             {"nose": [0.5, 0.3], "ear_l": None, "ear_r": None, "sh_l": [0.6, 0.45], "sh_r": [0.4, 0.45],
              "el_l": [0.68, 0.38], "el_r": None, "wr_l": [0.72, 0.25], "wr_r": None, "vis": {}}]}
-    f = retarget_shot(build_track("S01", frames(30, det)), sheet(), cast_for("base"), 720, 1280).people[0].frames[15]
+    f = retarget_shot(build_track("S01", frames(30, det)), sheet(), cast_for("teo"), 720, 1280).people[0].frames[15]
     assert f.arm_r is not None and f.arm_r.ty < 490   # raised above the shoulder, on the screen-right side
 
 
@@ -155,6 +155,6 @@ def test_face_priority():
         f["smile"] = 0.7 if 20 <= i < 60 else 0.1
         f["up"] = 0.5 if 40 <= i < 60 else 0.12
         return {"faces": [f], "hands": [], "bodies": []}
-    p = retarget_shot(build_track("S01", frames(120, det)), sheet(), cast_for("base"), 720, 1280).people[0].frames
+    p = retarget_shot(build_track("S01", frames(120, det)), sheet(), cast_for("teo"), 720, 1280).people[0].frames
     assert p[30].face == "happy"
     assert p[50].roll_eyes > 0.5 and p[50].face == "doubt"

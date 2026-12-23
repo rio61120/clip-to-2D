@@ -29,9 +29,9 @@ def job(tmp_path, shots=(("S01", 0, 30),), people=True):
                                                  "background": {"svg": f"shots/{s}/bg.svg", "description": "room"}})
         frame = {"x": 100, "y": 200, "s": 0.8, "tilt": 0, "body": 0, "view": "front", "face": "neutral", "mouth": "auto",
                  "blink": False, "roll_eyes": 0, "arm_l": None, "arm_r": None, "z": 0}
-        atomic_write_json(folder / "params.json", {"schema_version": 1, "shot": s, "frames": b - a, "rig": "meo-que-v04",
+        atomic_write_json(folder / "params.json", {"schema_version": 1, "shot": s, "frames": b - a, "rig": "chibi-v1",
                                                    "bg_extend": False, "camera": {"scale": 1, "x": 0, "y": 0},
-                                                   "people": [{"person": "P1", "outfit": "base", "frames": [frame] * (b - a)}] if people else []})
+                                                   "people": [{"person": "P1", "character": "teo", "frames": [frame] * (b - a)}] if people else []})
     return ws, d
 
 
@@ -39,8 +39,9 @@ def test_build_scene_embeds_params_and_background(tmp_path):
     ws, d = job(tmp_path)
     scene = render.build_scene(d, ws, "S01")
     html = (scene / "index.html").read_text()
-    assert 'id="wall"' in html and '"outfit":"base"' in html and 'data-duration="1.0"' in html
-    assert all((scene / f).is_file() for f in ("gsap.min.js", "meo-que.js", "life.js", "puppet.js"))
+    assert 'id="wall"' in html and '"character":"teo"' in html and 'data-duration="1.0"' in html
+    assert all((scene / f).is_file() for f in ("gsap.min.js", "chibi.js", "life.js", "puppet.js"))
+    assert not (scene / "meo-que.js").exists()
 
 
 def test_empty_shot_renders_background_only(tmp_path):
@@ -83,7 +84,9 @@ def test_params_json_cannot_close_the_script_tag(tmp_path):
     ws, d = job(tmp_path)
     p = d / "shots/S01/params.json"
     data = json.loads(p.read_text())
-    data["people"][0]["outfit"] = "</script><b>x"
+    data["people"][0]["person"] = "P1"
+    data["shot"] = "S01"
+    data["people"][0]["frames"][0]["face"] = "</script><b>x"
     p.write_text(json.dumps(data))
     html = (render.build_scene(d, ws, "S01") / "index.html").read_text()
     assert "</script><b>" not in html

@@ -1,6 +1,6 @@
 # Chibi cast · "Hội quán trà đá"
 
-One rig, five characters, all on Mận's anchor contract so clip-to-2d's retargeting, contacts and pivots work unchanged.
+One rig, five characters, all on one anchor contract so clip-to-2d's retargeting, contacts and pivots work unchanged.
 
 | Anchor | Rig units (600×900) |
 |---|---|

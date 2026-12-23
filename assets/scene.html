@@ -1,7 +1,7 @@
 <!doctype html>
 <html><head><meta charset="utf-8">
 <style>body{margin:0;background:#000}#main{position:relative;width:720px;height:1280px;overflow:hidden}#main>svg{position:absolute;inset:0}</style>
-<script src="gsap.min.js"></script><script src="meo-que.js"></script><script src="life.js"></script><script src="chibi.js"></script><script src="puppet.js"></script>
+<script src="gsap.min.js"></script><script src="life.js"></script><script src="chibi.js"></script><script src="puppet.js"></script>
 </head><body>
 <div id="main" data-composition-id="main" data-width="720" data-height="1280" data-start="0" data-duration="{{DURATION}}">
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="1280" viewBox="0 0 720 1280" stroke-linecap="round" stroke-linejoin="round">
@@ -12,7 +12,6 @@
 </svg></div>
 <script>
 const P = {{PARAMS}};
-Puppet.setParts({{PARTS}});
 const FPS = 30, layer = document.getElementById("people");
 const order = P.people.map((p, k) => ({ p, k })).sort((a, b) => ((a.p.frames.find(Boolean) || {}).z || 0) - ((b.p.frames.find(Boolean) || {}).z || 0));
 const groups = order.map(() => layer.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "g")));
@@ -21,7 +20,7 @@ function draw(t) {
   order.forEach(({ p, k }, j) => {
     const f = p.frames[i], g = groups[j];
     if (!f) { g.innerHTML = ""; return; }
-    g.innerHTML = Puppet.frameSvg(f, p.outfit, t, p.character || "man");
+    g.innerHTML = Puppet.frameSvg(f, t, p.character);
     g.setAttribute("transform", Puppet.transform(f, t, k + 3));
   });
 }
