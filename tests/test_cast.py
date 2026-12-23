@@ -55,7 +55,7 @@ def test_retarget_blocked_when_cast_edited_after_approve(tmp_path):
     r = Result("retarget")
     assert require_approval(d, r) is True
     cast = read_json(d / "cast.json")
-    cast["people"][0]["character"] = "na"
+    cast["people"][0]["character"] = "milem"
     atomic_write_json(d / "cast.json", cast)
     r = Result("retarget")
     assert require_approval(d, r) is False and r.code == 40 and "approval stale" in r.messages[0]["msg"]
@@ -103,9 +103,9 @@ def test_tracklet_without_shirt_colour_is_kept_and_flagged(tmp_path):
 def test_characters_by_presence():
     from clip2d.cast import assign_characters
 
-    assert assign_characters({"P1": 1.0, "P2": 5.0, "P3": 3.0}) == {"P2": "teo", "P3": "ty", "P1": "cuong"}
+    assert assign_characters({"P1": 1.0, "P2": 5.0, "P3": 3.0}) == {"P2": "teo", "P3": "beou", "P1": "milem"}
     six = assign_characters({f"P{k}": float(10 - k) for k in range(1, 7)})
-    assert [six[f"P{k}"] for k in range(1, 7)] == ["teo", "ty", "cuong", "na", "tu", "ty"]
+    assert [six[f"P{k}"] for k in range(1, 7)] == ["teo", "beou", "milem", "batam", "ongcoc", "beou"]
 
 
 def test_single_person_clip_is_teo():
@@ -118,7 +118,7 @@ def test_cast_run_assigns_one_teo(tmp_path):
     ws, d = _job_with_tracks(tmp_path)
     run(d, ws, Result("cast"))
     people = read_json(d / "cast.json")["people"]
-    assert sorted(p["character"] for p in people) == ["teo", "ty"]
+    assert sorted(p["character"] for p in people) == ["beou", "teo"]
 
 
 def test_character_edit_voids_approval_and_renders_as_written(tmp_path):
@@ -127,7 +127,7 @@ def test_character_edit_voids_approval_and_renders_as_written(tmp_path):
     approve(d, None)
     cast = read_json(d / "cast.json")
     for p in cast["people"]:
-        p["character"] = "cuong"
+        p["character"] = "ongcoc"
     atomic_write_json(d / "cast.json", cast)
     r = Result("retarget")
     assert require_approval(d, r) is False and "approval stale" in r.messages[0]["msg"]
@@ -137,25 +137,25 @@ def test_character_edit_voids_approval_and_renders_as_written(tmp_path):
 
     sheet = ShotSheet.model_validate({"shot": "S01", "set_id": "x", "background": {"svg": "b.svg", "description": "x"}})
     params = retarget_shot(load(Track, d / "shots/S01/track.json"), sheet, load(Cast, d / "cast.json"), 180, 320)
-    assert [p.character for p in params.people] == ["cuong"]
+    assert [p.character for p in params.people] == ["ongcoc"]
 
 
 def test_cast_and_params_carry_the_character():
     from clip2d.schemas import Cast, Puppet
 
     old = Cast.model_validate({"schema_version": 1, "people": [
-        {"id": "P1", "character": "tu", "color_lab": [1, 2, 3], "tracklets": {"S01": ["T1"]}, "crop": "c.jpg"}]})
-    assert old.people[0].character == "tu"
-    assert Puppet.model_validate({"person": "P1", "character": "na", "frames": []}).character == "na"
+        {"id": "P1", "character": "batam", "color_lab": [1, 2, 3], "tracklets": {"S01": ["T1"]}, "crop": "c.jpg"}]})
+    assert old.people[0].character == "batam"
+    assert Puppet.model_validate({"person": "P1", "character": "milem", "frames": []}).character == "milem"
 
 
 def test_character_portrait_cache_follows_the_rig(tmp_path, monkeypatch):
-    """Changing chibi.js (a new look) must not reuse the old portrait in cast.png."""
+    """Changing the toon art (a new look) must not reuse the old portrait in cast.png."""
     from clip2d import cast as cast_mod
     from clip2d.workspace import Workspace
     ws = Workspace(tmp_path)
-    stale = ws.tools / "cache" / "chibi" / "ty.png"
+    stale = ws.tools / "cache" / "toon" / "beou.png"
     stale.parent.mkdir(parents=True)
     stale.write_bytes(b"old look")
     monkeypatch.setattr(cast_mod.shutil, "which", lambda name: None)   # no renderer: only a cache hit can answer
-    assert cast_mod._chibi_image(ws, "ty") is None
+    assert cast_mod._portrait(ws, "beou") is None

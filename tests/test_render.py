@@ -29,7 +29,7 @@ def job(tmp_path, shots=(("S01", 0, 30),), people=True):
                                                  "background": {"svg": f"shots/{s}/bg.svg", "description": "room"}})
         frame = {"x": 100, "y": 200, "s": 0.8, "tilt": 0, "body": 0, "view": "front", "face": "neutral", "mouth": "auto",
                  "blink": False, "roll_eyes": 0, "arm_l": None, "arm_r": None, "z": 0}
-        atomic_write_json(folder / "params.json", {"schema_version": 1, "shot": s, "frames": b - a, "rig": "chibi-v1",
+        atomic_write_json(folder / "params.json", {"schema_version": 1, "shot": s, "frames": b - a, "rig": "toon-v1",
                                                    "bg_extend": False, "camera": {"scale": 1, "x": 0, "y": 0},
                                                    "people": [{"person": "P1", "character": "teo", "frames": [frame] * (b - a)}] if people else []})
     return ws, d
@@ -40,8 +40,8 @@ def test_build_scene_embeds_params_and_background(tmp_path):
     scene = render.build_scene(d, ws, "S01")
     html = (scene / "index.html").read_text()
     assert 'id="wall"' in html and '"character":"teo"' in html and 'data-duration="1.0"' in html
-    assert all((scene / f).is_file() for f in ("gsap.min.js", "chibi.js", "life.js", "puppet.js"))
-    assert not (scene / "meo-que.js").exists()
+    assert all((scene / f).is_file() for f in ("gsap.min.js", "toon-art.js", "toon.js", "life.js", "puppet.js"))
+    assert not (scene / "chibi.js").exists()
 
 
 def test_empty_shot_renders_background_only(tmp_path):
@@ -112,10 +112,11 @@ def test_background_follows_the_camera(tmp_path):
     assert 'x="-100" y="0" width="1480" height="720" preserveAspectRatio="none"' in html
 
 
-def test_scene_ships_chibi_js(tmp_path):
+def test_scene_ships_the_toon_rig(tmp_path):
     ws, d = job(tmp_path)
     scene = render.build_scene(d, ws, "S01")
-    assert (scene / "chibi.js").is_file() and '<script src="chibi.js">' in (scene / "index.html").read_text()
+    html = (scene / "index.html").read_text()
+    assert (scene / "toon.js").is_file() and html.index('<script src="toon-art.js">') < html.index('<script src="toon.js">')
 
 
 def test_shot_camera_moves_background_props_and_people_together():

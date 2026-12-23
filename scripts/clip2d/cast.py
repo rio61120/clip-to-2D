@@ -1,4 +1,4 @@
-"""Stage 3: who is who across shots, which chibi character each person becomes, and the sheet the owner approves."""
+"""Stage 3: who is who across shots, which toon character each person becomes, and the sheet the owner approves."""
 from __future__ import annotations
 
 import math
@@ -78,8 +78,8 @@ def match_across_shots(shots: dict[str, list[tuple]], max_delta_e: float = MAX_D
     return [[(s, t) for s, t, _, _ in p["members"]] for p in people]
 
 
-SUPPORTING = ("ty", "cuong", "na", "tu")
-CHARACTER_NAMES = {"teo": "Tèo Trà Đá (vai chính)", "ty": "Tý Lầy", "na": "Bé Na", "tu": "Bà Tư", "cuong": "Anh Cường"}
+SUPPORTING = ("beou", "milem", "batam", "ongcoc")
+CHARACTER_NAMES = {"teo": "Tèo (vai chính)", "batam": "Bà Tám", "beou": "Béo Ú", "milem": "Mi Lém", "ongcoc": "Ông Cộc"}
 
 
 def assign_characters(presence: dict[str, float]) -> dict[str, str]:
@@ -105,16 +105,16 @@ def sheet_font(size: int):
     return ImageFont.truetype(str(ASSETS / "fonts" / "Sriracha-Regular.ttf"), size)
 
 
-def _chibi_image(ws: Workspace, cid: str) -> Path | None:
-    rig = ASSETS / "chibi" / "chibi.js"
-    out = ws.tools / "cache" / "chibi" / f"{cid}-{file_sha(rig)[:12]}.png"   # a new look never reuses an old portrait
+def _portrait(ws: Workspace, cid: str) -> Path | None:
+    rig = ASSETS / "toon" / "toon-art.js"
+    out = ws.tools / "cache" / "toon" / f"{cid}-{file_sha(rig)[:12]}.png"   # a new look never reuses an old portrait
     if out.is_file():
         return out
     modules = ws.tools / "hf" / "node_modules"
     if not ((modules / "sharp").is_dir() and shutil.which("node")):
         return None
     out.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["node", str(ASSETS / "chibi" / "sheet.cjs"), str(modules), str(out), "--one", cid], capture_output=True, check=False)
+    subprocess.run(["node", str(ASSETS / "toon" / "sheet.cjs"), str(modules), str(out), "--one", cid], capture_output=True, check=False)
     return out if out.is_file() else None
 
 
@@ -203,7 +203,7 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
                        "tracklets": tracklets, "crop": f"cast/{pid}.jpg"})
     cast = Cast.model_validate({"schema_version": 1, "people": people})
     atomic_write_json(job_dir / "cast.json", cast.model_dump())
-    _sheet(job_dir, cast, {p.character: _chibi_image(ws, p.character) for p in cast.people})
+    _sheet(job_dir, cast, {p.character: _portrait(ws, p.character) for p in cast.people})
     r.outputs.update(people={p.id: {"character": p.character, "shots": sorted(p.tracklets)} for p in cast.people},
                      sheet=str(job_dir / "cast.png"))
     r.info("show cast.png and the shot list to the owner, then run approve")

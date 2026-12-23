@@ -12,7 +12,7 @@ from clip2d.jsonio import read_json
 PERSON = r"^P\d+$"
 SHOT = r"^S\d{2,3}$"
 State = Literal["measured", "interpolated", "missing", "body"]
-Character = Literal["teo", "ty", "na", "tu", "cuong"]   # the chibi cast ("Hội quán trà đá")
+Character = Literal["teo", "batam", "beou", "milem", "ongcoc"]   # the owner's toon cast
 Num = float | None
 Point = tuple[float, float] | None
 
@@ -71,7 +71,7 @@ class FaceSeries(Strict):
     mouth_a: list[Num]; mouth_e: list[Num]; mouth_i: list[Num]; mouth_o: list[Num]; mouth_u: list[Num]
     eye_l: list[Num]; eye_r: list[Num]; pupil_y: list[Num]
     blink: list[Num]; squint: list[Num]; up: list[Num]; brow_down: list[Num]; brow_up: list[Num]
-    smile: list[Num] | None = None   # added with the chibi cast; older tracks lack them
+    smile: list[Num] | None = None   # added later; older tracks lack them
     jaw: list[Num] | None = None
     state: list[State]
 
@@ -236,7 +236,7 @@ class Params(Strict):
     schema_version: Literal[1] = 1
     shot: str = Field(pattern=SHOT)
     frames: int
-    rig: Literal["chibi-v1"] = "chibi-v1"
+    rig: Literal["toon-v1"] = "toon-v1"
     bg_extend: bool = False
     camera: Camera
     camera_path: list[CamKey] | None = None

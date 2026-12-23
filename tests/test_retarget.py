@@ -3,7 +3,9 @@ import math
 import pytest
 
 from clip2d.result import Result
-from clip2d.retarget import ANCHORS, head_centre, retarget_shot, run
+from clip2d.retarget import head_centre, retarget_shot, rig_points, run
+
+ANCHORS = rig_points("teo")["anchors"]
 from clip2d.schemas import Cast, ShotSheet
 from clip2d.tracklets import build_track
 from test_tracklets import face, frames, hand
@@ -32,7 +34,7 @@ def test_head_lands_on_face_centre():
 
 def test_landscape_source_fits_faces_or_extends():
     t = build_track("S01", frames(20, lambda i: {"faces": [face(0.1, 0.5, w=0.1), face(0.9, 0.5, w=0.1)], "hands": [], "bodies": []}))
-    p = retarget_shot(t, sheet(), cast_for("teo", "ty"), 1280, 720)
+    p = retarget_shot(t, sheet(), cast_for("teo", "beou"), 1280, 720)
     assert p.bg_extend is True
     for person in p.people:
         hx, _ = head_centre(person.frames[10])
@@ -43,7 +45,7 @@ def test_contact_snaps_hand_to_target_shoulder():
     t = build_track("S01", frames(150, lambda i: {"faces": [face(0.3), face(0.75)], "bodies": [],
                                                  "hands": [hand(0.5, 0.75, wrist=(0.54, 0.75), mid=(0.47, 0.75))]}))
     contact = {"start": 105, "end": 130, "actor": "P2", "hand": "auto", "target": "P1", "part": "shoulder_right"}
-    p = retarget_shot(t, sheet(contacts=[contact]), cast_for("teo", "ty"), 720, 1280)
+    p = retarget_shot(t, sheet(contacts=[contact]), cast_for("teo", "beou"), 720, 1280)
     a, b = p.people
     for i in range(108, 128):
         fa, fb = a.frames[i], b.frames[i]
@@ -56,7 +58,7 @@ def test_contact_snaps_hand_to_target_shoulder():
 def test_puppet_absent_outside_tracklet():
     t = build_track("S01", frames(120, lambda i: {"faces": [face(0.3)] + ([face(0.7)] if 40 <= i <= 90 else []),
                                                  "hands": [], "bodies": []}))
-    late = retarget_shot(t, sheet(), cast_for("teo", "ty"), 720, 1280).people[1]
+    late = retarget_shot(t, sheet(), cast_for("teo", "beou"), 720, 1280).people[1]
     assert all(f is None for f in late.frames[:40]) and late.frames[40] is not None and late.frames[100] is None
 
 
@@ -124,7 +126,7 @@ def test_contact_lands_with_both_bodies_leaning():
             {"nose": [0.3, 0.4], "ear_l": None, "ear_r": None, "sh_l": [0.45, 0.66], "sh_r": [0.15, 0.62],
              "el_l": None, "el_r": None, "wr_l": None, "wr_r": None, "vis": {}}]}
     contact = {"start": 10, "end": 40, "actor": "P2", "hand": "auto", "target": "P1", "part": "chest"}
-    a, b = retarget_shot(build_track("S01", frames(60, det)), sheet(contacts=[contact]), cast_for("teo", "ty"), 720, 1280).people
+    a, b = retarget_shot(build_track("S01", frames(60, det)), sheet(contacts=[contact]), cast_for("teo", "beou"), 720, 1280).people
     fa, fb = a.frames[25], b.frames[25]
     assert fa.body != 0
     arm = fb.arm_l or fb.arm_r
@@ -177,7 +179,7 @@ def _zoom_out(n=120, start=0):
 def test_anchor_stays_still_while_camera_zooms_out():
     from clip2d.retarget import on_screen
     t = _zoom_out()
-    p = retarget_shot(t, sheet(camera={"anchor": "P1"}), cast_for("teo", "ty"), 720, 1280)
+    p = retarget_shot(t, sheet(camera={"anchor": "P1"}), cast_for("teo", "beou"), 720, 1280)
     path = p.camera_path
     assert path is not None and len(path) == 120 and min(k.k for k in path) >= 1.0 - 1e-6
     assert path[0].k > 1.3 and path[-1].k == pytest.approx(1.0, abs=0.02)   # widest view is the world
@@ -192,7 +194,7 @@ def test_anchor_stays_still_while_camera_zooms_out():
 
 
 def test_no_camera_means_no_path():
-    p = retarget_shot(_zoom_out(), sheet(), cast_for("teo", "ty"), 720, 1280)
+    p = retarget_shot(_zoom_out(), sheet(), cast_for("teo", "beou"), 720, 1280)
     assert p.camera_path is None
 
 
@@ -201,7 +203,7 @@ def test_camera_keeps_moving_where_the_anchor_is_not_detected_yet():
     instead of freezing and then jerking into motion."""
     t = _zoom_out(start=15)
     extend = {"person": "P1", "start": 0, "end": 0, "field": "extend", "value": "start", "reason": "there from frame 0"}
-    path = retarget_shot(t, sheet(camera={"anchor": "P1"}, overrides=[extend]), cast_for("teo", "ty"), 720, 1280).camera_path
+    path = retarget_shot(t, sheet(camera={"anchor": "P1"}, overrides=[extend]), cast_for("teo", "beou"), 720, 1280).camera_path
     k = [c.k for c in path]
     assert k[0] > k[15] + 0.03                       # closer still at the start (15 frames of a 0.0035/frame zoom)
     steps = [k[i] - k[i + 1] for i in range(5, 30)]
@@ -230,7 +232,7 @@ def test_world_view_covers_every_frame_even_when_the_camera_pans_past_the_widest
 
 def test_world_view_without_camera_is_the_canvas():
     from clip2d.retarget import world_view
-    assert world_view(retarget_shot(_zoom_out(), sheet(), cast_for("teo", "ty"), 720, 1280)) == (0, 0, 720, 1280)
+    assert world_view(retarget_shot(_zoom_out(), sheet(), cast_for("teo", "beou"), 720, 1280)) == (0, 0, 720, 1280)
 
 
 def test_short_gap_between_one_persons_tracklets_is_held():
@@ -240,7 +242,7 @@ def test_short_gap_between_one_persons_tracklets_is_held():
     assert len(t.people) == 3
     two = Cast.model_validate({"schema_version": 1, "people": [
         {"id": "P1", "character": "teo", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T1"]}, "crop": "c.jpg"},
-        {"id": "P2", "character": "ty", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T2", "T3"]}, "crop": "c.jpg"}]})
+        {"id": "P2", "character": "beou", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T2", "T3"]}, "crop": "c.jpg"}]})
     b = retarget_shot(t, sheet(), two, 720, 1280).people[1]
     assert all(f is not None for f in b.frames)
 
@@ -250,7 +252,7 @@ def test_long_gap_between_tracklets_stays_empty():
                                                  "hands": [], "bodies": []}))
     two = Cast.model_validate({"schema_version": 1, "people": [
         {"id": "P1", "character": "teo", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T1"]}, "crop": "c.jpg"},
-        {"id": "P2", "character": "ty", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T2", "T3"]}, "crop": "c.jpg"}]})
+        {"id": "P2", "character": "beou", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T2", "T3"]}, "crop": "c.jpg"}]})
     b = retarget_shot(t, sheet(), two, 720, 1280).people[1]
     assert b.frames[70] is None and b.frames[30] is not None and b.frames[120] is not None
 
@@ -271,5 +273,5 @@ def test_alternating_short_flickers_merge_instead_of_swapping():
 
 def test_camera_path_survives_contacts():
     contact = {"start": 40, "end": 60, "actor": "P2", "hand": "auto", "target": "P1", "part": "chest"}
-    p = retarget_shot(_zoom_out(), sheet(camera={"anchor": "P1"}, contacts=[contact]), cast_for("teo", "ty"), 720, 1280)
+    p = retarget_shot(_zoom_out(), sheet(camera={"anchor": "P1"}, contacts=[contact]), cast_for("teo", "beou"), 720, 1280)
     assert p.camera_path is not None

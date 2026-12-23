@@ -17,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "scripts"), str(HERE.parent / "tests")]
 TOL_PX = 4.0  # breath and sway pivot on the head centre, so the head itself stays on the tracked face
 N = 60
-SKIN = (246, 199, 158)  # Tèo's skin #F6C79E, RGB like read_frames
+SKIN = (252, 206, 168)  # Tèo's skin #fccea8, RGB like read_frames
 
 
 def main() -> None:

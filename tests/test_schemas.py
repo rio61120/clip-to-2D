@@ -50,12 +50,12 @@ def test_schema_export_writes_files(tmp_path):
         "shot.schema.json", "track.schema.json"]
 
 
-def test_characters_are_the_chibi_cast_only():
+def test_characters_are_the_toon_cast_only():
     from clip2d.schemas import Cast, Puppet
 
     person = {"id": "P1", "color_lab": [1, 2, 3], "tracklets": {"S01": ["T1"]}, "crop": "c.jpg"}
-    assert Cast.model_validate({"schema_version": 1, "people": [{**person, "character": "na"}]}).people[0].character == "na"
-    for bad in ({**person, "character": "man"}, {**person, "character": "teo", "outfit": "base"}):
+    assert Cast.model_validate({"schema_version": 1, "people": [{**person, "character": "milem"}]}).people[0].character == "milem"
+    for bad in ({**person, "character": "ty"}, {**person, "character": "teo", "outfit": "base"}):
         with pytest.raises(ValidationError):
             Cast.model_validate({"schema_version": 1, "people": [bad]})
     with pytest.raises(ValidationError):

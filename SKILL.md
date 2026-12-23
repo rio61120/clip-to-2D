@@ -1,6 +1,6 @@
 ---
 name: clip-to-2d
-description: Turn a short clip (TikTok, Reels, Shorts link or a video file) into a silent 2D animation where every person becomes a character of the chibi cast (Tèo Trà Đá and friends), keeping the clip's cuts, timing, head motion, gestures, contacts and expressions. Use for "make this clip into animation", "biến clip này thành hoạt hình", "re-animate this video with Tèo". Not for narrated explainers (use smart-content-studio).
+description: Turn a short clip (TikTok, Reels, Shorts link or a video file) into a silent 2D animation where every person becomes one of the owner's five toon characters (Tèo and friends), keeping the clip's cuts, timing, head motion, gestures, contacts and expressions. Use for "make this clip into animation", "biến clip này thành hoạt hình", "re-animate this video with Tèo". Not for narrated explainers (use smart-content-studio).
 ---
 
 # Clip to 2D
@@ -35,9 +35,9 @@ The machine measures (cuts, faces, hands, bodies, expressions); you judge (who i
 
 Flat 2D, editable SVG, bright and dressed sets drawn after the layout of the clip's own set (where the window, sofa, door are). Never a back view. Each person keeps one character across all shots.
 
-## Cast ("Hội quán trà đá")
+## Cast
 
-The most present person becomes **Tèo Trà Đá** (main character). The others follow by presence as **Tý Lầy** (troublemaker friend), **Anh Cường** (tough guy / boss), **Bé Na** (girl / crush), **Bà Tư** (landlady / mum). The owner can change any person's `character` in `cast.json` before approving; see [cast](references/cast.md). Rig: `assets/chibi/chibi.js`, identities in `assets/chibi/CHARACTERS.md`.
+The owner's own drawings: the most present person becomes **Tèo** (main character). The others follow by presence as **Béo Ú** (chubby friend), **Mi Lém** (girl), **Bà Tám** (old lady), **Ông Cộc** (grumpy old man). The owner can change any person's `character` in `cast.json` before approving; see [cast](references/cast.md). Each keeps their drawn pose at rest (Bà Tám's crossed arms, Ông Cộc's cane...) and frees an arm when the clip's hand moves. Rig: `assets/toon/` (sources, `rig.json`, `build.py`, `toon.js`), how it is built in `assets/toon/CHARACTERS.md`.
 
 ## Sound effects
 
