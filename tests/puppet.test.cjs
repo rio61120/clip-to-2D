@@ -6,6 +6,7 @@ const fs = require('fs')
 const A = path.join(__dirname, '..', 'assets')
 global.MeoQue = require(path.join(A, 'meo-que', 'meo-que.js'))
 global.Life = require(path.join(A, 'life.js'))
+global.Chibi = require(path.join(A, 'chibi', 'chibi.js'))
 const Puppet = require(path.join(A, 'puppet.js'))
 Puppet.setParts({
   fist: fs.readFileSync(path.join(A, 'meo-que', 'parts', 'paw-fist.svg'), 'utf8'),
@@ -50,4 +51,34 @@ test('transform places, leans about the head centre and breathes', () => {
 test('redrawn arm keeps the view line width', () => {
   const side = Puppet.frameSvg({ ...base, view: 'left3', arm_l: { tx: 100, ty: 600, hand: 'fist', stretch: 1 } }, 'base', 0)
   assert.match(side, /class="arm-l"[^>]*stroke-width="18"/)
+})
+
+
+test('chibi frame draws the chibi rig', () => {
+  const svg = Puppet.frameSvg(base, 'base', 0, 'ty')
+  assert.ok(svg.includes('data-character="ty"') && svg.includes('width="600" height="900" overflow="visible"'))
+})
+
+test('chibi arm uses two strokes and reaches the target', () => {
+  const svg = Puppet.frameSvg({ ...base, arm_l: { tx: 120, ty: 560, hand: 'fist', stretch: 1 } }, 'base', 0, 'teo')
+  const arms = [...svg.matchAll(/<path class="arm-l" d="M[^"]*?([-\d.]+) ([-\d.]+)"[^>]*stroke-width="([\d.]+)"/g)]
+  assert.strictEqual(arms.length, 2)
+  assert.deepStrictEqual(arms.map((m) => +m[3]), [41, 24])
+  assert.ok(Math.abs(+arms[0][1] - 120) <= 0.5 && Math.abs(+arms[0][2] - 560) <= 0.5)
+  assert.ok(!svg.includes('id="arm-left"'))
+})
+
+test('chibi eye roll uses the roll face', () => {
+  const svg = Puppet.frameSvg({ ...base, view: 'left3', roll_eyes: 1, arm_r: { tx: 500, ty: 600, hand: 'open', stretch: 1 } }, 'base', 0, 'na')
+  assert.ok(svg.includes('data-face="roll"') && !svg.includes('rx="21" ry="27" fill="#fff" stroke="#17161d"'))
+  const arm = svg.match(/<path class="arm-r" d="M(\d+) (\d+)/)
+  assert.deepStrictEqual([+arm[1], +arm[2]], [379, 490])
+})
+
+test('default character is man', () => {
+  assert.ok(!Puppet.frameSvg(base, 'base', 0).includes('data-character'))
+})
+
+test('man maps panic to wow', () => {
+  assert.strictEqual(Puppet.frameSvg({ ...base, face: 'panic' }, 'base', 0), Puppet.frameSvg({ ...base, face: 'wow' }, 'base', 0))
 })
