@@ -41,4 +41,4 @@ The most present person becomes **Tèo Trà Đá** (main character). The others 
 
 ## Sound effects
 
-`assets/sfx/` holds 19 funny CC0 one-shots (boing, slide whistles, rimshot, sad trombone, record scratch, clown horn, bonk, splat, gulp, crickets…), listed with their use in `manifest.json` and credited in `LICENSES.md`. The pipeline does not place them yet: renders stay silent.
+`assets/sfx/` holds 19 funny CC0 one-shots (boing, slide whistles, rimshot, sad trombone, record scratch, clown horn, bonk, splat, gulp, crickets…), listed with their use in `manifest.json` and credited in `LICENSES.md`. They are a library for the owner's own edit only: the pipeline never places them and every render stays silent.
