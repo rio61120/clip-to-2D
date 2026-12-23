@@ -158,9 +158,8 @@ def retarget_cmd(args: argparse.Namespace) -> int:
 
 def _render_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("job_id")
-    g = p.add_mutually_exclusive_group()  # one shot is never assembled, so it has nowhere to put the sound
-    g.add_argument("--shot", help="render one shot only (no assembly)")
-    g.add_argument("--sound", action="store_true", help="put the clip's own sound into final.mp4")
+    p.add_argument("--shot", help="render one shot only (no assembly)")
+    p.add_argument("--clip-sound", choices=["on", "off"], help="keep or leave out the clip's own sound; the job remembers it (on at first)")
 
 
 @command("render", _render_args)
@@ -169,7 +168,7 @@ def render_cmd(args: argparse.Namespace) -> int:
 
     ws, r, d = _job(args, "render")
     if d:
-        render.run(d, ws, r, only=args.shot, sound=args.sound)
+        render.run(d, ws, r, only=args.shot, own_sound=None if args.clip_sound is None else args.clip_sound == "on")
     return r.emit(args.json)
 
 

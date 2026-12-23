@@ -1,13 +1,14 @@
-import json
 import subprocess
 
 import numpy as np
+import pytest
 
-from clip2d import render, review, sfx
+from clip2d import finish, intake, render, review, sound
 from clip2d.jsonio import atomic_write_json, read_json
 from clip2d.result import Result
 from clip2d.schemas import ShotSheet
-from media import colors, frame_count
+from clip2d.workspace import Workspace
+from media import colors, ff, frame_count
 from test_render import job
 from test_review import setup
 
@@ -18,8 +19,17 @@ def place(d, shot, cues):
 
 
 def samples(path):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "1", "-ar", "48000", "-f", "f32le", "-"], capture_output=True, check=True).stdout
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-af", "pan=mono|c0=c0", "-ar", "48000", "-f", "f32le", "-"], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32)
+
+
+def streams(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(path)], capture_output=True, text=True, check=True)
+    return out.stdout.split()
+
+
+def tone(path, seconds, freq=300, layout="stereo"):
+    ff("-f", "lavfi", "-i", f"sine=f={freq}:d={seconds}", "-af", f"volume=10dB,aformat=channel_layouts={layout}", str(path))
 
 
 def two_shots(tmp_path):
@@ -30,36 +40,134 @@ def two_shots(tmp_path):
     return ws, d
 
 
-def test_a_sound_starts_on_its_frame_and_the_video_keeps_its_length(tmp_path):
+def rendered(monkeypatch, d, ws, **kw):
+    """render.run with a stand-in for HyperFrames; returns (result, shots drawn)."""
+    monkeypatch.setattr(render, "require_approval", lambda *_: True)
+    drawn, r = [], Result("render")
+
+    def runner(scene, out, ws_):
+        drawn.append(out.name)
+        colors(out, [("red", {"S01.mp4": 1.0, "S02.mp4": 2.0}[out.name])], size="720x1280")
+
+    render.run(d, ws, r, runner=runner, **kw)
+    return r, drawn
+
+
+# ---------- the clip's own sound ----------
+
+@pytest.mark.parametrize("late", [None, "picture", "sound"])
+def test_the_clips_sound_stays_on_its_picture(tmp_path, late):
+    """White flash and beep at the same moment of the clip, also when one of the two streams starts half a second later."""
+    flash = {"picture": 0.5}.get(late, 1.0)
+    beep = {"sound": 0.5}.get(late, 1.0)
+    ff("-f", "lavfi", "-i", f"color=black:s=180x320:r=30:d=3,drawbox=c=white:t=fill:enable='between(t,{flash},{flash + 0.2})'", "-pix_fmt", "yuv420p", str(tmp_path / "v.mp4"))
+    ff("-f", "lavfi", "-i", f"sine=f=1000:d=3:r=44100,volume='if(between(t,{beep},{beep + 0.2}),1,0)':eval=frame", "-c:a", "aac", str(tmp_path / "a.m4a"))
+    shift = lambda what: ["-itsoffset", "0.5"] if late == what else []
+    src = tmp_path / "clip.mp4"
+    ff(*shift("picture"), "-i", str(tmp_path / "v.mp4"), *shift("sound"), "-i", str(tmp_path / "a.m4a"), "-c", "copy", str(src))
+    ws = Workspace(tmp_path / "ws")
+    _, d = ws.new_job(str(src))
+    intake.run(d, ws, Result("intake"))
+    clip = read_json(d / "clip.json")
+    (d / "media").mkdir()
+    for s in clip["shots"]:   # the "animation" is the clip itself, cut into its shots
+        ff("-i", str(d / "source/work.mp4"), "-vf", f"trim=start_frame={s['start']}:end_frame={s['end']},setpts=PTS-STARTPTS", str(d / f"media/{s['id']}.mp4"))
+    out = render.assemble(d)
+    grey = subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-vf", "scale=1:1,format=gray", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+    seen = next(i for i, v in enumerate(grey) if v > 128) / 30
+    heard = int(np.argmax(np.abs(samples(out)) > 0.03)) / 48000
+    assert seen == pytest.approx(1.0, abs=0.04) and heard == pytest.approx(seen, abs=0.05)
+
+
+@pytest.mark.parametrize("seconds,layout", [(0.5, "mono"), (9.0, "stereo")])
+def test_the_clips_sound_is_as_long_as_the_picture_and_as_loud_as_before(tmp_path, seconds, layout):
+    ws, d = two_shots(tmp_path)
+    tone(d / sound.TRACK, seconds, layout=layout)
+    out = render.assemble(d)
+    x, y = samples(out), samples(d / sound.TRACK)
+    assert frame_count(out) == 90 and abs(len(x) / 48000 - 3.0) < 0.05
+    rms = lambda v: np.sqrt((v[4800:19200] ** 2).mean())
+    assert rms(x) == pytest.approx(rms(y), rel=0.05)
+
+
+def test_the_clips_sound_is_there_without_asking_and_off_is_remembered(tmp_path, monkeypatch):
+    ws, d = job(tmp_path)
+    tone(d / sound.TRACK, 1.0)
+    r, drawn = rendered(monkeypatch, d, ws)
+    assert r.code == 0 and streams(d / "final.mp4") == ["video", "audio"] and drawn == ["S01.mp4"]
+    _, drawn = rendered(monkeypatch, d, ws, own_sound=False)
+    assert streams(d / "final.mp4") == ["video"] and not drawn   # nothing is drawn again
+    rendered(monkeypatch, d, ws)
+    assert streams(d / "final.mp4") == ["video"]
+    rendered(monkeypatch, d, ws, own_sound=True)
+    assert streams(d / "final.mp4") == ["video", "audio"]
+
+
+def test_a_mute_clip_renders_mute_but_a_lost_track_stops(tmp_path, monkeypatch):
+    ws, d = job(tmp_path)
+    (d / "source").mkdir()
+    colors(d / "source/orig.mp4", [("red", 1.0)])
+    assert not sound.extract(d / "source/orig.mp4", d)
+    r, _ = rendered(monkeypatch, d, ws)
+    assert r.code == 0 and streams(d / "final.mp4") == ["video"]
+    tone(d / "source/orig.wav", 1.0)
+    r, _ = rendered(monkeypatch, d, ws)
+    assert r.code == 30 and "rerun intake" in r.messages[0]["msg"]
+
+
+def test_a_restored_job_still_has_the_clips_sound(tmp_path):
+    ws, d = setup(tmp_path, final_spans=(("red", 1.0), ("blue", 1.0)))
+    tone(d / sound.TRACK, 2.0)
+    render.assemble(d)
+    review.run(d, ws, Result("review"))
+    critic = d / "review/critic.md"
+    critic.write_text(critic.read_text().replace(review.UNWATCHED, "watched at real speed: yes"))
+    done, r = Result("finish"), Result("restore")
+    finish.finish(d, ws, done)
+    assert done.code == 0, done.messages
+    finish.restore(d.name, ws, r)
+    assert sound.clip_sound(ws.job_dir(r.outputs["job_id"])).is_file()
+
+
+# ---------- effects ----------
+
+def test_an_effect_starts_on_its_frame_and_the_video_keeps_its_length(tmp_path):
     ws, d = two_shots(tmp_path)
     place(d, "S02", [{"sound": "cartoon-bonk", "at": 15}])   # frame 45 of the video
     out = render.assemble(d)
     x = np.abs(samples(out))
-    first = int(np.argmax(x > 0.02)) / 48000
-    assert frame_count(out) == 90 and abs(first - 1.5) < 0.08 and x[: 48000].max() < 0.005
-    length = float(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=duration", "-of", "csv=p=0", str(out)],
-                                  capture_output=True, text=True).stdout)
-    assert abs(length - 3.0) < 0.05
+    assert frame_count(out) == 90 and abs(len(x) / 48000 - 3.0) < 0.05
+    assert abs(int(np.argmax(x > 0.02)) / 48000 - 1.5) < 0.08 and x[:48000].max() < 0.005
 
 
-def test_many_loud_sounds_at_once_do_not_clip(tmp_path):
+def test_the_clips_sound_dips_under_an_effect_and_comes_back(tmp_path):
     ws, d = two_shots(tmp_path)
-    place(d, "S01", [{"sound": s, "at": 0, "gain": 0} for s in sfx.library()])
-    assert sfx.peak(render.assemble(d)) <= -0.5
+    tone(d / sound.TRACK, 3.0)
+    place(d, "S01", [{"sound": "cartoon-bonk", "at": 15, "gain": 0}])
+    x = samples(render.assemble(d))
+
+    def level(a, b):
+        part = x[int(a * 48000):int(b * 48000)]
+        return abs(np.exp(-2j * np.pi * 300 * np.arange(len(part)) / 48000) @ part) / len(part)
+
+    assert level(0.55, 0.7) < 0.7 * level(0.1, 0.4) and level(2.2, 2.7) == pytest.approx(level(0.1, 0.4), rel=0.1)
 
 
-def test_no_sounds_means_no_track(tmp_path):
+def test_many_loud_effects_over_a_loud_clip_do_not_clip(tmp_path):
     ws, d = two_shots(tmp_path)
-    assert sfx.peak(render.assemble(d)) is None
+    tone(d / sound.TRACK, 3.0)
+    place(d, "S01", [{"sound": s, "at": 0, "gain": 0} for s in sound.library()])
+    assert sound.peak(render.assemble(d)) <= -0.5
 
 
-def test_unknown_sound_and_frame_outside_are_named():
-    sheet = ShotSheet.model_validate({"shot": "S01", "set_id": "a", "background": {"svg": "b.svg", "description": "b"},
-                                      "sfx": [{"sound": "nope", "at": 0, "reason": "x"}, {"sound": "tada", "at": 30, "reason": "x"}]})
-    assert len(sfx.problems(sheet, 30)) == 2
+def test_unknown_effect_and_frame_outside_are_named():
+    base = {"shot": "S01", "set_id": "a", "background": {"svg": "b.svg", "description": "b"}}
+    sheet = ShotSheet.model_validate({**base, "sfx": [{"sound": "nope", "at": 0, "reason": "x"}, {"sound": "tada", "at": 30, "reason": "x"}]})
+    assert len(sound.problems(sheet, 30)) == 2
+    assert ShotSheet.model_validate({**base, "sfx": None}).sfx == []   # sheets written before effects were optional
 
 
-def test_changing_a_sound_does_not_redraw_the_shot(tmp_path):
+def test_changing_an_effect_does_not_redraw_the_shot(tmp_path):
     ws, d = job(tmp_path)
     sig = lambda: (render.build_scene(d, ws, "S01") / ".signature").read_text()
     before = sig()
@@ -67,27 +175,18 @@ def test_changing_a_sound_does_not_redraw_the_shot(tmp_path):
     assert sig() == before
 
 
-def test_review_wants_the_sounds_of_the_sheet_in_the_video(tmp_path):
+# ---------- review ----------
+
+@pytest.mark.parametrize("change", ["effect", "own"])
+def test_review_wants_the_sound_the_job_asks_for(tmp_path, change):
     ws, d = setup(tmp_path, final_spans=(("red", 1.0), ("blue", 1.0)))
-    place(d, "S01", [{"sound": "tada", "at": 3}])
+    place(d, "S01", [{"sound": "tada", "at": 3}]) if change == "effect" else tone(d / sound.TRACK, 2.0)
     r = Result("review")
     review.run(d, ws, r)
-    assert any("run render" in m["msg"] for m in r.messages)
+    assert r.code == 30 and any("run render" in m["msg"] for m in r.messages)
     render.assemble(d)
     r = Result("review")
     review.run(d, ws, r)
-    kinds = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(d / "review/compare.mp4")],
-                                      capture_output=True, text=True).stdout)["streams"]
-    assert r.code < 30 and [s["codec_type"] for s in kinds] == ["video", "audio"]
-    assert read_json(d / "review/report.json")["sfx"][0]["frame"] == 3
-
-
-def test_the_clips_own_sound_dips_under_an_effect(tmp_path):
-    ws, d = two_shots(tmp_path)
-    clip = tmp_path / "orig.mp4"
-    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=f=300:d=2.5", "-af", "volume=10dB", "-c:a", "aac", str(clip)], check=True)
-    place(d, "S02", [{"sound": "tada", "at": 0, "gain": 0}])   # frame 30 of the video
-    x = samples(render.assemble(d, clip))
-    tone = lambda a, b: abs(np.exp(-2j * np.pi * 300 * np.arange(int((b - a) * 48000)) / 48000) @ x[int(a * 48000):int(b * 48000)]) / ((b - a) * 48000)
-    assert tone(0.3, 0.8) > 0.02 and tone(1.3, 1.8) < 0.7 * tone(0.3, 0.8)
-    assert abs(len(x) / 48000 - 3.0) < 0.05 and (d / "media/final.signature").read_text().endswith("clip sound")
+    report = read_json(d / "review/report.json")
+    assert r.code < 30 and streams(d / "review/compare.mp4") == ["video", "audio"]
+    assert report["clip_sound"] is (change == "own") and len(report["sfx"]) == (change == "effect")

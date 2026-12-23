@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from typing import Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from clip2d.jsonio import read_json
 
@@ -195,7 +195,7 @@ class Ambient(Strict):
 
 
 class Sfx(Strict):
-    """One sound of assets/sfx starting on a frame of the shot (references/sound.md)."""
+    """One effect of assets/sfx starting on a frame of the shot (references/sound.md)."""
     sound: str
     at: int = Field(ge=0)
     gain: float = Field(default=-6, ge=-30, le=0)              # dB; every file of the library peaks at -1.5 dBFS
@@ -219,8 +219,13 @@ class ShotSheet(Strict):
     layer_order: list[str] | None = None
     camera: ShotCamera | None = None
     ambient: list[Ambient] | None = None    # None: not decided yet (a warning); []: the set stands still on purpose
-    sfx: list[Sfx] | None = None            # None: not decided yet (a warning); []: silent on purpose
+    sfx: list[Sfx] = []                     # effects over the clip's own sound, only when the owner asks (references/sound.md)
     illustration: bool = False
+
+    @field_validator("sfx", mode="before")
+    @classmethod
+    def _older_sheets(cls, value):
+        return [] if value is None else value
 
 
 # ---------- shots/Sxx/params.json ----------
@@ -327,8 +332,8 @@ class Review(Strict):
     coverage: dict
     missing: list[dict]
     overrides: list[dict]
-    sfx: list[dict] = []         # the sounds in final.mp4, on its own frames
-    clip_sound: bool = False     # the clip's own sound is in it too (render --sound)
+    sfx: list[dict] = []         # the effects in final.mp4, on its own frames
+    clip_sound: bool = False     # the clip's own sound is in it
     audio_peak: float | None = None
     final_sha: str = ""          # finish exports only the video that was reviewed
     illustration_shots: list[str]

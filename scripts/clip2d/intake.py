@@ -5,6 +5,7 @@ import math
 import shutil
 from pathlib import Path
 
+from clip2d import sound
 from clip2d.config import load_config
 from clip2d.cuts import cut_frames, scene_changes
 from clip2d.ffmpeg import count_frames, run as ff
@@ -18,9 +19,10 @@ KEYFRAME_AT = (0.15, 0.5, 0.85)
 
 
 def make_work(src: Path, dst: Path, p: Probe) -> Work:
+    # start_time=0: a picture that starts after the sound keeps that delay, so both count from the same zero
     frames = int(math.floor(p.duration * 30 + 1e-6))
     scale = "scale=-2:1280" if p.height >= p.width else "scale=1280:-2"
-    ff(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src), "-vf", f"fps=30,{scale},setsar=1", "-frames:v", str(frames),
+    ff(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src), "-vf", f"fps=30:start_time=0,{scale},setsar=1", "-frames:v", str(frames),
         "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p", str(dst)], "work copy")
     out = probe(dst)
     return Work(path=dst.name, width=out.width, height=out.height, fps=30, frames=count_frames(dst))
@@ -61,6 +63,9 @@ def run(job_dir: Path, ws: Workspace, r: Result, cookies: Path | None = None) ->
         shutil.copyfile(path, orig)
     p = probe(orig)
     work = make_work(orig, src_dir / "work.mp4", p)
+    has_sound = sound.extract(orig, job_dir)
+    if not has_sound:
+        r.warn("the clip has no sound track: final.mp4 has none of its own either")
     cuts = [c for c in cut_frames(*scene_changes(src_dir / "work.mp4"), video=src_dir / "work.mp4") if 0 < c < work.frames]
     bounds = [0, *cuts, work.frames]
     shots = []
@@ -73,4 +78,4 @@ def run(job_dir: Path, ws: Workspace, r: Result, cookies: Path | None = None) ->
     atomic_write_json(job_dir / "clip.json", clip.model_dump())
     if p.duration > cfg.clip.soft_limit_s:
         r.warn(f"clip is {p.duration:.0f} s, longer than the {cfg.clip.soft_limit_s:.0f} s soft limit: tracking and review take longer")
-    r.outputs.update(frames=work.frames, size=f"{work.width}x{work.height}", shots=[(s.id, s.start, s.end) for s in shots])
+    r.outputs.update(clip_sound=has_sound, frames=work.frames, size=f"{work.width}x{work.height}", shots=[(s.id, s.start, s.end) for s in shots])

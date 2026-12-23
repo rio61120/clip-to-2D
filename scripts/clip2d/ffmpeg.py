@@ -22,9 +22,10 @@ def count_frames(path) -> int:
     return int(out.stdout.decode().strip())
 
 
-def has_audio(path) -> bool:
-    out = run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", str(path)], "audio check")
-    return bool(out.stdout.strip())
+def channels(path) -> int:
+    """Channels of the first sound track, 0 when the file has none."""
+    out = run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=channels", "-of", "csv=p=0", str(path)], "audio check")
+    return int(out.stdout.split()[0].strip(b",")) if out.stdout.strip() else 0
 
 
 def read_frames(path, indices: list[int], width: int, height: int) -> dict:

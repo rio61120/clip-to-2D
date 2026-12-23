@@ -1,6 +1,6 @@
 """Finish: a job's own work goes to .outputs, checked copy by copy, and only then leaves the workspace. Restore opens it again.
 
-The clip, its frames and the crops of real people never leave the workspace: they are deleted with the job."""
+The clip's pictures, its frames and the crops of real people never leave the workspace: they are deleted with the job."""
 from __future__ import annotations
 
 import json
@@ -14,16 +14,17 @@ from clip2d.jsonio import atomic_write_json, file_sha, read_json
 from clip2d.result import Result
 from clip2d.review import UNWATCHED
 from clip2d.schemas import Clip, ShotSheet, load
+from clip2d.sound import TRACK
 from clip2d.workspace import JOB_ID, Workspace
 
 ARCHIVE = "production.zip"
-KEEP = ("final.mp4", "job.json", "clip.json", "cast.json", "review/report.json", "review/critic.md",
+KEEP = ("final.mp4", TRACK, "job.json", "clip.json", "cast.json", "review/report.json", "review/critic.md",
         "shots/*/shot.json", "shots/*/params.json", "shots/*/track.json", "shots/*/*.svg", "shots/*/scene/*")
 # made from the clip, or rebuilt by a command
 DROP = ("source/*", "media/*", "cast/*", "cast.png", "review/compare.mp4", "review/strips/*", "shots/*/keyframes/*",
         "shots/*/detections.json", "shots/*/suggestions.json")
 JUNK = {".DS_Store"}
-SUFFIXES = {".json", ".md", ".svg", ".mp4", ".html", ".js", ".signature", ""}
+SUFFIXES = {".json", ".md", ".svg", ".mp4", ".html", ".js", ".signature", ".flac", ""}
 MAX_FILES, MAX_BYTES = 5000, 2 * 1024**3
 
 
@@ -168,7 +169,6 @@ def restore(source: str, ws: Workspace, r: Result) -> None:
         except (OSError, KeyError, TypeError, ValueError, zipfile.BadZipFile) as exc:
             r.error(f"cannot restore {archive}: {exc}")
             return
-        had_clip_sound = (root / "review/report.json").is_file() and read_json(root / "review/report.json").get("clip_sound")
         shutil.rmtree(root / "review", ignore_errors=True)   # the next render needs its own review
         (root / "media").mkdir()
         job_id = ws.next_id()
@@ -177,7 +177,5 @@ def restore(source: str, ws: Workspace, r: Result) -> None:
         root.rename(ws.job_dir(job_id))
     r.job_id = job_id
     r.outputs.update(job_id=job_id, job_dir=str(ws.job_dir(job_id)), restored_from=manifest["job_id"])
-    if had_clip_sound:
-        r.warn("the export has the clip's own sound; the clip is not in the archive, so the next render cannot put it back")
-    r.info("the clip itself is not in an archive: edit shot.json, then direct, retarget, render, review, finish. "
+    r.info("the clip's pictures are not in an archive (its sound is): edit shot.json, then direct, retarget, render, review, finish. "
            "To track again start a new job from the clip")

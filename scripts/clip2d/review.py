@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from clip2d import sfx
+from clip2d import sound
 from clip2d.cuts import cut_frames, scene_changes
 from clip2d.direct import people_in_shot
 from clip2d.ffmpeg import count_frames, run as ff
@@ -114,12 +114,14 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
         r.warn(f"the picture jumps on frames {', '.join(map(str, jumps))}: a pose or prop pops. In critic.md say why it is meant, "
                "or bridge it (engines/hyperframes/rules/acting-moves.md)")
 
-    sounds, heard = sfx.cues(job_dir), sfx.peak(final)
+    effects, own, heard = sound.cues(job_dir), sound.clip_sound(job_dir), sound.peak(final)
     stamp = job_dir / "media" / "final.signature"
-    if (stamped := stamp.read_text().splitlines() if stamp.is_file() else [sfx.signature([])])[0] != sfx.signature(sounds):
-        r.error("the sounds in shot.json are not the ones in final.mp4: run render")
-    elif sounds and (heard is None or heard < -50):
-        r.error("final.mp4 has sounds in shot.json but none can be heard: run render")
+    if (effects or own or stamp.is_file()) and (not stamp.is_file() or stamp.read_text() != sound.signature(job_dir)):
+        r.error("final.mp4 does not have the sound this job asks for (the clip's own, the effects of shot.json): run render")
+    elif (effects or own) and heard is None:
+        r.error("final.mp4 has no sound track though the job has sound: run render")
+    elif heard is not None and heard < -50:
+        r.review("final.mp4 is as good as silent: right only when the clip itself is")
 
     coverage, missing, overrides, illustration = {}, [], [], []
     for shot in clip.shots:
@@ -178,10 +180,10 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
             _strip(compare, centre, review / "strips" / f"{shot.id}-{kind}-{k}.jpg")
 
     report = Review(frames=frames, cuts=cuts, still_ratio=still, mean_lightness=light, mean_chroma=chroma, dark_ratio=dark, pops=jumps, coverage=coverage, missing=missing,
-                    overrides=overrides, sfx=sounds, clip_sound=len(stamped) > 1, audio_peak=heard, final_sha=file_sha(final), illustration_shots=illustration)
+                    overrides=overrides, sfx=effects, clip_sound=own is not None, audio_peak=heard, final_sha=file_sha(final), illustration_shots=illustration)
     atomic_write_json(review / "report.json", report.model_dump())
     critic = review / "critic.md"
     if not critic.is_file():
         critic.write_text("# Review\n\nChecked by `review`: frame count, cut alignment, still ratio, coverage, missing spans.\n"
                           f"Strips: review/strips/. Compare video: review/compare.mp4.\n\n{UNWATCHED}\n\n## Notes\n", encoding="utf-8")
-    r.outputs.update(frames=frames, still_ratio=still, mean_lightness=light, mean_chroma=chroma, pops=jumps, sounds=len(sounds), clip_sound=len(stamped) > 1, audio_peak=heard, compare=str(compare))
+    r.outputs.update(frames=frames, still_ratio=still, mean_lightness=light, mean_chroma=chroma, pops=jumps, clip_sound=own is not None, effects=len(effects), audio_peak=heard, compare=str(compare))

@@ -1,6 +1,6 @@
 # clip-to-2D
 
-Skill cho Claude Code (và các agent đọc được `SKILL.md`): đưa vào một clip ngắn, nhận lại video hoạt hình 2D. Mỗi người trong clip thành một nhân vật vẽ tay (Tèo, Béo Ú, Mi Lém, Bà Tám, Ông Cộc), giữ nguyên nhịp cắt cảnh, cử chỉ và nét mặt, có hiệu ứng âm thanh vui.
+Skill cho Claude Code (và các agent đọc được `SKILL.md`): đưa vào một clip ngắn, nhận lại video hoạt hình 2D. Mỗi người trong clip thành một nhân vật vẽ tay (Tèo, Béo Ú, Mi Lém, Bà Tám, Ông Cộc), giữ nguyên nhịp cắt cảnh, cử chỉ, nét mặt và **tiếng của clip gốc**.
 
 Đầu ra: MP4 720×1280, 30 fps. Dò chuyển động và dựng video chạy ngay trên máy bạn, không cần API key riêng cho skill. Agent có xem một số khung hình của clip để vẽ bối cảnh và nhận người.
 
@@ -40,7 +40,7 @@ Hoặc đưa đường dẫn một file video. Agent sẽ:
 
 1. Tải clip, tách cảnh, dò chuyển động.
 2. Cho bạn xem ai thành nhân vật nào. **Bạn duyệt rồi nó mới làm tiếp.**
-3. Vẽ lại bối cảnh, dựng hoạt hình, đặt hiệu ứng âm thanh.
+3. Vẽ lại bối cảnh, dựng hoạt hình, gắn tiếng của clip gốc khớp với hình.
 4. Đưa video so sánh cạnh clip gốc để bạn xem.
 5. Xuất vào `.outputs/clip2d/<mã job>/`.
 
@@ -48,8 +48,9 @@ Vài câu hay dùng:
 
 - "Đổi người bên trái thành Bà Tám."
 - "Cho ông Cộc đứng yên, chỉ lẩm bẩm."
-- "Giữ cả tiếng của clip gốc."
-- "Mở lại video hôm qua, bỏ tiếng còi đi."
+- "Bỏ tiếng clip gốc đi."
+- "Thêm hiệu ứng âm thanh vui vào mấy chỗ gật đầu."
+- "Mở lại video hôm qua, cho nhân vật nữ vẫy tay ở cuối."
 
 ## Khi trục trặc
 
@@ -64,6 +65,6 @@ Cập nhật: `git -C .claude/skills/clip-to-2d pull`, rồi chạy lại `insta
 
 ## Bản quyền
 
-- Bạn tự chịu trách nhiệm về quyền đăng bản làm lại từ clip của người khác, nhất là khi giữ tiếng gốc.
-- Hiệu ứng âm thanh là CC0, xem `assets/sfx/LICENSES.md`. Giấy phép của các hướng dẫn chuyển động nằm trong `engines/`.
+- Bạn tự chịu trách nhiệm về quyền đăng bản làm lại từ clip của người khác, gồm cả nhạc và giọng nói trong tiếng gốc. TikTok, YouTube có thể tắt tiếng hoặc đánh bản quyền.
+- Kho hiệu ứng âm thanh kèm theo là CC0, xem `assets/sfx/LICENSES.md`. Giấy phép của các hướng dẫn chuyển động nằm trong `engines/`.
 - Skill và năm nhân vật chưa có giấy phép mở: muốn dùng lại cho việc khác, hãy hỏi chủ repo.

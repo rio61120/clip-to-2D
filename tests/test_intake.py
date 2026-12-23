@@ -43,7 +43,7 @@ def test_intake_writes_clip_json_with_shots(tmp_path):
     r = Result("intake")
     run(d, ws, r)
     clip = read_json(d / "clip.json")
-    assert r.code == 0, r.messages
+    assert r.code == 10 and "no sound track" in r.messages[0]["msg"] and len(r.messages) == 1   # these test clips are mute
     assert [(s["id"], s["start"], s["end"]) for s in clip["shots"]] == [("S01", 0, 30), ("S02", 30, 60)]
     assert all((d / k).is_file() for s in clip["shots"] for k in s["keyframes"]) and len(clip["shots"][0]["keyframes"]) == 3
 

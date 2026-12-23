@@ -8,7 +8,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from clip2d import sfx
+from clip2d import sound
 from clip2d.jsonio import atomic_write_json
 from clip2d.result import Result
 from clip2d.schemas import Cast, Clip, Contact, ShotSheet, Track, load
@@ -272,7 +272,7 @@ def validate(job_dir: Path, r: Result) -> None:
                 if m.on and m.on not in present:
                     r.error(f"{shot.id}: camera {m.kind} on {m.on}, who is not in this shot")
         _check_ambient(shot.id, sheet, job_dir, r)
-        for problem in sfx.problems(sheet, frames):
+        for problem in sound.problems(sheet, frames):
             r.error(f"{shot.id}: {problem}")
         if sheet.layer_order is not None and set(sheet.layer_order) != present:
             r.error(f"{shot.id}: layer_order must list exactly {sorted(present)}")

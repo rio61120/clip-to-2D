@@ -26,7 +26,7 @@ For every shot:
 
    With everyone placed by `stand`, leave the anchor out so the shot is locked off. Use `still` with `camera.settle` otherwise, or the handheld shake still moves them on screen.
 6. **Ambient**: name one or two gentle motions of the set in `ambient` ([ambient world](../engines/hyperframes/rules/ambient-world.md)); `direct` warns until you decide.
-7. **Sound**: leave `sfx` for [step 6b](sound.md), when retarget has printed the beats.
+7. **Sound**: nothing to do, the clip's own sound comes along by itself. `sfx` only when the owner asks for effects, after retarget has printed the beats ([sound](sound.md#sound-effects)).
 8. **Layer order** (optional): back-to-front list of the shot's people; default is smaller faces behind.
 
 A shot with no people gets `illustration: true`: draw the moment as a scene of its own. Rerun `direct` until it returns PASS (a warning you have read and accept is fine).

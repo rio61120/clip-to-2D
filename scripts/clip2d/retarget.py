@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from clip2d import sfx
+from clip2d import sound
 from clip2d.paths import ASSETS
 from clip2d.acting import gestures, mumble, nods, talk, trail, whispers
 from clip2d.camera import camera_moves, CANVAS_H, CANVAS_W, fit_frame, shot_camera  # noqa: F401  (fit_frame re-exported)
@@ -535,6 +535,4 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
                                clip.work.width, clip.work.height, rest)
         atomic_write_json(folder / "params.json", params.model_dump())
         r.outputs[shot.id] = {p.person: sum(f is not None for f in p.frames) for p in params.people}
-        r.outputs[f"{shot.id} beats"] = sfx.beats(params, sheet)
-        if sheet.sfx is None:
-            r.warn(f"{shot.id}: no `sfx` yet: place a few sounds on the beats below (references/sound.md), or [] for a silent shot")
+        r.outputs[f"{shot.id} beats"] = sound.beats(params, sheet)
