@@ -134,3 +134,21 @@ def test_validate_rejects_camera_anchor_not_in_shot(tmp_path):
     r = Result("direct")
     validate(d, r)
     assert r.code == 30 and any("P3" in m["msg"] for m in r.messages)
+
+
+def test_validate_rejects_lean_that_is_not_an_angle(tmp_path):
+    d = _job(tmp_path)
+    scaffold(d)
+    (d / "shots/S01/bg.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><rect width="720" height="1280"/></svg>')
+    sheet = read_json(d / "shots/S01/shot.json")
+    sheet["background"]["description"] = "living room, window left"
+    sheet["overrides"] = [{"person": "P2", "start": 0, "end": 5, "field": "lean", "value": "toward P1", "reason": "leans to whisper"}]
+    atomic_write_json(d / "shots/S01/shot.json", sheet)
+    r = Result("direct")
+    validate(d, r)
+    assert r.code == 30 and any("lean" in m["msg"] for m in r.messages)
+    sheet["overrides"][0]["value"] = "-18"
+    atomic_write_json(d / "shots/S01/shot.json", sheet)
+    r = Result("direct")
+    validate(d, r)
+    assert not any("lean" in m["msg"] for m in r.messages)

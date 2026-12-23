@@ -141,6 +141,13 @@ def _check_svg(path: Path) -> str | None:
     return f"{path.name}: {problem}" if problem else None
 
 
+def _angle(value: str) -> bool:
+    try:
+        return -30 <= float(value) <= 30
+    except ValueError:
+        return False
+
+
 def validate(job_dir: Path, r: Result) -> None:
     clip, cast = load(Clip, job_dir / "clip.json"), load(Cast, job_dir / "cast.json")
     for shot in clip.shots:
@@ -175,6 +182,8 @@ def validate(job_dir: Path, r: Result) -> None:
                     r.error(f"{shot.id}: {name} is not in this shot (present: {sorted(present)})")
             if not 0 <= item.start <= item.end < frames:
                 r.error(f"{shot.id}: frames {item.start}-{item.end} outside 0-{frames - 1}")
+            if getattr(item, "field", None) == "lean" and not _angle(item.value):
+                r.error(f"{shot.id}: lean for {item.person} must be degrees between -30 and 30 (negative leans toward screen-left)")
         if sheet.camera and sheet.camera.anchor and sheet.camera.anchor not in present:
             r.error(f"{shot.id}: camera anchor {sheet.camera.anchor} is not in this shot (present: {sorted(present)})")
         if sheet.layer_order is not None and set(sheet.layer_order) != present:

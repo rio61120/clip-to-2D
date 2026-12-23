@@ -207,3 +207,39 @@ def test_camera_never_shows_outside_the_world():
     p = retarget_shot(_zoom_out(), sheet(camera={"anchor": "P1"}), cast_for("teo", "ty"), 720, 1280)
     for c in p.camera_path:
         assert c.x <= 0.5 and c.y <= 0.5 and c.x + 720 * c.k >= 719.5 and c.y + 1280 * c.k >= 1279.5
+
+
+def _whisper(n=60, b_body=False, roll=0.0):
+    """A faces the camera at x 0.3; B, only a profile face turned to A at x 0.62, body cut off by the frame."""
+    from test_tracklets import body
+
+    def fr(i):
+        b = {**face(0.62, 0.42, w=0.3), "yaw": -1.2, "roll": roll}
+        return {"faces": [face(0.3, 0.42, w=0.34), b], "hands": [], "bodies": [body((0.62, 0.42))] if b_body else []}
+    return build_track("S01", frames(n, fr))
+
+
+def test_faceonly_profile_next_to_someone_leans_in():
+    t = _whisper()
+    p = retarget_shot(t, sheet(), cast_for("teo", "ty"), 720, 1280)
+    a, b = p.people
+    assert b.frames[30].body == pytest.approx(-16, abs=1.5)      # feet swing away, head toward A
+    assert a.frames[30].body == 0
+    hx, hy = head_centre(b.frames[30])
+    assert abs(hx - 0.62 * 720) <= 3 and abs(hy - 0.42 * 1280) <= 3   # the head stays on the face
+
+
+def test_person_with_shoulders_does_not_lean():
+    p = retarget_shot(_whisper(b_body=True), sheet(), cast_for("teo", "ty"), 720, 1280)
+    assert abs(p.people[1].frames[30].body) <= 6
+
+
+def test_lean_override_zero_cancels():
+    o = {"person": "P2", "start": 0, "end": 59, "field": "lean", "value": "0", "reason": "stands upright in the clip"}
+    p = retarget_shot(_whisper(), sheet(overrides=[o]), cast_for("teo", "ty"), 720, 1280)
+    assert abs(p.people[1].frames[30].body) < 0.5
+
+
+def test_profile_roll_is_limited():
+    f = retarget_shot(_whisper(roll=20.0), sheet(), cast_for("teo", "ty"), 720, 1280).people[1].frames[30]
+    assert abs(f.tilt + f.body) <= 8.5

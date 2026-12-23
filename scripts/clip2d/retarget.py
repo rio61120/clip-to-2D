@@ -27,6 +27,12 @@ ANCHORS = {"head": (300.0, 250.0), "shoulder_left": (221.0, 490.0), "shoulder_ri
            "chest": (300.0, 540.0), "belly": (300.0, 590.0)}
 ARM_REACH = 156.0           # two bones of 78
 CONTACT_EASE = 3
+LEAN_DEG = 16.0             # a face-only profile turned to a neighbour leans in by this much (feet swing away)
+LEAN_REACH = 1.6            # ...when the heads are closer than this many mean face widths
+LEAN_YAW = 0.5
+LEAN_EASE = 15              # frames over which a lean comes and goes
+PROFILE_YAW = 0.8           # beyond this the eye line is foreshortened and roll is unreliable
+PROFILE_ROLL = 8.0
 
 
 NECK = (300.0, 403.0)        # the rig tilts its head group about this point
@@ -105,12 +111,16 @@ def _puppet(t: Tracklet, cam: Camera, work_w: int, work_h: int, n: int, baseline
     cx, cy, w, h = (_series(t, k) for k in ("cx", "cy", "w", "h"))
     X, Y = cam.x + cx * work_w * cam.scale, cam.y + cy * work_h * cam.scale
     s = w * work_w * cam.scale / RIG_FACE_W
+    yaw = _series(t, "yaw")
     roll = np.nan_to_num(_series(t, "roll"))
+    roll = np.where(np.abs(np.nan_to_num(yaw)) > PROFILE_YAW, np.clip(roll, -PROFILE_ROLL, PROFILE_ROLL), roll)
     body = np.zeros(n)
+    has_sh = np.zeros(n, bool)
     if t.body is not None:
         for i, (a, b) in enumerate(zip(t.body.sh_l, t.body.sh_r)):
             if a and b:
                 body[i] = float(np.clip(0.5 * math.degrees(math.atan2(a[1] - b[1], a[0] - b[0])), -6, 6))
+                has_sh[i] = True
     e = expressions(t.face.model_dump(), baseline)
     present = np.array([t.first <= i <= t.last for i in range(n)])
     shoulder_y = cy + 0.55 * h
@@ -142,8 +152,8 @@ def _puppet(t: Tracklet, cam: Camera, work_w: int, work_h: int, n: int, baseline
         tx = HEAD[0] + (hx - cx) * work_w * cam.scale / s * 0.62
         ty = SHOULDER[side][1] + np.where(below > 0, below * 0.13, below * 0.5) / s
         arms[side] = {"tx": tx, "ty": ty, "reach": reach, "fist": fist}
-    return {"hx": X, "hy": Y, "s": s, "tilt": np.clip(roll - body, -18, 18), "body": body,
-            "yaw": _series(t, "yaw"), "e": e, "present": present, "arms": arms}
+    return {"hx": X, "hy": Y, "s": s, "tilt": np.clip(roll - body, -18, 18), "body": body, "has_sh": has_sh,
+            "yaw": yaw, "e": e, "present": present, "arms": arms}
 
 
 def _merge(parts: list[dict]) -> dict:
@@ -151,7 +161,7 @@ def _merge(parts: list[dict]) -> dict:
     out = parts[0]
     for part in parts[1:]:
         m = part["present"]
-        for k in ("hx", "hy", "s", "tilt", "body", "yaw"):
+        for k in ("hx", "hy", "s", "tilt", "body", "has_sh", "yaw"):
             out[k] = np.where(m, part[k], out[k])
         for k in out["e"]:
             out["e"][k] = np.where(m, part["e"][k], out["e"][k])
@@ -177,6 +187,28 @@ def _hold(values: np.ndarray, present: np.ndarray) -> np.ndarray:
     return out
 
 
+def _lean(pid: str, raw: dict[str, dict], overrides: list, n: int) -> np.ndarray:
+    """Lean for a person whose shoulders are off-frame or hidden: a profile face turned to a close neighbour is
+    someone leaning in (whispering, nagging, peeking). Negative = head toward screen-left, feet swing right."""
+    r = raw[pid]
+    yaw = _hold(r["yaw"], r["present"])
+    lean = np.zeros(n)
+    for i in range(n):
+        if r["has_sh"][i] or not r["present"][i] or not np.isfinite(yaw[i]) or abs(yaw[i]) < LEAN_YAW:
+            continue
+        facing = -1.0 if yaw[i] < 0 else 1.0
+        for q, o in raw.items():
+            if q == pid or not o["present"][i] or not np.isfinite(o["hx"][i]):
+                continue
+            dx = o["hx"][i] - r["hx"][i]
+            if np.sign(dx) == facing and abs(dx) < LEAN_REACH * RIG_FACE_W * (r["s"][i] + o["s"][i]) / 2:
+                lean[i] = facing * LEAN_DEG
+    for o in overrides:
+        lean[o.start:o.end + 1] = float(o.value)
+    pad = LEAN_EASE // 2
+    return np.convolve(np.pad(lean, pad, mode="edge"), np.ones(LEAN_EASE) / LEAN_EASE, mode="same")[pad:-pad]
+
+
 def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_h: int,
                   baselines: dict[str, dict] | None = None) -> Params:
     n = track.frames
@@ -198,9 +230,14 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
                 present[:on[0]] = True
             if len(on) and o.value in ("end", "both"):
                 present[on[-1] + 1:] = True
-    for pid, r in raw.items():  # hold through long gaps, then smooth positions and arm targets
+    for r in raw.values():  # hold through long gaps, then smooth positions
         for k in ("hx", "hy", "s", "tilt"):
             r[k] = one_euro(_hold(r[k], r["present"]))
+    for pid, r in raw.items():
+        lean = _lean(pid, raw, [o for o in sheet.overrides if o.person == pid and o.field == "lean"], n)
+        r["body"] = r["body"] + lean          # no shoulders where it leans, so the measured lean there is 0
+        r["tilt"] = r["tilt"] - lean          # the head keeps its measured roll
+    for pid, r in raw.items():
         head = [_head_in_rig(t, b) if np.isfinite(t) else HEAD for t, b in zip(r["tilt"], r["body"])]
         r["x"] = r["hx"] - r["s"] * np.array([h[0] for h in head])   # the drawn head lands on the face
         r["y"] = r["hy"] - r["s"] * np.array([h[1] for h in head])
