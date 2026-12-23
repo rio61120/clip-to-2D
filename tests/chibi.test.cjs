@@ -117,3 +117,28 @@ test('arm groups are removable', () => {
   assert.strictEqual(count(svg, '<g'), count(svg, '</g>'))
   assert.ok(!svg.includes('id="arm-left"') && !svg.includes('id="paw-right"') && svg.includes('id="head"'))
 })
+
+test('all five render every face in every view', () => {
+  assert.deepStrictEqual(Chibi.ids, ['teo', 'ty', 'na', 'tu', 'cuong'])
+  for (const id of Chibi.ids) for (const face of FACES) for (const view of ['front', 'left3', 'right3']) {
+    const svg = Chibi.render(id, { face, view })
+    assert.ok(svg.includes(`data-character="${id}"`) && svg.trimEnd().endsWith('</svg>'), `${id} ${face} ${view}`)
+    for (const g of GROUPS) assert.strictEqual(count(svg, `id="${g}"`), 1, `${id} ${face} ${view} ${g}`)
+  }
+})
+
+test('cuong glasses lift for roll', () => {
+  assert.ok(Chibi.render('cuong', { face: 'roll' }).includes('data-glasses="up"'))
+  assert.ok(Chibi.render('cuong').includes('data-glasses="down"'))
+  assert.strictEqual(Chibi.render('cuong', { blink: true }), Chibi.render('cuong'))
+})
+
+test('characters are distinguishable', () => {
+  const fronts = Chibi.ids.map((id) => Chibi.render(id).match(/<g id="hair-front">([\s\S]*?)<\/g><g id="accessory"/)[1])
+  assert.strictEqual(new Set(fronts).size, Chibi.ids.length)
+})
+
+test('rest props of the cast', () => {
+  assert.ok(Chibi.render('tu').includes('data-prop="quat-nan"'))
+  assert.ok(Chibi.render('ty').includes('data-prop="v-sign"'))
+})

@@ -34,6 +34,42 @@
       hairFront: () => `<path d="M80 175q10-95 115-95t115 95q-50-44-115-44t-115 44z" fill="#3A2B35" stroke="${K}" stroke-width="6"/>`,
       accessory: (o) => `<path id="hair-strand" d="${strands[FACES[o.face].s]}" transform="rotate(${sway(o.t)} 196 84)" stroke="#3A2B35" stroke-width="9" fill="none" stroke-linecap="round"/>`,
     },
+    ty: {
+      name: 'Tý Lầy', skin: '#F6C79E', shoes: '#F4F2EC', legColor: '#3E6FB5', eyes: 'sly', teeth: 'fang', armFill: '#F6C79E', prop: 'v-sign',
+      bottom: () => `<path d="M136 450h118l8 80h-58l-9-30-9 30h-58z" fill="#3E6FB5" stroke="${K}" stroke-width="7"/><path d="M160 490h20M215 470h18" stroke="#BFD3EE" stroke-width="6"/>`,
+      top: () => `<path d="M130 335q65-28 130 0l8 125q-73 16-146 0z" fill="#26232B" stroke="${K}" stroke-width="7"/><path d="M165 340q30 30 60 0" fill="none" stroke="#E0B23A" stroke-width="6"/><path d="M175 380l20-20 20 20-20 30z" fill="#F7D04A"/>`,
+      restMouth: () => `<path d="M160 262q40 22 72-10" stroke="${K}" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M216 262l8 12 6-14" fill="#fff" stroke="${K}" stroke-width="3"/>`,
+      hairBack: () => '',
+      hairFront: () => `<path d="M74 190l-6-80 30 26 8-62 34 42 22-66 26 56 34-58 18 64 40-40-2 70 38-10-28 64q-30-60-117-60t-117 56z" fill="#F2C443" stroke="${K}" stroke-width="6"/>`,
+      accessory: () => '',
+    },
+    na: {
+      name: 'Bé Na', skin: '#F8D2B0', shoes: '#E86A9A', eyes: 'big', teeth: 'none', armFill: '#F8D2B0', prop: null,
+      bottom: () => `<path d="M138 440h114l26 100h-166z" fill="#F7D6E4" stroke="${K}" stroke-width="7"/><path d="M150 470h90M146 500h98" stroke="#F0B6CC" stroke-width="5"/>`,
+      top: (c) => `<path d="M140 335q55-24 110 0l4 110h-118z" fill="#FFFFFF" stroke="${K}" stroke-width="7"/><path d="M176 335q19 26 38 0" fill="${c.skin}" stroke="${K}" stroke-width="5"/><path d="M180 360l15 10 15-10-15 10z" fill="#E86A9A" stroke="${K}" stroke-width="4"/>`,
+      restMouth: () => `<path d="M176 262q19 18 38 0" fill="#D9536E" stroke="${K}" stroke-width="5"/>`,
+      hairBack: () => `<path d="M60 220q-30 60 10 120q20 10 30-10q-20-60 0-110zM330 220q30 60-10 120q-20 10-30-10q20-60 0-110z" fill="#4A2E2A" stroke="${K}" stroke-width="6"/>`,
+      hairFront: () => `<path d="M75 200q0-125 120-125t120 125q-20-50-60-58q-20 30-60 34q-40 4-60-30q-30 20-60 54z" fill="#4A2E2A" stroke="${K}" stroke-width="6"/>`,
+      accessory: () => `<path d="M248 100l26-22 6 26 24 4-24 14-8 24-14-20z" fill="#E86A9A" stroke="${K}" stroke-width="5"/>`,
+    },
+    tu: {
+      name: 'Bà Tư', skin: '#F6C79E', shoes: '#8A5A3B', eyes: 'small', teeth: 'none', armFill: '#7FB86B', prop: 'quat-nan',
+      bottom: () => '',
+      top: () => `<path d="M126 335q69-30 138 0l14 205h-166z" fill="#7FB86B" stroke="${K}" stroke-width="7"/><g fill="#F3E36A" stroke="${K}" stroke-width="3"><circle cx="160" cy="380" r="10"/><circle cx="230" cy="420" r="10"/><circle cx="180" cy="470" r="10"/><circle cx="240" cy="500" r="10"/><circle cx="150" cy="510" r="8"/></g>`,
+      restMouth: () => `<path d="M170 278q25-14 50 0" stroke="${K}" stroke-width="7" fill="none" stroke-linecap="round"/>`,
+      hairBack: () => `<circle cx="195" cy="70" r="42" fill="#5C5A66" stroke="${K}" stroke-width="6"/>`,
+      hairFront: () => `<path d="M75 200q0-125 120-125t120 125q-30-40-120-46q-90 6-120 46z" fill="#5C5A66" stroke="${K}" stroke-width="6"/>`,
+      accessory: () => `<g fill="#E8648A" stroke="${K}" stroke-width="4"><rect x="120" y="98" width="30" height="22" rx="10"/><rect x="230" y="98" width="30" height="22" rx="10"/></g>`,
+    },
+    cuong: {
+      name: 'Anh Cường', skin: '#E9B78F', shoes: '#2A2A2A', legColor: '#2F2F38', eyes: 'glasses', teeth: 'none', armFill: '#E6533C', prop: null,
+      bottom: () => `<rect x="142" y="460" width="106" height="78" rx="10" fill="#2F2F38" stroke="${K}" stroke-width="7"/>`,
+      top: (c) => `<path d="M112 335q83-36 166 0q36 80 18 140q-101 26-202 0q-18-60 18-140z" fill="#E6533C" stroke="${K}" stroke-width="7"/><g fill="#F7D04A"><circle cx="140" cy="390" r="12"/><circle cx="250" cy="420" r="12"/><circle cx="190" cy="460" r="12"/></g><path d="M165 340l30 30 30-30" fill="${c.skin}" stroke="${K}" stroke-width="5"/><path d="M160 350q35 50 70 0" fill="none" stroke="#E8B830" stroke-width="10"/>`,
+      restMouth: () => `<path d="M168 272q27-10 54 0" stroke="${K}" stroke-width="7" fill="none" stroke-linecap="round"/>`,
+      hairBack: () => '',
+      hairFront: () => `<path d="M80 160q20-80 115-80t115 80q-50-28-115-28t-115 28z" fill="#2B2229" stroke="${K}" stroke-width="5"/>`,
+      accessory: (o, dx) => `<g transform="translate(${dx} 0)"><path d="M160 252q35-16 70 0" stroke="#2B2229" stroke-width="10" fill="none" stroke-linecap="round"/>${GLASSES_UP.has(o.face) ? `<g data-glasses="up" transform="translate(0 -70)">${SUNGLASSES}</g>` : ''}</g>`,
+    },
   }
 
   // ---------- face (ported from the approved expression sheet) ----------
@@ -92,6 +128,21 @@
     sleepy: { e: 'sleepy', b: 'calm', m: 'drool', s: 'droop', x: ['zzz'] },
   }
   const BLINKABLE = new Set(['neutral', 'doubt', 'panic', 'angry'])
+  const SUNGLASSES = `<path d="M110 196h70q4 34-30 36q-34-2-40-36zM210 196h70q-6 34-40 36q-34-2-30-36z" fill="#1F1C24" stroke="${K}" stroke-width="5"/><path d="M180 202h30" stroke="${K}" stroke-width="6"/><path d="M124 204h18" stroke="#fff" stroke-width="5" opacity=".7"/>`
+  const GLASSES_UP = new Set(['roll', 'panic', 'cry'])
+  const STYLE_EYES = {   // a character's own resting eyes (replace the shared dot eyes)
+    sly: () => `<path d="M120 212q28-18 56 0M214 212q28-18 56 0" stroke="${K}" stroke-width="8" fill="none" stroke-linecap="round"/><ellipse cx="150" cy="214" rx="9" ry="7" fill="${K}"/><ellipse cx="244" cy="214" rx="9" ry="7" fill="${K}"/>`,
+    big: () => `<ellipse cx="148" cy="214" rx="17" ry="23" fill="${K}"/><ellipse cx="242" cy="214" rx="17" ry="23" fill="${K}"/><circle cx="154" cy="205" r="7" fill="#fff"/><circle cx="248" cy="205" r="7" fill="#fff"/><circle cx="143" cy="224" r="3" fill="#fff"/><circle cx="237" cy="224" r="3" fill="#fff"/><path d="M128 194l-10-8M136 188l-6-10M254 188l6-10M262 194l10-8" stroke="${K}" stroke-width="5" stroke-linecap="round"/>`,
+    small: () => `<path d="M126 214q22-10 44 0M220 214q22-10 44 0" stroke="${K}" stroke-width="7" fill="none"/><ellipse cx="148" cy="218" rx="9" ry="10" fill="${K}"/><ellipse cx="242" cy="218" rx="9" ry="10" fill="${K}"/><path d="M112 250q10 14 24 4M254 254q14 10 24-4" stroke="${K}" stroke-width="4" fill="none"/>`,
+  }
+  function eyesOf(c, f, face, blink) {
+    if (c.eyes === 'glasses' && !GLASSES_UP.has(face)) return ['glasses', SUNGLASSES]
+    const closed = blink && BLINKABLE.has(face)
+    const e = closed ? 'closed' : f.e
+    if (e === 'dot' && STYLE_EYES[c.eyes]) return [c.eyes, STYLE_EYES[c.eyes]()]
+    return [e, EYES[e]()]
+  }
+
   const cheeks = `<ellipse cx="116" cy="245" rx="17" ry="9" fill="#FF8F80" opacity=".55"/><ellipse cx="274" cy="245" rx="17" ry="9" fill="#FF8F80" opacity=".55"/>`
   const sway = (t) => +(3 * Math.sin(t * 2 * Math.PI / 1.6)).toFixed(2)
 
@@ -125,7 +176,7 @@
     check('face', o.face)
     check('mouth', o.mouth)
     const f = FACES[o.face]
-    const closed = o.blink && BLINKABLE.has(o.face)
+    const [eyeKind, eyeMarkup] = eyesOf(c, f, o.face, o.blink)
     const dx = { front: 0, left3: -24, right3: 24 }[o.view], hx = Math.round(dx * 0.58)
     const shift = (inner, x) => x ? `<g transform="translate(${x} 0)">${inner}</g>` : inner
     const ear = dx ? `<ellipse cx="${195 - dx * 4.8}" cy="215" rx="16" ry="22" fill="${c.skin}" stroke="${K}" stroke-width="6"/>` : ''
@@ -140,11 +191,11 @@
       `<g id="head" transform="rotate(${o.tilt} 300 403)" data-face="${o.face}"><g transform="${SK}">` +
       `<g id="hair-back">${shift(c.hairBack(o), hx)}</g>` +
       `<g id="face">${ear}<circle cx="195" cy="205" r="122" fill="${f.red ? '#F4A58A' : c.skin}" stroke="${K}" stroke-width="7"/>${shift(f.x && f.x.includes('blush') ? '' : cheeks, dx)}</g>` +
-      `<g id="eyes" data-eyes="${closed ? 'closed' : f.e}">${shift(EYES[closed ? 'closed' : f.e](), dx)}</g>` +
+      `<g id="eyes" data-eyes="${eyeKind}"${c.eyes === 'glasses' && eyeKind === 'glasses' ? ' data-glasses="down"' : ''}>${shift(eyeMarkup, dx)}</g>` +
       `<g id="brows">${shift(`<path d="${BROWS[f.b]}" stroke="${K}" stroke-width="9" fill="none" stroke-linecap="round"/>`, dx)}</g>` +
       `<g id="mouth" data-mouth="${o.mouth}">${shift(o.mouth === 'auto' ? MOUTHS[f.m](c) : VOWELS[o.mouth](c), dx)}</g>` +
       `<g id="hair-front">${shift(c.hairFront(o), hx)}</g>` +
-      `<g id="accessory">${c.accessory(o)}${(f.x || []).map((k) => EXTRAS[k]).join('')}</g>` +
+      `<g id="accessory">${c.accessory(o, dx)}${(f.x || []).map((k) => EXTRAS[k]).join('')}</g>` +
       `</g></g></svg>`
   }
 
