@@ -40,7 +40,7 @@
       top: () => `<path d="M130 335q65-28 130 0l8 125q-73 16-146 0z" fill="#26232B" stroke="${K}" stroke-width="7"/><path d="M165 340q30 30 60 0" fill="none" stroke="#E0B23A" stroke-width="6"/><path d="M175 380l20-20 20 20-20 30z" fill="#F7D04A"/>`,
       restMouth: () => `<path d="M160 262q40 22 72-10" stroke="${K}" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M216 262l8 12 6-14" fill="#fff" stroke="${K}" stroke-width="3"/>`,
       hairBack: () => '',
-      hairFront: () => `<path d="M74 190l-6-80 30 26 8-62 34 42 22-66 26 56 34-58 18 64 40-40-2 70 38-10-28 64q-30-60-117-60t-117 56z" fill="#F2C443" stroke="${K}" stroke-width="6"/>`,
+      hairFront: () => `<path d="M84 165q12-87 111-87t111 87q-46-26-111-26t-111 26z" fill="#E9B48A" opacity="0.45"/><path id="scalp-shine" d="M122 118q24-26 62-32" stroke="#FFFFFF" stroke-width="11" fill="none" stroke-linecap="round" opacity="0.9"/><circle cx="204" cy="88" r="6" fill="#FFFFFF" opacity="0.9"/>`,
       accessory: () => '',
     },
     na: {

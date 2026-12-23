@@ -14,7 +14,7 @@ Art is drawn in the approved sketch space (head centre (195,205), feet y 598) an
 | Id | Name | Role | Identity |
 |---|---|---|---|
 | `teo` | Tèo Trà Đá | main | bowl haircut + one hair strand that acts with the face, rabbit teeth, white tank top, teal floral shorts, blue flip-flops, glass of trà đá |
-| `ty` | Tý Lầy | troublemaker friend | spiky bleached hair, sly half-lid eyes, fang, black tee with gold chain, ripped jeans, V-sign |
+| `ty` | Tý Lầy | troublemaker friend | shaved bald head with a shine, sly half-lid eyes, fang, black tee with gold chain, ripped jeans, V-sign |
 | `na` | Bé Na | crush / girl friend | long brown pigtails + pink bow, big eyes with lashes, white blouse, pink skirt |
 | `tu` | Bà Tư | landlady / mum | bun + pink curlers, small eyes with crow's feet, green floral house clothes, quạt nan |
 | `cuong` | Anh Cường | tough guy / boss | flat-top, sunglasses (pushed up for roll, panic, cry), moustache, red floral shirt, gold chain, big belly |

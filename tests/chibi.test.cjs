@@ -142,3 +142,10 @@ test('rest props of the cast', () => {
   assert.ok(Chibi.render('tu').includes('data-prop="quat-nan"'))
   assert.ok(Chibi.render('ty').includes('data-prop="v-sign"'))
 })
+
+test('Tý Lầy is shaved bald: no hair, a shiny scalp', () => {
+  const svg = Chibi.render('ty')
+  const front = svg.match(/<g id="hair-front">([\s\S]*?)<\/g><g id="accessory"/)[1]
+  assert.ok(!svg.includes('#F2C443'))
+  assert.ok(front.includes('id="scalp-shine"'))
+})

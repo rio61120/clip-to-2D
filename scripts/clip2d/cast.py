@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from clip2d.ffmpeg import read_frames
-from clip2d.jsonio import atomic_write_json
+from clip2d.jsonio import atomic_write_json, file_sha
 from clip2d.paths import ASSETS
 from clip2d.result import Result
 from clip2d.schemas import Cast, Clip, Track, load
@@ -106,7 +106,8 @@ def sheet_font(size: int):
 
 
 def _chibi_image(ws: Workspace, cid: str) -> Path | None:
-    out = ws.tools / "cache" / "chibi" / f"{cid}.png"
+    rig = ASSETS / "chibi" / "chibi.js"
+    out = ws.tools / "cache" / "chibi" / f"{cid}-{file_sha(rig)[:12]}.png"   # a new look never reuses an old portrait
     if out.is_file():
         return out
     modules = ws.tools / "hf" / "node_modules"

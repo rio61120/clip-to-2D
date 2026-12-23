@@ -147,3 +147,15 @@ def test_cast_and_params_carry_the_character():
         {"id": "P1", "character": "tu", "color_lab": [1, 2, 3], "tracklets": {"S01": ["T1"]}, "crop": "c.jpg"}]})
     assert old.people[0].character == "tu"
     assert Puppet.model_validate({"person": "P1", "character": "na", "frames": []}).character == "na"
+
+
+def test_character_portrait_cache_follows_the_rig(tmp_path, monkeypatch):
+    """Changing chibi.js (a new look) must not reuse the old portrait in cast.png."""
+    from clip2d import cast as cast_mod
+    from clip2d.workspace import Workspace
+    ws = Workspace(tmp_path)
+    stale = ws.tools / "cache" / "chibi" / "ty.png"
+    stale.parent.mkdir(parents=True)
+    stale.write_bytes(b"old look")
+    monkeypatch.setattr(cast_mod.shutil, "which", lambda name: None)   # no renderer: only a cache hit can answer
+    assert cast_mod._chibi_image(ws, "ty") is None
