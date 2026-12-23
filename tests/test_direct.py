@@ -6,8 +6,8 @@ from clip2d.tracklets import build_track
 from test_tracklets import face, frames, hand
 
 CAST = Cast.model_validate({"schema_version": 1, "people": [
-    {"id": "P1", "outfit": "base", "color_lab": [50, 0, 0], "tracklets": {"S01": "T1"}, "crop": "cast/P1.jpg"},
-    {"id": "P2", "outfit": "hoodie", "color_lab": [80, 5, 70], "tracklets": {"S01": "T2"}, "crop": "cast/P2.jpg"}]})
+    {"id": "P1", "outfit": "base", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T1"]}, "crop": "cast/P1.jpg"},
+    {"id": "P2", "outfit": "hoodie", "color_lab": [80, 5, 70], "tracklets": {"S01": ["T2"]}, "crop": "cast/P2.jpg"}]})
 
 
 def two_people(hand_at, n=30):

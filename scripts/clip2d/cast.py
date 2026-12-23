@@ -25,13 +25,12 @@ def delta_e(a, b) -> float:
     return math.dist(a, b)
 
 
-def clothing_lab(frame: np.ndarray, face: dict) -> Lab | None:
-    """Mean CIELAB of the shirt: a box 1.3 face-heights below the face centre, 1.4 face-widths wide, 0.9 tall."""
+def _box_lab(frame: np.ndarray, face: dict, below: float, height: float) -> Lab | None:
     import cv2
 
     h, w = frame.shape[:2]
-    cx, cy = face["cx"] * w, (face["cy"] + 1.3 * face["h"]) * h
-    hw, hh = 0.7 * face["w"] * w, 0.45 * face["h"] * h
+    cx, cy = face["cx"] * w, (face["cy"] + below * face["h"]) * h
+    hw, hh = 0.7 * face["w"] * w, height / 2 * face["h"] * h
     x0, x1 = int(max(0, cx - hw)), int(min(w, cx + hw))
     y0, y1 = int(max(0, cy - hh)), int(min(h, cy + hh))
     if x1 - x0 < 2 or y1 - y0 < 2:
@@ -41,24 +40,44 @@ def clothing_lab(frame: np.ndarray, face: dict) -> Lab | None:
     return tuple(round(float(v), 1) for v in lab)
 
 
-def match_across_shots(shots: dict[str, list[tuple[str, Lab, float]]], max_delta_e: float = MAX_DELTA_E) -> list[list[tuple[str, str]]]:
-    people: list[dict] = []
+def clothing_lab(frame: np.ndarray, face: dict) -> Lab | None:
+    """Mean CIELAB of the shirt: a box 1.3 face-heights below the face centre, 1.4 face-widths wide, 0.9 tall;
+    for close-ups whose shirt is cut by the frame, a thinner box just under the chin."""
+    return _box_lab(frame, face, 1.3, 0.9) or _box_lab(frame, face, 0.85, 0.3)
+
+
+AMBIGUOUS_DE = 5.0
+
+
+def match_across_shots(shots: dict[str, list[tuple]], max_delta_e: float = MAX_DELTA_E,
+                       notes: list[str] | None = None) -> list[list[tuple[str, str]]]:
+    """Group tracklets into people by shirt colour. Items are (tracklet, lab, face_w[, first, last]); lab may be None.
+    Tracklets that overlap in time inside one shot are never the same person; a person who leaves and comes
+    back within a shot joins by colour. Close calls are written to `notes` for the agent."""
+    items = []
     for shot in sorted(shots):
-        pairs = sorted((delta_e(lab, p["lab"]), k, j) for k, (_, lab, _) in enumerate(shots[shot]) for j, p in enumerate(people))
-        taken_t, taken_p = set(), set()
-        for d, k, j in pairs:
-            if d < max_delta_e and k not in taken_t and j not in taken_p:
-                tid, lab, _ = shots[shot][k]
-                p = people[j]
-                p["members"].append((shot, tid))
-                p["labs"].append(lab)
-                p["lab"] = tuple(np.mean(p["labs"], axis=0))
-                taken_t.add(k)
-                taken_p.add(j)
-        for k, (tid, lab, _) in enumerate(shots[shot]):
-            if k not in taken_t:
-                people.append({"members": [(shot, tid)], "labs": [lab], "lab": lab})
-    return [p["members"] for p in people]
+        for item in shots[shot]:
+            tid, lab, _w = item[:3]
+            first, last = (item[3], item[4]) if len(item) >= 5 else (0, 10 ** 9)
+            items.append((shot, first, last, tid, lab))
+    items.sort(key=lambda x: (x[0], x[1]))
+    people: list[dict] = []
+    for shot, first, last, tid, lab in items:
+        free = [j for j, p in enumerate(people)
+                if lab is not None and p["lab"] is not None
+                and not any(s == shot and a <= last and first <= b for s, _, a, b in p["members"])]
+        ranked = sorted((delta_e(lab, people[j]["lab"]), j) for j in free)
+        if notes is not None and len(ranked) >= 2 and ranked[0][0] < max_delta_e and ranked[1][0] - ranked[0][0] < AMBIGUOUS_DE:
+            notes.append(f"{shot} {tid}: shirt colour fits P{ranked[0][1] + 1} (ΔE {ranked[0][0]:.0f}) and "
+                         f"P{ranked[1][1] + 1} (ΔE {ranked[1][0]:.0f}) almost equally: check cast.png")
+        if ranked and ranked[0][0] < max_delta_e:
+            p = people[ranked[0][1]]
+            p["members"].append((shot, tid, first, last))
+            p["labs"].append(lab)
+            p["lab"] = tuple(np.mean(p["labs"], axis=0))
+        else:
+            people.append({"members": [(shot, tid, first, last)], "labs": [lab] if lab is not None else [], "lab": lab})
+    return [[(s, t) for s, t, _, _ in p["members"]] for p in people]
 
 
 def assign_outfits(people: dict[str, Lab], colors: dict[str, Lab]) -> dict[str, str]:
@@ -141,7 +160,8 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
             return
         tracks[shot.id] = track = load(Track, path)
         for t in track.people:
-            measured = [i for i, s in enumerate(t.face.state) if s == "measured"]
+            measured = [i for i, s in enumerate(t.face.state) if s == "measured"] or \
+                [i for i, s in enumerate(t.face.state) if s == "body" and t.face.w[i] is not None]  # a back-view person
             if not measured:
                 continue
             sample = [measured[int(k * (len(measured) - 1) / 4)] for k in range(5)] if len(measured) >= 5 else measured
@@ -154,11 +174,19 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
                     labs.append(lab)
             big = max(measured, key=lambda i: t.face.w[i])
             best_crop[(shot.id, t.id)] = (shot.start + big, {k: getattr(t.face, k)[big] for k in ("cx", "cy", "w", "h")})
-            if labs:
-                per_shot.setdefault(shot.id, []).append((t.id, tuple(np.mean(labs, axis=0)), float(np.nanmean([x for x in t.face.w if x]))))
-    groups = match_across_shots(per_shot)
-    labs = {f"P{k}": tuple(np.mean([lab for s, tid in g for (t2, lab, _) in per_shot[s] if t2 == tid], axis=0))
-            for k, g in enumerate(groups, 1)}
+            lab = tuple(np.mean(labs, axis=0)) if labs else None
+            if lab is None:
+                r.review(f"{shot.id} {t.id}: shirt colour not measured (cut off by the frame): it gets its own person, "
+                         "check the identity in cast.png")
+            per_shot.setdefault(shot.id, []).append((t.id, lab, float(np.nanmean([x for x in t.face.w if x])), t.first, t.last))
+    notes: list[str] = []
+    groups = match_across_shots(per_shot, notes=notes)
+    for note in notes:
+        r.review(note)
+    labs = {}
+    for k, g in enumerate(groups, 1):
+        found = [item[1] for s, tid in g for item in per_shot[s] if item[0] == tid and item[1] is not None]
+        labs[f"P{k}"] = tuple(np.mean(found, axis=0)) if found else (50.0, 0.0, 0.0)
     colors = {k: tuple(v) for k, v in read_json(ASSETS / "outfit-colors.json").items()}
     outfits = assign_outfits(labs, colors)
     (job_dir / "cast").mkdir(exist_ok=True)
@@ -172,8 +200,11 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
         from PIL import Image
 
         Image.fromarray(img[y0:y1, x0:x1]).save(job_dir / "cast" / f"{pid}.jpg", quality=90)
+        tracklets: dict[str, list[str]] = {}
+        for s_id, tid in g:
+            tracklets.setdefault(s_id, []).append(tid)
         people.append({"id": pid, "character": "man", "outfit": outfits[pid], "color_lab": [round(v, 1) for v in labs[pid]],
-                       "tracklets": {s: tid for s, tid in g}, "crop": f"cast/{pid}.jpg"})
+                       "tracklets": tracklets, "crop": f"cast/{pid}.jpg"})
     cast = Cast.model_validate({"schema_version": 1, "people": people})
     atomic_write_json(job_dir / "cast.json", cast.model_dump())
     _sheet(job_dir, cast, _outfit_images(ws), colors)

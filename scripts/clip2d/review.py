@@ -98,16 +98,25 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
                     extended.setdefault(o.person, set()).update({"start", "end"} if o.value == "both" else {o.value})
         if (folder / "track.json").is_file():
             track = load(Track, folder / "track.json")
-            coverage[shot.id] = {owner.get(t.id, t.id): t.coverage.model_dump() for t in track.people}
+            coverage[shot.id] = {f"{owner.get(t.id, t.id)}/{t.id}": t.coverage.model_dump() for t in track.people}
+            spans: dict[str, list[tuple[int, int]]] = {}
             for t in track.people:
                 who = owner.get(t.id, t.id)
-                if t.first > 0 and "start" not in extended.get(who, ()):
-                    r.review(f"{who} appears at frame {t.first} of {shot.id}: if they are in the clip from the start "
-                             "(a close-up the detector missed), add an `extend` override with value start")
-                if t.last < track.frames - 1 and "end" not in extended.get(who, ()):
-                    r.review(f"{who} leaves at frame {t.last} of {shot.id}: if they stay in the clip, add an `extend` override with value end")
+                spans.setdefault(who, []).append((t.first, t.last))
                 gaps = _runs([t.first <= i <= t.last and s == "missing" for i, s in enumerate(t.face.state)])
-                missing += [{"shot": shot.id, "person": owner.get(t.id, t.id), "start": a, "end": b} for a, b in gaps]
+                missing += [{"shot": shot.id, "person": who, "start": a, "end": b} for a, b in gaps]
+            for who, sp in spans.items():
+                sp.sort()
+                if sp[0][0] > 0 and "start" not in extended.get(who, ()):
+                    r.review(f"{who} appears at frame {sp[0][0]} of {shot.id}: if they are in the clip from the start "
+                             "(a close-up the detector missed), add an `extend` override with value start")
+                if sp[-1][1] < track.frames - 1 and "end" not in extended.get(who, ()):
+                    r.review(f"{who} leaves at frame {sp[-1][1]} of {shot.id}: if they stay in the clip, add an `extend` override with value end")
+                for (_, a_end), (b_start, _) in zip(sp, sp[1:]):
+                    if b_start > a_end + 1:
+                        missing.append({"shot": shot.id, "person": who, "start": a_end + 1, "end": b_start - 1})
+                        r.review(f"{who} is not drawn from frame {a_end + 1} to {b_start - 1} of {shot.id}: "
+                                 "right if they left the frame; otherwise the detector lost them")
         if (folder / "shot.json").is_file():
             sheet = load(ShotSheet, folder / "shot.json")
             overrides += [{"shot": shot.id, **o.model_dump()} for o in sheet.overrides]

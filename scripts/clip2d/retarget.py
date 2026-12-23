@@ -15,7 +15,7 @@ from clip2d.direct import people_in_shot
 from clip2d.jsonio import atomic_write_json
 from clip2d.result import Result
 from clip2d.schemas import Arm, Camera, Cast, Clip, Params, PuppetFrame, ShotSheet, Track, Tracklet, load
-from clip2d.signals import expressions, one_euro
+from clip2d.signals import baselines, expressions, one_euro
 from clip2d.workspace import Workspace
 
 CANVAS_W, CANVAS_H = 720, 1280
@@ -94,7 +94,7 @@ def _series(t: Tracklet, key: str) -> np.ndarray:
     return np.array([np.nan if v is None else v for v in getattr(t.face, key)], float)
 
 
-def _puppet(t: Tracklet, cam: Camera, work_w: int, work_h: int, n: int) -> dict:
+def _puppet(t: Tracklet, cam: Camera, work_w: int, work_h: int, n: int, baseline: dict | None = None) -> dict:
     """Raw per-frame values for one tracklet (before overrides, smoothing and contacts)."""
     cx, cy, w, h = (_series(t, k) for k in ("cx", "cy", "w", "h"))
     X, Y = cam.x + cx * work_w * cam.scale, cam.y + cy * work_h * cam.scale
@@ -105,7 +105,7 @@ def _puppet(t: Tracklet, cam: Camera, work_w: int, work_h: int, n: int) -> dict:
         for i, (a, b) in enumerate(zip(t.body.sh_l, t.body.sh_r)):
             if a and b:
                 body[i] = float(np.clip(0.5 * math.degrees(math.atan2(a[1] - b[1], a[0] - b[0])), -6, 6))
-    e = expressions(t.face.model_dump())
+    e = expressions(t.face.model_dump(), baseline)
     present = np.array([t.first <= i <= t.last for i in range(n)])
     shoulder_y = cy + 0.55 * h
     if t.body is not None:
@@ -130,6 +130,23 @@ def _puppet(t: Tracklet, cam: Camera, work_w: int, work_h: int, n: int) -> dict:
             "yaw": _series(t, "yaw"), "e": e, "present": present, "arms": arms}
 
 
+def _merge(parts: list[dict]) -> dict:
+    """One person's tracklets in a shot never overlap: take each frame from the tracklet present there."""
+    out = parts[0]
+    for part in parts[1:]:
+        m = part["present"]
+        for k in ("hx", "hy", "s", "tilt", "body", "yaw"):
+            out[k] = np.where(m, part[k], out[k])
+        for k in out["e"]:
+            out["e"][k] = np.where(m, part["e"][k], out["e"][k])
+        for side, arm in part["arms"].items():
+            base = out["arms"].get(side) or {"tx": np.full(len(m), np.nan), "ty": np.full(len(m), np.nan),
+                                             "reach": np.zeros(len(m)), "fist": np.ones(len(m), bool)}
+            out["arms"][side] = {k: np.where(m, arm[k], base[k]) for k in base}
+        out["present"] = out["present"] | m
+    return out
+
+
 def _hold(values: np.ndarray, present: np.ndarray) -> np.ndarray:
     out = values.copy()
     last = np.nan
@@ -144,7 +161,8 @@ def _hold(values: np.ndarray, present: np.ndarray) -> np.ndarray:
     return out
 
 
-def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_h: int) -> Params:
+def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_h: int,
+                  baselines: dict[str, dict] | None = None) -> Params:
     n = track.frames
     owner = people_in_shot(cast, track.shot)
     outfit = {p.id: p.outfit for p in cast.people}
@@ -152,7 +170,11 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
     boxes = [(t.face.cx[i] * work_w, t.face.cy[i] * work_h, t.face.w[i] * work_w, t.face.h[i] * work_h)
              for t in tracklets for i in range(n) if t.face.state[i] == "measured"]
     cam, extend = fit_frame(boxes, work_w, work_h)
-    raw = {owner[t.id]: _puppet(t, cam, work_w, work_h, n) for t in tracklets}
+    parts: dict[str, list[dict]] = {}
+    for t in tracklets:
+        pid = owner[t.id]
+        parts.setdefault(pid, []).append(_puppet(t, cam, work_w, work_h, n, (baselines or {}).get(pid)))
+    raw = {pid: _merge(ps) for pid, ps in parts.items()}
 
     for o in sheet.overrides:  # the agent says the person was there before/after detection caught them
         if o.field == "extend" and o.person in raw:
@@ -246,9 +268,17 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
     if not require_approval(job_dir, r):
         return
     clip, cast = load(Clip, job_dir / "clip.json"), load(Cast, job_dir / "cast.json")
+    tracks = {shot.id: load(Track, job_dir / "shots" / shot.id / "track.json") for shot in clip.shots}
+    faces: dict[str, list[dict]] = {}
+    for shot_id, track in tracks.items():
+        owner = people_in_shot(cast, shot_id)
+        for t in track.people:
+            if t.id in owner:
+                faces.setdefault(owner[t.id], []).append(t.face.model_dump())
+    rest = {pid: baselines(fs) for pid, fs in faces.items()}   # each person's resting face over the whole clip
     for shot in clip.shots:
         folder = job_dir / "shots" / shot.id
-        params = retarget_shot(load(Track, folder / "track.json"), load(ShotSheet, folder / "shot.json"), cast,
-                               clip.work.width, clip.work.height)
+        params = retarget_shot(tracks[shot.id], load(ShotSheet, folder / "shot.json"), cast,
+                               clip.work.width, clip.work.height, rest)
         atomic_write_json(folder / "params.json", params.model_dump())
         r.outputs[shot.id] = {p.person: sum(f is not None for f in p.frames) for p in params.people}

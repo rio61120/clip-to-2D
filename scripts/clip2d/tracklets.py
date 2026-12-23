@@ -39,6 +39,10 @@ class _Person:
             return a["cx"] + (a["cx"] - b["cx"]) * k, a["cy"] + (a["cy"] - b["cy"]) * k
         return a["cx"], a["cy"]
 
+    def alive(self, i: int) -> bool:
+        """A person unseen for more than MAX_GAP frames has left: whoever shows up next is a new tracklet."""
+        return bool(self.seen) and i - self.seen[-1] - 1 <= MAX_GAP
+
     def reach(self, i: int, max_jump: float) -> float:
         return min(0.35, max_jump + 0.01 * (i - self.seen[-1] - 1))
 
@@ -46,7 +50,7 @@ class _Person:
 def _assign(items: list[tuple[float, float]], people: list[_Person], i: int, max_jump: float) -> dict[int, int]:
     """Greedy nearest assignment of item index -> person index, using each person's predicted position."""
     pairs = sorted((_dist(pos, p.predict(i)), k, j) for k, pos in enumerate(items) for j, p in enumerate(people)
-                   if p.seen and _dist(pos, p.predict(i)) < p.reach(i, max_jump))
+                   if p.alive(i) and _dist(pos, p.predict(i)) < p.reach(i, max_jump))
     out, used = {}, set()
     for _, k, j in pairs:
         if k not in out and j not in used:
@@ -119,7 +123,7 @@ def build_track(shot: str, frames: list[dict[str, list[dict[str, Any]]]], max_pe
                     p.body[i] = best
                     bodies.remove(best)
         for p in people:  # a turned-away face continues on its body
-            if p.kind[i] is None and p.seen and bodies:
+            if p.kind[i] is None and p.alive(i) and bodies:
                 pos = p.predict(i)
                 best = min(bodies, key=lambda b: _dist(b["nose"], pos))
                 if _dist(best["nose"], pos) < p.reach(i, max_jump):

@@ -82,3 +82,10 @@ def test_accepts_face_series_with_state_and_none():
     s["up"][9] = None
     e = expressions(s)
     assert len(e["roll"]) == 10
+
+
+def test_baseline_can_come_from_the_whole_clip():
+    s = series(squint=(0, 120, 0.7))          # this shot: squinting all along
+    assert not expressions(s)["doubt"].any()   # its own median hides it
+    clip_rest = {"squint": 0.3, "brow_down": 0.08, "up": 0.12, "open": 0.3, "blink": 0.1}
+    assert expressions(s, baseline=clip_rest)["doubt"].all()

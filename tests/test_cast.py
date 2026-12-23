@@ -74,3 +74,34 @@ def test_sheet_font_has_vietnamese():
     font = sheet_font(20)
     assert font.getname()[0] == "Sriracha"
     assert font.getbbox("ậ")[2] > 0
+
+
+def test_same_person_reentering_joins_in_the_same_shot():
+    blue, red = (40, 10, -40), (50, 60, 40)
+    people = match_across_shots({"S01": [("T1", blue, 0.3, 0, 50), ("T2", red, 0.3, 0, 199), ("T3", blue, 0.3, 120, 199)]})
+    assert sorted(people) == [[("S01", "T1"), ("S01", "T3")], [("S01", "T2")]]
+
+
+def test_overlapping_tracklets_never_join():
+    blue = (40, 10, -40)
+    assert len(match_across_shots({"S01": [("T1", blue, 0.3, 0, 100), ("T2", blue, 0.3, 50, 150)]})) == 2
+
+
+def test_close_colours_are_flagged():
+    notes = []
+    match_across_shots({"S01": [("T1", (40, 0, 0), 0.3, 0, 99), ("T2", (46, 0, 0), 0.3, 0, 99)],
+                        "S02": [("T1", (43, 0, 0), 0.3, 0, 99)]}, notes=notes)
+    assert any("S02 T1" in n for n in notes)
+
+
+def test_tracklet_without_shirt_colour_is_kept_and_flagged(tmp_path):
+    ws, d = _job_with_tracks(tmp_path)
+    t = read_json(d / "shots/S02/track.json")
+    t["people"][0]["face"]["cy"] = [0.85] * 30   # the shirt box falls below the frame
+    t["people"][0]["face"]["h"] = [0.3] * 30
+    atomic_write_json(d / "shots/S02/track.json", t)
+    r = Result("cast")
+    run(d, ws, r)
+    cast = read_json(d / "cast.json")
+    assert any("S02" in p["tracklets"] for p in cast["people"])
+    assert r.code == 20 and any("shirt colour" in m["msg"] for m in r.messages)

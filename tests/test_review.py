@@ -19,11 +19,14 @@ def setup(tmp_path, final_spans, work_spans=(("red", 1.0), ("blue", 1.0)), shots
             colors(d / "media" / f"{s}.mp4", [("gray", (b - a) / 30)], size="720x1280")
     colors(d / "source/work.mp4", list(work_spans), size="720x1280")
     colors(d / "final.mp4", list(final_spans), size="720x1280")
+    ids = {}
     for s, a, b in shots:
         det = frames(b - a, lambda i: {"faces": [] if 10 <= i < 22 else [face(0.5)], "hands": [], "bodies": []})
-        atomic_write_json(d / "shots" / s / "track.json", build_track(s, det).model_dump())
+        track = build_track(s, det)
+        ids[s] = [t.id for t in track.people]
+        atomic_write_json(d / "shots" / s / "track.json", track.model_dump())
     atomic_write_json(d / "cast.json", {"schema_version": 1, "people": [
-        {"id": "P1", "outfit": "base", "color_lab": [50, 0, 0], "tracklets": {s: "T1" for s, _, _ in shots}, "crop": "c.jpg"}]})
+        {"id": "P1", "outfit": "base", "color_lab": [50, 0, 0], "tracklets": ids, "crop": "c.jpg"}]})
     return ws, d
 
 

@@ -42,7 +42,7 @@ def main() -> None:
         path = [(0.45 + 0.12 * math.cos(2 * math.pi * i / N), 0.42 + 0.06 * math.sin(2 * math.pi * i / N)) for i in range(N)]
         track = build_track("S01", [{"faces": [face(x, y, w=0.35)], "hands": [], "bodies": []} for x, y in path])
         cast = Cast.model_validate({"schema_version": 1, "people": [
-            {"id": "P1", "outfit": "base", "color_lab": [50, 0, 0], "tracklets": {"S01": "T1"}, "crop": "c.jpg"}]})
+            {"id": "P1", "outfit": "base", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T1"]}, "crop": "c.jpg"}]})
         folder = d / "shots" / "S01"
         sheet = ShotSheet.model_validate({"shot": "S01", "set_id": "x", "background": {"svg": "shots/S01/bg.svg", "description": "flat"}})
         params = retarget_shot(track, sheet, cast, 720, 1280)

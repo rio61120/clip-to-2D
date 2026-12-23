@@ -58,15 +58,20 @@ def detect(job_dir: Path) -> tuple[list[int], list[Event]]:
     events: list[Event] = []
     for shot in clip.shots:
         track = load(Track, job_dir / "shots" / shot.id / "track.json")
-        order = sorted(track.people, key=lambda t: np.nanmean([x for x in t.face.cx if x is not None]))
-        index = {t.id: k for k, t in enumerate(order)}
+        owner = people_in_shot(cast, shot.id)
+        xs: dict[str, list[float]] = {}
         for t in track.people:
+            if t.id in owner:
+                xs.setdefault(owner[t.id], []).extend(x for x in t.face.cx if x is not None)
+        index = {pid: k for k, pid in enumerate(sorted(xs, key=lambda pid: float(np.mean(xs[pid]))))}
+        for t in track.people:
+            if t.id not in owner:
+                continue
             e = expressions(t.face.model_dump())
             for kind, mask in (("eye_roll", e["roll"] > 0.5), ("squint", e["doubt"])):
-                events += [Event(kind, index[t.id], shot.start + a, shot.start + b) for a, b in _runs(mask)]
-        owner = {v: k for k, v in people_in_shot(cast, shot.id).items()}
+                events += [Event(kind, index[owner[t.id]], shot.start + a, shot.start + b) for a, b in _runs(mask)]
         for c in suggest_contacts(track, cast, shot.id):
-            events.append(Event("contact", index[owner[c.actor]], shot.start + c.start, shot.start + c.end))
+            events.append(Event("contact", index[c.actor], shot.start + c.start, shot.start + c.end))
     return [s.start for s in clip.shots[1:]], events
 
 

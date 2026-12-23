@@ -107,3 +107,12 @@ def test_track_run_reviews_empty_shot_and_caches(tmp_path):
     n = len(calls)
     track.run(d, ws, Result("track"), detector_factory=lambda: Fake())
     assert len(calls) == n, "unchanged shots reuse cached detections"
+
+
+def test_exit_then_entry_makes_a_new_tracklet():
+    """A leaves at frame 50, C walks in at frame 120 nearby: C must not inherit A's tracklet (no frozen ghost)."""
+    det = frames(200, lambda i: {"faces": ([face(0.30)] if i <= 50 else []) + [face(0.75)] + ([face(0.55)] if i >= 120 else []),
+                                 "hands": [], "bodies": []})
+    t = build_track("S01", det)
+    spans = sorted((p.first, p.last) for p in t.people)
+    assert spans == [(0, 50), (0, 199), (120, 199)]

@@ -125,7 +125,7 @@ class Person(Strict):
     character: Literal["man"] = "man"
     outfit: str
     color_lab: tuple[float, float, float]
-    tracklets: dict[str, str]  # shot id -> tracklet id
+    tracklets: dict[str, list[str]]  # shot id -> tracklet ids (a person can leave and come back within a shot)
     crop: str
 
 

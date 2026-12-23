@@ -16,7 +16,7 @@ MIN_CONTACT_FRAMES = 4
 
 def people_in_shot(cast: Cast, shot: str) -> dict[str, str]:
     """tracklet id -> person id for one shot."""
-    return {p.tracklets[shot]: p.id for p in cast.people if shot in p.tracklets}
+    return {tid: p.id for p in cast.people for tid in p.tracklets.get(shot, [])}
 
 
 def _part(hx: float, hy: float, f: dict) -> str | None:

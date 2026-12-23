@@ -11,7 +11,7 @@ SHEET = {"shot": "S01", "set_id": "room", "background": {"svg": "shots/S01/bg.sv
 
 def cast_for(*ids):
     return Cast.model_validate({"schema_version": 1, "people": [
-        {"id": f"P{k}", "outfit": o, "color_lab": [50, 0, 0], "tracklets": {"S01": f"T{k}"}, "crop": "c.jpg"}
+        {"id": f"P{k}", "outfit": o, "color_lab": [50, 0, 0], "tracklets": {"S01": [f"T{k}"]}, "crop": "c.jpg"}
         for k, o in zip(range(1, len(ids) + 1), ids)]})
 
 
@@ -129,3 +129,12 @@ def test_contact_lands_with_both_bodies_leaning():
     tx, ty = to_canvas(fb, (arm.tx, arm.ty))
     ax, ay = to_canvas(fa, ANCHORS["chest"])
     assert abs(tx - ax) <= 6 and abs(ty - ay) <= 6
+
+
+def test_person_with_two_tracklets_is_absent_between_them():
+    det = frames(200, lambda i: {"faces": [face(0.30)] if i <= 50 or i >= 120 else [], "hands": [], "bodies": []})
+    t = build_track("S01", det)
+    cast = Cast.model_validate({"schema_version": 1, "people": [
+        {"id": "P1", "outfit": "base", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T1", "T2"]}, "crop": "c.jpg"}]})
+    f = retarget_shot(t, sheet(), cast, 720, 1280).people[0].frames
+    assert f[30] is not None and all(x is None for x in f[51:120]) and f[150] is not None

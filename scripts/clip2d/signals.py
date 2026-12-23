@@ -81,17 +81,40 @@ def _hysteresis(value: np.ndarray, on: np.ndarray, off: np.ndarray) -> np.ndarra
     return out
 
 
-def expressions(face: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
-    f = {k: np.asarray([np.nan if v is None else v for v in vals], float) for k, vals in face.items() if k != "state"}
+def _arrays(face: dict) -> dict[str, np.ndarray]:
+    return {k: np.asarray([np.nan if v is None else v for v in vals], float) for k, vals in face.items() if k != "state"}
+
+
+def _openness(f: dict[str, np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
+    yaw = np.nan_to_num(f.get("yaw", np.zeros(len(f["up"]))), nan=0.0)
+    profile = np.abs(yaw) > PROFILE_YAW
+    return stabilize_eyes(f["eye_l"], f["eye_r"], yaw), profile
+
+
+def baselines(faces: list[dict]) -> dict[str, float]:
+    """A person's resting face over the whole clip (all their tracklets in all shots)."""
+    parts = [_arrays(f) for f in faces]
+    cat = {k: np.concatenate([p[k] for p in parts]) for k in ("squint", "brow_down", "up", "blink")}
+    opens = [np.where(prof, np.nan, op) for op, prof in (_openness(p) for p in parts)]
+    return {"squint": _base(cat["squint"]), "brow_down": _base(cat["brow_down"]), "up": _base(cat["up"]),
+            "blink": _base(cat["blink"]), "open": _base(np.concatenate(opens))}
+
+
+def expressions(face: dict, baseline: dict[str, float] | None = None) -> dict[str, np.ndarray]:
+    f = _arrays(face)
     n = len(f["up"])
     yaw = np.nan_to_num(f.get("yaw", np.zeros(n)), nan=0.0)
-    profile = np.abs(yaw) > PROFILE_YAW
+    openness, profile = _openness(f)
+    own = baseline or {}
 
-    openness = stabilize_eyes(f["eye_l"], f["eye_r"], yaw)
-    rest = _base(np.where(profile, np.nan, openness))
+    def rest_of(key: str, values: np.ndarray) -> float:
+        v = own.get(key)
+        return float(v) if v is not None and np.isfinite(v) else _base(values)
+
+    rest = rest_of("open", np.where(profile, np.nan, openness))
     blink = f["blink"]
     # Lid geometry is noisy on narrow eyes; a frontal blink needs the blink blendshape to agree.
-    blink_rest = _base(blink)
+    blink_rest = rest_of("blink", blink)
     agrees = blink > (blink_rest if np.isfinite(blink_rest) else 0.1) + BLINK_OVER_REST
     lids = openness < max(0.05, CLOSED_OF_REST * rest) if np.isfinite(rest) else np.zeros(n, bool)
     closed = np.where(profile, blink > 0.55, (lids & agrees) | (blink > 0.55))
@@ -99,10 +122,11 @@ def expressions(face: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
     sleepy = np.where(profile, _smooth(blink, 3) > 0.3, heavy & (_smooth(blink, 3) > (blink_rest if np.isfinite(blink_rest) else 0.1) + 0.1))
     sleepy &= ~closed
 
-    doubt = runs((f["squint"] > _base(f["squint"]) + DOUBT_SQUINT) | (f["brow_down"] > _base(f["brow_down"]) + DOUBT_BROW), DOUBT_MIN_FRAMES)
+    doubt = runs((f["squint"] > rest_of("squint", f["squint"]) + DOUBT_SQUINT)
+                 | (f["brow_down"] > rest_of("brow_down", f["brow_down"]) + DOUBT_BROW), DOUBT_MIN_FRAMES)
 
     up = _median(f["up"], 9)
-    roll = np.clip((up - _base(f["up"]) - (ROLL_OVER_REST - 0.05)) / 0.1, 0, 1)
+    roll = np.clip((up - rest_of("up", f["up"]) - (ROLL_OVER_REST - 0.05)) / 0.1, 0, 1)
     roll = np.where(runs(np.nan_to_num(roll) > 0.5, ROLL_MIN_FRAMES) & ~closed, np.nan_to_num(roll), 0.0)
 
     level = np.where(profile, f["lips"], f["mouth_y"])
