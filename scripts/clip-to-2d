@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Wrapper: run the clip2d CLI from this skill using its dedicated venv.
 set -euo pipefail
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"   # apps started from the Dock lack Homebrew's folder
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BASE="$(dirname "$HERE")"
 case "$BASE" in

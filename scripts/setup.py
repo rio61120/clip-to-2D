@@ -12,7 +12,6 @@ import shutil
 import ssl
 import subprocess
 import sys
-import tomllib
 import urllib.request
 from pathlib import Path
 
@@ -64,6 +63,13 @@ def download(url: str, dest: Path, sha: str, cafile: str | None) -> None:
     dest.write_bytes(data)
 
 
+def usable(python: str) -> bool:
+    try:
+        return subprocess.run([python, "-c", "import sys, pip; sys.exit(sys.version_info < (3, 11))"], capture_output=True).returncode == 0
+    except OSError:
+        return False
+
+
 def main() -> None:
     ws = workspace()
     tools = ws / "tools"
@@ -75,22 +81,30 @@ def main() -> None:
         env.update(SSL_CERT_FILE=cafile, PIP_CERT=cafile, npm_config_cafile=cafile, NODE_EXTRA_CA_CERTS=cafile)
 
     venv = tools / "venv"
-    if not (venv / "bin/python").exists():
+    python = str(venv / "bin/python")
+    if not usable(python):   # none yet, or a broken one: an interrupted install, a removed Python
+        shutil.rmtree(venv, ignore_errors=True)
         subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
-    deps = tomllib.loads((SKILL / "pyproject.toml").read_text())["project"]["dependencies"]
-    subprocess.run([str(venv / "bin/python"), "-m", "pip", "install", "-q", *deps], check=True, env=env)
+    pip = [python, "-m", "pip", "install", "-q", "--disable-pip-version-check"]
+    print("1/3 Python packages (about 330 MB on disk)...", flush=True)
+    subprocess.run([*pip, "-r", str(SKILL / "requirements.lock")], check=True, env=env)
+    subprocess.run([*pip, "--upgrade", "yt-dlp"], check=True, env=env)
 
-    if not shutil.which("npm"):
-        sys.exit("npm not found: install Node.js 22+")
+    print("2/3 HyperFrames...", flush=True)
     hf = tools / "hf"
     hf.mkdir(exist_ok=True)
-    shutil.copyfile(SKILL / "package.json", hf / "package.json")
-    subprocess.run(["npm", "install", "--no-audit", "--no-fund", "--silent"], cwd=hf, check=True, env=env)
+    for name in ("package.json", "package-lock.json"):
+        shutil.copyfile(SKILL / name, hf / name)
+    subprocess.run(["npm", "ci", "--no-audit", "--no-fund", "--loglevel=error"], cwd=hf, check=True, env=env)
 
+    print("3/3 Tracking models (20 MB)...", flush=True)
     for name, spec in models.items():
         download(spec["url"], tools / "models" / name, spec["sha256"], cafile)
     print(f"installed into {tools}")
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (subprocess.CalledProcessError, OSError) as exc:
+        sys.exit(f"Install stopped: {exc}\nCheck the network and free disk space, then run install.sh again: it continues where it stopped.")

@@ -1,0 +1,26 @@
+# Exact versions the skill was tested with. yt-dlp is not here on purpose: sites change, so install.sh always takes the newest.
+absl-py==2.5.1
+annotated-types==0.8.0
+certifi==2026.11.20
+cffi==2.1.1
+contourpy==1.3.3
+cycler==0.12.1
+flatbuffers==25.12.19
+fonttools==4.69.1
+kiwisolver==1.5.1
+matplotlib==3.11.2
+mediapipe==1.5.0
+numpy==2.4.6
+opencv-contrib-python==5.1.0.95
+opencv-python-headless==5.1.0.95
+packaging==26.4
+pillow==13.0.0
+pycparser==3.12
+pydantic==2.14.4
+pydantic_core==2.50.5
+pyparsing==3.3.4
+python-dateutil==4.0.0
+sounddevice==0.5.6
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+tzdata==2026.6

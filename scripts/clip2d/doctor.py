@@ -47,11 +47,11 @@ def browser() -> str | None:
 
 
 def run(ws: Workspace, r: Result, net: bool = False) -> None:
-    for tool in ("ffmpeg", "ffprobe"):
+    for tool in ("ffmpeg", "ffprobe", "node"):
         if shutil.which(tool):
             r.info(f"{tool} found")
         else:
-            r.blocked(f"{tool} not found on PATH: install FFmpeg")
+            r.blocked(f"{tool} not found on PATH: install {'Node.js 22.19+' if tool == 'node' else 'FFmpeg'}")
     for pkg in PACKAGES:
         if importlib.util.find_spec(pkg) is None:
             r.error(f"python package {pkg} missing: run install.sh")
