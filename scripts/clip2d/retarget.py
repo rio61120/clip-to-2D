@@ -313,12 +313,12 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
             if not (np.isfinite(a["s"][i]) and np.isfinite(b["s"][i])):
                 continue
             if c.part == "hand":
-                anchor = min(REST.values(), key=lambda p: abs(b["x"][i] + b["s"][i] * p[0] - a["x"][i]))
+                spot = min(REST.values(), key=lambda p: abs(b["x"][i] + b["s"][i] * p[0] - a["x"][i]))
             elif c.part == "head":
-                anchor = _rot(ANCHORS["head"], NECK, b["tilt"][i])
+                spot = _rot(ANCHORS["head"], NECK, b["tilt"][i])
             else:
-                anchor = ANCHORS[c.part]
-            X, Y = to_canvas_xy(b["x"][i], b["y"][i], b["s"][i], b["body"][i], anchor)
+                spot = ANCHORS[c.part]
+            X, Y = to_canvas_xy(b["x"][i], b["y"][i], b["s"][i], b["body"][i], spot)
             weight = 1.0 if c.start <= i <= c.end else 1 - (c.start - i if i < c.start else i - c.end) / (CONTACT_EASE + 1)
             contact_w[c.actor][side][i] = max(contact_w[c.actor][side][i], weight)
             contact_t[c.actor][side][i] = to_rig_xy(a["x"][i], a["y"][i], a["s"][i], a["body"][i], X, Y)

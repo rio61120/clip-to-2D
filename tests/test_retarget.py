@@ -267,3 +267,9 @@ def test_alternating_short_flickers_merge_instead_of_swapping():
     from clip2d.retarget import debounce
     faces = ["neutral"] * 6 + ["sleepy"] * 3 + ["neutral"] * 2 + ["sleepy"] * 2 + ["neutral"] * 6
     assert debounce(faces, 4) == ["neutral"] * 19
+
+
+def test_camera_path_survives_contacts():
+    contact = {"start": 40, "end": 60, "actor": "P2", "hand": "auto", "target": "P1", "part": "chest"}
+    p = retarget_shot(_zoom_out(), sheet(camera={"anchor": "P1"}, contacts=[contact]), cast_for("teo", "ty"), 720, 1280)
+    assert p.camera_path is not None
