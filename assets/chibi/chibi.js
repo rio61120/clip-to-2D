@@ -108,6 +108,9 @@
     check('mouth', o.mouth)
     const f = FACES[o.face]
     const closed = o.blink && BLINKABLE.has(o.face)
+    const dx = { front: 0, left3: -24, right3: 24 }[o.view], hx = Math.round(dx * 0.58)
+    const shift = (inner, x) => x ? `<g transform="translate(${x} 0)">${inner}</g>` : inner
+    const ear = dx ? `<ellipse cx="${195 - dx * 4.8}" cy="215" rx="16" ry="22" fill="${c.skin}" stroke="${K}" stroke-width="6"/>` : ''
     const restRight = c.prop === 'tra-da'
       ? `${limb('M252 350q50 20 60 -10', c.armFill)}`
       : limb('M252 350q46 40 38 110', c.armFill)
@@ -122,12 +125,12 @@
       `<g id="arm-right" transform="${SK}" data-shoulder="379 490">${restRight}</g>` +
       `<g id="paw-right" transform="${SK}">${pawRight}</g>` +
       `<g id="head" transform="rotate(${o.tilt} 300 403)" data-face="${o.face}"><g transform="${SK}">` +
-      `<g id="hair-back">${c.hairBack(o)}</g>` +
-      `<g id="face"><circle cx="195" cy="205" r="122" fill="${f.red ? '#F4A58A' : c.skin}" stroke="${K}" stroke-width="7"/>${f.x && f.x.includes('blush') ? '' : cheeks}</g>` +
-      `<g id="eyes" data-eyes="${closed ? 'closed' : f.e}">${EYES[closed ? 'closed' : f.e]()}</g>` +
-      `<g id="brows"><path d="${BROWS[f.b]}" stroke="${K}" stroke-width="9" fill="none" stroke-linecap="round"/></g>` +
-      `<g id="mouth" data-mouth="${o.mouth}">${o.mouth === 'auto' ? MOUTHS[f.m](c) : VOWELS[o.mouth](c)}</g>` +
-      `<g id="hair-front">${c.hairFront(o)}</g>` +
+      `<g id="hair-back">${shift(c.hairBack(o), hx)}</g>` +
+      `<g id="face">${ear}<circle cx="195" cy="205" r="122" fill="${f.red ? '#F4A58A' : c.skin}" stroke="${K}" stroke-width="7"/>${shift(f.x && f.x.includes('blush') ? '' : cheeks, dx)}</g>` +
+      `<g id="eyes" data-eyes="${closed ? 'closed' : f.e}">${shift(EYES[closed ? 'closed' : f.e](), dx)}</g>` +
+      `<g id="brows">${shift(`<path d="${BROWS[f.b]}" stroke="${K}" stroke-width="9" fill="none" stroke-linecap="round"/>`, dx)}</g>` +
+      `<g id="mouth" data-mouth="${o.mouth}">${shift(o.mouth === 'auto' ? MOUTHS[f.m](c) : VOWELS[o.mouth](c), dx)}</g>` +
+      `<g id="hair-front">${shift(c.hairFront(o), hx)}</g>` +
       `<g id="accessory">${c.accessory(o)}${(f.x || []).map((k) => EXTRAS[k]).join('')}</g>` +
       `</g></g></svg>`
   }

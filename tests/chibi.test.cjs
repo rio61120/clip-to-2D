@@ -70,3 +70,29 @@ test('sway is deterministic and only moves the strand', () => {
   const strip = (s) => s.replace(/<path id="hair-strand"[^>]*>/, '')
   assert.strictEqual(strip(a), strip(c))
 })
+
+const toRig = (x) => 300 + (x - 195) * 1.36
+function eyeXs(svg) {
+  const g = svg.match(/<g id="eyes"[^>]*>([\s\S]*?)<\/g><g id="brows"/)[1]
+  const dx = +(g.match(/translate\((-?[\d.]+) 0\)/) || [0, 0])[1]
+  return [...g.matchAll(/<ellipse cx="([\d.]+)"/g)].map((m) => toRig(+m[1] + dx)).slice(0, 2)
+}
+
+test('left3 moves the face left', () => {
+  const xs = eyeXs(Chibi.render('teo', { view: 'left3' }))
+  assert.ok((xs[0] + xs[1]) / 2 < 300 - 25, xs)
+})
+
+test('right3 mirrors left3', () => {
+  const l = eyeXs(Chibi.render('teo', { view: 'left3' })).sort((a, b) => a - b)
+  const r = eyeXs(Chibi.render('teo', { view: 'right3' })).sort((a, b) => a - b)
+  assert.ok(Math.abs(600 - l[0] - r[1]) <= 1 && Math.abs(600 - l[1] - r[0]) <= 1, [l, r])
+})
+
+test('anchors stay put in every view', () => {
+  for (const view of ['front', 'left3', 'right3']) {
+    const svg = Chibi.render('teo', { view })
+    assert.ok(svg.includes('id="arm-left" transform="translate(300 290) scale(1.36) translate(-195 -205)" data-shoulder="221 490"'), view)
+    assert.ok(svg.includes('data-shoulder="379 490"'), view)
+  }
+})
