@@ -171,6 +171,10 @@ class Override(Strict):
     reason: str = Field(min_length=5)
 
 
+class ShotCamera(Strict):
+    anchor: str | None = Field(default=None, pattern=PERSON)   # this person stands still: their apparent zoom/pan is the camera
+
+
 class ShotSheet(Strict):
     schema_version: Literal[1] = 1
     shot: str = Field(pattern=SHOT)
@@ -180,6 +184,7 @@ class ShotSheet(Strict):
     contacts: list[Contact] = []
     overrides: list[Override] = []
     layer_order: list[str] | None = None
+    camera: ShotCamera | None = None
     illustration: bool = False
 
 
@@ -214,6 +219,13 @@ class Camera(Strict):
     y: float
 
 
+class CamKey(Strict):
+    """Per-frame shot camera: canvas = (x, y) + k · world, world being the canvas at the widest frame."""
+    k: float
+    x: float
+    y: float
+
+
 class Puppet(Strict):
     person: str = Field(pattern=PERSON)
     character: Character
@@ -227,6 +239,7 @@ class Params(Strict):
     rig: Literal["chibi-v1"] = "chibi-v1"
     bg_extend: bool = False
     camera: Camera
+    camera_path: list[CamKey] | None = None
     people: list[Puppet]
 
     @model_validator(mode="after")
@@ -234,6 +247,8 @@ class Params(Strict):
         for p in self.people:
             if len(p.frames) != self.frames:
                 raise ValueError(f"{p.person}: length {len(p.frames)} != frames {self.frames}")
+        if self.camera_path is not None and len(self.camera_path) != self.frames:
+            raise ValueError(f"camera_path: length {len(self.camera_path)} != frames {self.frames}")
         return self
 
 

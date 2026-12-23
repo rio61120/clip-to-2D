@@ -116,3 +116,13 @@ def test_scene_ships_chibi_js(tmp_path):
     ws, d = job(tmp_path)
     scene = render.build_scene(d, ws, "S01")
     assert (scene / "chibi.js").is_file() and '<script src="chibi.js">' in (scene / "index.html").read_text()
+
+
+def test_shot_camera_moves_background_props_and_people_together():
+    from clip2d.paths import ASSETS
+
+    template = (ASSETS / "scene.html").read_text()
+    cam_open = template.index('<g id="shot-cam">')
+    assert cam_open < template.index('<g id="bg">') < template.index('<g id="people">') < template.index('<g id="props-front">')
+    assert template.index('<g id="props-front">') < template.index("</g>\n</svg>")
+    assert 'shotCam.setAttribute("transform", `translate(${c.x} ${c.y}) scale(${c.k})`)' in template

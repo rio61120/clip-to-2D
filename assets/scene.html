@@ -5,18 +5,22 @@
 </head><body>
 <div id="main" data-composition-id="main" data-width="720" data-height="1280" data-start="0" data-duration="{{DURATION}}">
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="1280" viewBox="0 0 720 1280" stroke-linecap="round" stroke-linejoin="round">
+<g id="shot-cam">
 <g id="bg">{{BG}}</g>
 <g id="props-back">{{PROPS_BACK}}</g>
 <g id="people"></g>
 <g id="props-front">{{PROPS_FRONT}}</g>
+</g>
 </svg></div>
 <script>
 const P = {{PARAMS}};
-const FPS = 30, layer = document.getElementById("people");
+const FPS = 30, layer = document.getElementById("people"), shotCam = document.getElementById("shot-cam");
 const order = P.people.map((p, k) => ({ p, k })).sort((a, b) => ((a.p.frames.find(Boolean) || {}).z || 0) - ((b.p.frames.find(Boolean) || {}).z || 0));
 const groups = order.map(() => layer.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "g")));
 function draw(t) {
   const i = Math.min(P.frames - 1, Math.max(0, Math.round(t * FPS)));
+  const c = P.camera_path && P.camera_path[i];
+  if (c) shotCam.setAttribute("transform", `translate(${c.x} ${c.y}) scale(${c.k})`);
   order.forEach(({ p, k }, j) => {
     const f = p.frames[i], g = groups[j];
     if (!f) { g.innerHTML = ""; return; }

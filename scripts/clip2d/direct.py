@@ -65,13 +65,40 @@ def suggest_contacts(track: Track, cast: Cast, shot: str) -> list[Contact]:
     return sorted(out, key=lambda c: c.start)
 
 
+ZOOM_MIN = 1.2   # face size range (95th/5th percentile) that means the camera zoomed or moved in depth
+
+
+def suggest_camera(track: Track, cast: Cast, shot: str) -> dict | None:
+    """When faces shrink or grow together the camera moved. Suggest the person who moves least against their own face
+    size as the anchor (the one standing still); the agent confirms it against the keyframes."""
+    owner = people_in_shot(cast, shot)
+    best, zoom = None, 1.0
+    for t in track.people:
+        if t.id not in owner:
+            continue
+        w = [v for v in t.face.w if v]
+        if len(w) < 0.5 * track.frames:
+            continue
+        w.sort()
+        zoom = max(zoom, w[int(0.95 * (len(w) - 1))] / w[int(0.05 * (len(w) - 1))])
+        steps = [abs(t.face.cx[i + 1] - t.face.cx[i]) / t.face.w[i] for i in range(track.frames - 1)
+                 if None not in (t.face.cx[i], t.face.cx[i + 1], t.face.w[i])]
+        jitter = sum(steps) / len(steps) if steps else math.inf
+        if best is None or jitter < best[0]:
+            best = (jitter, owner[t.id])
+    if best is None or zoom < ZOOM_MIN:
+        return None
+    return {"anchor": best[1], "zoom": round(zoom, 2)}
+
+
 def scaffold(job_dir: Path) -> None:
     clip, cast = load(Clip, job_dir / "clip.json"), load(Cast, job_dir / "cast.json")
     for shot in clip.shots:
         folder = job_dir / "shots" / shot.id
         track = load(Track, folder / "track.json")
         atomic_write_json(folder / "suggestions.json",
-                          {"contacts": [c.model_dump() for c in suggest_contacts(track, cast, shot.id)]})
+                          {"contacts": [c.model_dump() for c in suggest_contacts(track, cast, shot.id)],
+                           "camera": suggest_camera(track, cast, shot.id)})
         if not (folder / "shot.json").is_file():
             sheet = ShotSheet(shot=shot.id, set_id=shot.id, background={"svg": f"shots/{shot.id}/bg.svg", "description": ""},
                               illustration=not track.people)
@@ -148,6 +175,8 @@ def validate(job_dir: Path, r: Result) -> None:
                     r.error(f"{shot.id}: {name} is not in this shot (present: {sorted(present)})")
             if not 0 <= item.start <= item.end < frames:
                 r.error(f"{shot.id}: frames {item.start}-{item.end} outside 0-{frames - 1}")
+        if sheet.camera and sheet.camera.anchor and sheet.camera.anchor not in present:
+            r.error(f"{shot.id}: camera anchor {sheet.camera.anchor} is not in this shot (present: {sorted(present)})")
         if sheet.layer_order is not None and set(sheet.layer_order) != present:
             r.error(f"{shot.id}: layer_order must list exactly {sorted(present)}")
         for prop in sheet.props:

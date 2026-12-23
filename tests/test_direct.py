@@ -109,3 +109,28 @@ def test_landscape_background_must_cover_the_camera_view(tmp_path):
     r = Result("direct")
     validate(d, r)
     assert r.code == 0, r.messages
+
+
+def test_zoom_suggests_the_steady_person_as_camera_anchor():
+    from clip2d.direct import suggest_camera
+    from test_retarget import _zoom_out
+    s = suggest_camera(_zoom_out(), CAST, "S01")
+    assert s is not None and s["anchor"] == "P1" and s["zoom"] > 1.3
+
+
+def test_no_zoom_no_camera_suggestion():
+    from clip2d.direct import suggest_camera
+    assert suggest_camera(two_people((0.33, 0.9)), CAST, "S01") is None
+
+
+def test_validate_rejects_camera_anchor_not_in_shot(tmp_path):
+    d = _job(tmp_path)
+    scaffold(d)
+    (d / "shots/S01/bg.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><rect width="720" height="1280"/></svg>')
+    sheet = read_json(d / "shots/S01/shot.json")
+    sheet["background"]["description"] = "living room, window left"
+    sheet["camera"] = {"anchor": "P3"}
+    atomic_write_json(d / "shots/S01/shot.json", sheet)
+    r = Result("direct")
+    validate(d, r)
+    assert r.code == 30 and any("P3" in m["msg"] for m in r.messages)

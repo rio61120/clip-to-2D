@@ -15,7 +15,7 @@ from clip2d.cast import require_approval
 from clip2d.direct import people_in_shot
 from clip2d.jsonio import atomic_write_json
 from clip2d.result import Result
-from clip2d.schemas import Arm, Camera, Cast, Clip, Params, PuppetFrame, ShotSheet, Track, Tracklet, load
+from clip2d.schemas import Arm, Camera, CamKey, Cast, Clip, Params, PuppetFrame, ShotSheet, Track, Tracklet, load
 from clip2d.signals import baselines, expressions, one_euro
 from clip2d.workspace import Workspace
 
@@ -62,6 +62,32 @@ def drawn_head(f: PuppetFrame) -> tuple[float, float]:
 
 
 head_centre = drawn_head
+
+
+def on_screen(params: Params, i: int, pt: tuple[float, float]) -> tuple[float, float]:
+    """A world point (canvas units at the widest frame) as seen on screen in frame i."""
+    if params.camera_path is None:
+        return pt
+    c = params.camera_path[i]
+    return c.x + c.k * pt[0], c.y + c.k * pt[1]
+
+
+def _fill_nearest(v: np.ndarray) -> np.ndarray:
+    ok = np.flatnonzero(np.isfinite(v))
+    if not len(ok):
+        return v
+    return np.interp(np.arange(len(v)), ok, v[ok], left=v[ok[0]], right=v[ok[-1]])
+
+
+def _camera_path(anchor: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The anchor stands still, so their apparent zoom and drift is the camera. World = canvas at the frame where the
+    anchor looks smallest (widest view): the camera then only zooms in and the background never runs out."""
+    s, hx, hy = (_fill_nearest(np.where(anchor["present"], anchor[k], np.nan)) for k in ("s", "hx", "hy"))
+    ref = int(np.argmin(s))
+    k = s / s[ref]
+    ox = np.clip(hx - k * hx[ref], CANVAS_W * (1 - k), 0)
+    oy = np.clip(hy - k * hy[ref], CANVAS_H * (1 - k), 0)
+    return k, ox, oy
 
 
 def _view(yaw: float | None, last: str) -> str:
@@ -204,6 +230,8 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
             contact_w[c.actor][side][i] = max(contact_w[c.actor][side][i], weight)
             contact_t[c.actor][side][i] = to_rig_xy(a["x"][i], a["y"][i], a["s"][i], a["body"][i], X, Y)
 
+    anchor = sheet.camera.anchor if sheet.camera else None
+    k, ox, oy = _camera_path(raw[anchor]) if anchor in raw else (np.ones(n), np.zeros(n), np.zeros(n))
     order = sheet.layer_order or sorted(raw, key=lambda pid: float(np.nanmean(raw[pid]["s"])))
     people = []
     for pid, r in raw.items():
@@ -246,12 +274,14 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
                 dist = math.hypot(tx - SHOULDER[side][0], ty - SHOULDER[side][1])
                 arms[side] = Arm(tx=round(float(tx), 2), ty=round(float(ty), 2), hand="fist" if fist else "open",
                                  stretch=round(max(1.0, dist / ARM_REACH), 3))
-            frames.append(PuppetFrame(x=round(float(r["x"][i]), 2), y=round(float(r["y"][i]), 2), s=round(float(r["s"][i]), 4),
+            frames.append(PuppetFrame(x=round(float((r["x"][i] - ox[i]) / k[i]), 2), y=round(float((r["y"][i] - oy[i]) / k[i]), 2),
+                                      s=round(float(r["s"][i] / k[i]), 4),
                                       tilt=round(float(r["tilt"][i]), 2), body=round(float(r["body"][i]), 2), view=view, face=face,
                                       mouth=mouth, blink=bool(e["closed"][i]), roll_eyes=round(float(e["roll"][i]), 3),
                                       arm_l=arms.get("l"), arm_r=arms.get("r"), z=order.index(pid) if pid in order else 0))
         people.append({"person": pid, "character": character[pid], "frames": frames})
-    return Params(shot=track.shot, frames=n, bg_extend=extend, camera=cam, people=people)
+    path = [CamKey(k=round(float(a), 4), x=round(float(b), 2), y=round(float(c), 2)) for a, b, c in zip(k, ox, oy)] if anchor in raw else None
+    return Params(shot=track.shot, frames=n, bg_extend=extend, camera=cam, camera_path=path, people=people)
 
 
 def run(job_dir: Path, ws: Workspace, r: Result) -> None:

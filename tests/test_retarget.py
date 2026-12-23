@@ -1,3 +1,5 @@
+import math
+
 import pytest
 
 from clip2d.result import Result
@@ -158,3 +160,50 @@ def test_face_priority():
     p = retarget_shot(build_track("S01", frames(120, det)), sheet(), cast_for("teo"), 720, 1280).people[0].frames
     assert p[30].face == "happy"
     assert p[50].roll_eyes > 0.5 and p[50].face == "doubt"
+
+
+def _zoom_out(n=120, start=0):
+    """A stands still while the camera pulls back and drifts: his face shrinks 0.40 → 0.28 and slides; B talks beside him."""
+    def fr(i):
+        if i < start:
+            return {"faces": [], "hands": [], "bodies": []}
+        u = i / (n - 1)
+        w = 0.40 - 0.12 * u
+        ax = 0.30 + 0.05 * u
+        return {"faces": [face(ax, 0.42, w=w), face(ax + 1.1 * w, 0.42 + 0.02 * math.sin(i / 3), w=0.85 * w)], "hands": [], "bodies": []}
+    return build_track("S01", frames(n, fr))
+
+
+def test_anchor_stays_still_while_camera_zooms_out():
+    from clip2d.retarget import on_screen
+    t = _zoom_out()
+    p = retarget_shot(t, sheet(camera={"anchor": "P1"}), cast_for("teo", "ty"), 720, 1280)
+    path = p.camera_path
+    assert path is not None and len(path) == 120 and min(k.k for k in path) >= 1.0 - 1e-6
+    assert path[0].k > 1.3 and path[-1].k == pytest.approx(1.0, abs=0.02)   # widest view is the world
+    heads = [head_centre(f) for f in p.people[0].frames[10:]]
+    assert max(h[0] for h in heads) - min(h[0] for h in heads) < 3 and max(h[1] for h in heads) - min(h[1] for h in heads) < 3
+    assert max(f.s for f in p.people[0].frames[10:]) - min(f.s for f in p.people[0].frames[10:]) < 0.02
+    for i in (20, 60, 100):   # on screen everything still lands on the tracked faces
+        x, y = on_screen(p, i, head_centre(p.people[0].frames[i]))
+        assert abs(x - t.people[0].face.cx[i] * 720) <= 4 and abs(y - t.people[0].face.cy[i] * 1280) <= 4, i
+        bx, by = on_screen(p, i, head_centre(p.people[1].frames[i]))
+        assert abs(bx - t.people[1].face.cx[i] * 720) <= 6, i
+
+
+def test_no_camera_means_no_path():
+    p = retarget_shot(_zoom_out(), sheet(), cast_for("teo", "ty"), 720, 1280)
+    assert p.camera_path is None
+
+
+def test_camera_holds_where_anchor_missing():
+    t = _zoom_out(start=15)
+    extend = {"person": "P1", "start": 0, "end": 0, "field": "extend", "value": "start", "reason": "there from frame 0"}
+    p = retarget_shot(t, sheet(camera={"anchor": "P1"}, overrides=[extend]), cast_for("teo", "ty"), 720, 1280)
+    assert all(abs(k.k - p.camera_path[15].k) < 0.03 for k in p.camera_path[:15])
+
+
+def test_camera_never_shows_outside_the_world():
+    p = retarget_shot(_zoom_out(), sheet(camera={"anchor": "P1"}), cast_for("teo", "ty"), 720, 1280)
+    for c in p.camera_path:
+        assert c.x <= 0.5 and c.y <= 0.5 and c.x + 720 * c.k >= 719.5 and c.y + 1280 * c.k >= 1279.5
