@@ -8,3 +8,8 @@
 - Up to `track.max_people` (4) people per shot, the largest kept; extras are reported.
 
 Read the coverage table in the output. A shot with no people returns REVIEW: it will be drawn as an illustration in step 5.
+
+**The set.** The same command cuts the people out of every frame and measures what is left:
+
+- `shots/Sxx/scenery.json`: the clip's camera, matched on the set itself (`camera`: zoom `k`, move `x, y` per frame against the widest view; `null` when there was too little set to hold on to), and the set's main `colours` with their share and place.
+- `shots/Sxx/plate.jpg`: the set without its people, as the widest view shows it and a quarter of a frame past its edges. Magenta = always behind someone. It is what you draw the background from in step 5; it stays in the workspace.

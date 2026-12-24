@@ -4,10 +4,17 @@
  * key: id prefix, one per puppet when several share a page.
  * down: screen sides ('l', 'r', 'lr') whose idle arm hangs instead of holding the drawn pose.
  * nod: 0..1, the head dips (chin down, features lower on the face). lid_l / lid_r: 0..1, that eye (screen side) shut.
+ * face2, mix: a second face and its share, while one turns into the other. open: how wide the mouth is, times its drawing.
+ * live: {look: [x, y], brow: [lift, angle], up, lo, curve} moves the resting face: pupils -1..1 (x + = screen-right, null = as drawn;
+ *   y + = down), brows, share of the eye under the upper and lower lid, closed mouth from corners down (-1) to up (1).
+ * bend: {spine, px, crouch, hem, dangle, feet} the figure stands on its feet and bends: spine in degrees (+ = screen-right),
+ *   hips to the side and down in rig units, shirt hem in units, idle arms swing by dangle degrees, feet = [dx, lift] left
+ *   and right of the SCREEN in rig units. The caller moves the figure so that the head still lands where it wants it.
  * hair / tail: how far hair and ponytail trail behind the head (units, degrees). gaze: -1..1, eyes to the side.
  * move: {name, t, mix}: a move of rig/anims.js at its own time t; mix 0..1 brings it in from the resting pose and out again.
  * swing: {u, f, wrist, hand, flip} angles for the character's free (left) arm, for gestures played on a fixed body.
- * arm_l / arm_r are the arms on that side of the SCREEN: {tx, ty, hand} puts that wrist on (tx, ty). */
+ * arm_l / arm_r are the arms on that side of the SCREEN: {tx, ty, hand} puts that wrist on (tx, ty). angle: where the hand
+ * points (0 down, + toward screen-right), grow: the hand is this much larger (near the lens), turn: 0..1 how far it is turned there. over: the arm is left out here and drawn by Toon.over, for a layer in front of others. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
     const rig = require('./rig/rig.js')
@@ -35,6 +42,7 @@
   }
   const HAPPY = { beou: { expr: 'big_laugh' }, batam: { expr: 'big_laugh' } }   // the grin of the owner's drawing
   const MOUTHS = ['auto', 'a', 'e', 'i', 'o', 'u']
+  const HAND = { open: 'open_palm' }
   const REST = { right: { u: -13, f: 10 }, left: { u: 13, f: -9 } }
 
   const chr = (id) => { const c = Rig.characters[id]; if (!c || !IDS.includes(id)) throw new Error(`Toon: unknown character "${id}"`); return c }
@@ -68,9 +76,33 @@
     const k = chr(id).carry
     return k ? { to: [k.at[view] || k.x, k.y], bend: -1, handAngle: 30, hand: 'fist' } : {}
   }
-  function restWrists(id, view, facing) {
-    const j = Rig.joints(id, restPose(id, view, facing)), { m } = frame(id, view, facing)
+  function restWrists(id, view, facing, down = '', bend = null) {
+    const j = Rig.joints(id, bow(id, hang(id, restPose(id, view, facing), facing, down), facing, bend)), { m } = frame(id, view, facing)
     return { l: at(m, j['wrist_' + screenSide(facing, 'l')]), r: at(m, j['wrist_' + screenSide(facing, 'r')]) }
+  }
+
+  /** Arms on these screen sides hang instead of holding the drawn pose; the hand with the cane stays on it. */
+  function hang(id, p, facing, down) {
+    for (const s of down || '') {
+      const side = screenSide(facing, s)
+      if (!(side === 'right' && chr(id).carry)) p.arms[side] = { ...REST[side] }
+    }
+    return p
+  }
+
+  function bow(id, p, facing, b) {
+    if (!b) return p
+    const k = FACE_W / WIDTH[id], feet = chr(id).views[p.view].feet
+    Object.assign(p, { spine: (b.spine || 0) * facing, px: (b.px || 0) * facing / k, crouch: (b.crouch || 0) / k, hem: (b.hem || 0) * facing / k })
+    for (const side of ['right', 'left']) if (b.dangle && !p.arms[side].to) p.arms[side].u = (p.arms[side].u || 0) + b.dangle * facing
+    if (b.feet) {
+      p.legs = {}
+      for (const [s, [dx, lift]] of Object.entries(b.feet)) {
+        const side = screenSide(facing, s)
+        p.legs[side] = { x: feet[side].x + dx * facing / k, lift: lift / k, pitch: Math.min(12, lift * 0.5) }
+      }
+    }
+    return p
   }
 
   const memo = {}
@@ -79,20 +111,62 @@
     if (memo[id]) return memo[id]
     const c = chr(id), v = c.views.front, { m } = frame(id, 'front', 1), [gx, gy] = Rig.canvas.ground
     const pt = (x, y) => at(m, [gx + x - c.ground[0], gy + y - c.ground[1]]).map(f1)
-    const j = Rig.joints(id, restPose(id, 'front', 1)), rest = restWrists(id, 'front', 1), W = v.joints.waist, sh = v.joints.shoulder_right[1]
+    const j = Rig.joints(id, restPose(id, 'front', 1)), rest = restWrists(id, 'front', 1), idle = restWrists(id, 'front', 1, 'lr'), W = v.joints.waist, sh = v.joints.shoulder_right[1]
     return (memo[id] = {
       name: c.name, neck: NECK, shoulder_l: at(m, j.shoulder_right).map(f1), shoulder_r: at(m, j.shoulder_left).map(f1),
-      rest_l: rest.l.map(f1), rest_r: rest.r.map(f1), chest: pt(W[0], sh + (W[1] - sh) * 0.35), belly: pt(W[0], W[1]),
-      head_top: pt((v.head.box[0] + v.head.box[2]) / 2, v.head.box[1]), bone: f1(frame(id, 'front', 1).k * (c.limb.upper + c.limb.fore) / 2), floor: pt(...c.ground)[1], moves: moves(id),
+      rest_l: rest.l.map(f1), rest_r: rest.r.map(f1), hang_l: idle.l.map(f1), hang_r: idle.r.map(f1), palm: f1(50 * c.hand * frame(id, 'front', 1).k), chest: pt(W[0], sh + (W[1] - sh) * 0.35), belly: pt(W[0], W[1]),
+      head_top: pt((v.head.box[0] + v.head.box[2]) / 2, v.head.box[1]), bone: f1(frame(id, 'front', 1).k * (c.limb.upper + c.limb.fore) / 2), floor: pt(...c.ground)[1],
+      views: Object.fromEntries(Object.entries(VIEWS).map(([name, [view, facing]]) => { const q = frame(id, view, facing).m, w = c.views[view].joints.waist   // under the head of each view
+        return [name, { ground: f1(at(q, [gx, gy])[0]), waist: at(q, [gx + (w[0] - c.ground[0]) * facing, gy + w[1] - c.ground[1]]).map(f1) }] })),
+      moves: moves(id),
     })
   }
 
+  /** A named face with its eyes, brows and mouth worked out. The resting one is alive when `live` is given: {look, brow, up, lo, curve}
+   * from the clip, on top of what this character looks like at rest. */
+  function resolved(id, name, live, facing) {
+    const c = chr(id), f = Rig.kit.faceOf(c, { ...FACES[name], ...(name === 'happy' ? HAPPY[id] : {}) })
+    if (!live || name !== 'neutral') return f
+    for (const q of ['R', 'L']) {
+      const e = f['eye' + q], s = { ...e }, [x, y] = live.look || [null, 0]
+      s.up = 1 - (1 - (e.up || 0)) * (1 - (live.up || 0)); s.lo = live.lo || 0
+      s.ua = (e.ua || 0) + live.brow[1] * 0.4
+      s.look = [x === null ? null : clamp(x * facing, -1, 1), clamp(s.up > 0.3 ? Math.max(y, 2 * s.up - 0.8) : y, -1, 1)]   // a heavy lid does not hide the pupil
+      f['eye' + q] = s
+      f['brow' + q] = [0, 1].map((i) => f['brow' + q][i] + live.brow[i])
+    }
+    if (f.mouth === 'rest' || Math.abs(live.curve) > 0.25) f.mouth = 'line'     // else the character's own way of keeping it shut
+    f.mouthCurve = live.curve; f.mouthWide = 0.74 + 0.26 * Math.max(0, live.curve)     // an open mouth is only as wide as its drawing in a smile,
+    f.mouthDrop = 11 * (1 - Math.max(0, live.curve))                               // and only there are its corners up
+    return f
+  }
+
+  /** Part of the way from one face to the other: lids, pupils and brows move, the mouth changes drawing half way. */
+  function mixFaces(id, p, o, view, facing) {
+    const A = resolved(id, o.face, o.live, facing), B = o.face2 ? resolved(id, o.face2, o.live, facing) : A, k = clamp(o.mix, 0, 1)
+    const home = (q, l) => { const e = chr(id).views[view].head.eyes.find((v) => v.side === (q === 'R' ? 'right' : 'left')), r = (e && e.rest) || [0, 0]; return l ? [l[0] === null ? r[0] : l[0], l[1]] : r }
+    const base = { up: 0, lo: 0, ua: 0, la: 0, grow: 1, pupil: 1 }
+    for (const q of ['R', 'L']) {
+      const a = A['eye' + q], b = B['eye' + q], near = k < 0.5 ? a : b, out = { ...near }
+      for (const n of Object.keys(base)) if (typeof (a[n] ?? base[n]) === 'number' && typeof (b[n] ?? base[n]) === 'number') out[n] = (a[n] ?? base[n]) * (1 - k) + (b[n] ?? base[n]) * k
+      const la = home(q, a.look), lb = home(q, b.look)
+      if (a.look || b.look) out.look = [0, 1].map((i) => la[i] * (1 - k) + lb[i] * k)
+      if (a.arc || b.arc || a.tight || b.tight) for (const n of Object.keys(base)) out[n] = near[n] ?? base[n]
+      p['eye' + q] = out
+      p['brow' + q] = [0, 1].map((i) => A['brow' + q][i] * (1 - k) + B['brow' + q][i] * k)
+    }
+    Object.assign(p, { expr: 'neutral', eyes: undefined, brow: [0, 0], mouth: (k < 0.5 ? A : B).mouth, mouthCurve: (k < 0.5 ? A : B).mouthCurve, mouthDrop: (k < 0.5 ? A : B).mouthDrop, mouthWide: (A.mouthWide || 1) * (1 - k) + (B.mouthWide || 1) * k, fx: (k < 0.5 ? A : B).fx })
+  }
+
   function pose(id, opts) {
-    const o = { view: 'front', face: 'neutral', mouth: 'auto', tilt: 0, blink: false, t: 0, arm_l: null, arm_r: null, down: '', nod: 0, lid_l: 0, lid_r: 0, swing: null, hair: 0, tail: 0, gaze: 0, move: null, ...opts }
+    const o = { view: 'front', face: 'neutral', mouth: 'auto', tilt: 0, blink: false, t: 0, arm_l: null, arm_r: null, down: '', nod: 0, lid_l: 0, lid_r: 0, swing: null, hair: 0, tail: 0, gaze: 0, move: null, face2: null, mix: 0, live: null, open: 1, bend: null, ...opts }
     known('view', Object.keys(VIEWS), o.view); known('face', Object.keys(FACES), o.face); known('mouth', MOUTHS, o.mouth)
     const c = chr(id), [view, facing] = VIEWS[o.view], F = frame(id, view, facing), back = inv(F.m), v = c.views[view]
-    const p = { ...restPose(id, view, facing), ...FACES[o.face], ...(o.face === 'happy' ? HAPPY[id] : {}), exprHead: false, blink: !!o.blink, t: o.t, breath: 0.4 + 0.4 * Math.sin(o.t * 2.1) }
+    const p = { ...restPose(id, view, facing), ...FACES[o.face], ...(o.face === 'happy' ? HAPPY[id] : {}), exprHead: false, blink: o.blink, t: o.t, breath: 0.4 + 0.4 * Math.sin(o.t * 2.1) }
+    if ((o.face2 && o.mix) || (o.live && o.face === 'neutral')) mixFaces(id, p, o, view, facing)
     if (o.mouth !== 'auto') p.mouth = o.mouth
+    if (o.mouth === 'auto') p.mouthWide = 1
+    if (o.open !== 1 && o.mouth !== 'auto') p.mouthOpen = o.open
     if (c.carry) p.props = { right: c.carry.prop }
     if (o.tilt) {   // the engine turns the head about its own joint; move it so that the turn is about NECK
       const n = [F.raw[0] + (NECK[0] - HEAD[0]) / F.k - v.joints.head[0], F.raw[1] + (NECK[1] - HEAD[1]) / F.k - v.joints.head[1]], q = at(R(o.tilt * facing), n)
@@ -108,25 +182,24 @@
       p['eye' + S1] = { up: shut, lo: 0 }
       if (!o['lid_' + (s === 'l' ? 'r' : 'l')]) p['brow' + S1] = [-0.22 * shut, 0]   // a wink pulls that brow down
     }
-    for (const s of o.down || '') {   // hangs instead of the drawn pose; the hand with the cane stays on it
-      const side = screenSide(facing, s)
-      if (!(side === 'right' && c.carry)) p.arms[side] = { ...REST[side] }
-    }
+    hang(id, p, facing, o.down)
+    if (o.bend) bow(id, p, facing, o.bend)
     if (o.swing) {
       if (crossed(id)) p.arms.right = { ...REST.right }
       p.arms.left = { ...o.swing }
     }
-    const sk = skeleton(id), rest = view === 'front' ? { l: sk.rest_l, r: sk.rest_r } : restWrists(id, view, facing)
+    const sk = skeleton(id), rest = restWrists(id, view, facing, o.down, o.bend), front = o.bend ? restWrists(id, 'front', 1, o.down, o.bend) : null
     for (const s of ['l', 'r']) {
       const a = o['arm_' + s]
       if (!a) continue
-      const side = screenSide(facing, s), other = side === 'right' ? 'left' : 'right', home = sk['rest_' + s], d = Math.hypot(a.tx - home[0], a.ty - home[1])
-      const w = clamp(1 - d / sk.bone, 0, 1)   // near the resting hand, start from where it rests in this view
+      const side = screenSide(facing, s), other = side === 'right' ? 'left' : 'right', home = front ? front[s] : sk[((o.down || '').includes(s) ? 'hang_' : 'rest_') + s], d = Math.hypot(a.tx - home[0], a.ty - home[1])
+      const w = a.over ? 0 : clamp(1 - d / sk.bone, 0, 1)   // near the resting hand, start from where it rests in this view
       const x = a.tx + (rest[s][0] - home[0]) * w, y = a.ty + (rest[s][1] - home[1]) * w
       const held = side === 'right' && !!c.carry
       if (crossed(id) && !o['arm_' + (s === 'l' ? 'r' : 'l')]) p.arms[other] = { ...REST[other] }   // crossed arms come apart together
-      p.arms[side] = { to: at(back, [x, y]), space: 'canvas', stretch: 4, hand: held || a.hand !== 'open' ? 'fist' : 'open_palm',
-        bend: 'auto', layer: Math.hypot(x - HEAD[0], y - HEAD[1]) < FACE_W * 0.85 ? 'top' : d > sk.bone * 0.3 ? 'mid' : undefined }
+      p.arms[side] = { to: at(back, [x, y]), space: 'canvas', stretch: 4, grow: a.grow || 1, hand: held ? 'fist' : HAND[a.hand] || a.hand,
+        ...(a.angle === undefined || a.angle === null || held ? {} : { handAngle: a.angle * facing + (p.spine || 0), turn: a.turn === undefined ? 1 : a.turn }),
+        bend: 'auto', tuck: a.over ? (a.turn === undefined ? 1 : a.turn) : 0, layer: a.over ? 'over' : Math.hypot(x - HEAD[0], y - HEAD[1]) < FACE_W * 0.85 ? 'top' : d > sk.bone * 0.3 ? 'mid' : undefined }
     }
     return o.move ? { p: moved(id, p, o, facing), F, c } : { p, F, c }
   }
@@ -172,9 +245,10 @@
   }
 
   function render(id, opts = {}) {
-    const { p, F } = pose(id, opts), { body } = Rig.draw(id, p, (opts.key || id) + '-')
+    const { p, F } = pose(id, opts), drawn = Rig.draw(id, p, (opts.key || id) + '-')
+    if (opts.part === 'over' && !drawn.over) return ''
     return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1800" viewBox="0 0 600 900" data-character="${id}" data-view="${opts.view || 'front'}" data-face="${opts.face || 'neutral'}">` +
-      `<g stroke-linecap="round" stroke-linejoin="round" transform="matrix(${F.m.map((v) => +v.toFixed(4)).join(' ')})">${body}</g></svg>`
+      `<g stroke-linecap="round" stroke-linejoin="round" transform="matrix(${F.m.map((v) => +v.toFixed(4)).join(' ')})">${drawn[opts.part || 'body']}</g></svg>`
   }
 
   /** Where the joints of a frame end up, in the rig frame (checks and contacts). */

@@ -24,6 +24,9 @@
   const { min, cos, sin } = Math
   const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
   const I = [1, 0, 0, 1, 0, 0]
+  const WRIST = 65   // degrees a hand bends against its forearm
+  /** The bend for a wanted angle: up to WRIST; an angle further round eases back to straight, so that it never flips over. */
+  const wristFor = (d) => { d = ((d + 180) % 360 + 360) % 360 - 180; return Math.abs(d) <= WRIST ? d : Math.sign(d) * WRIST * (180 - Math.abs(d)) / (180 - WRIST) }
   const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
     m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]]
   const T = (x, y) => [1, 0, 0, 1, x, y]
@@ -232,9 +235,15 @@
   }
   const MOUTH_IDS = ['rest', 'a', 'e', 'i', 'o', 'u', 'mbp', 'fv', 'l', 'smile', 'laugh', 'scream', 'frown', 'wail', 'grit', 'smirk', 'wobble', 'awkward', 'disgust', 'drool', 'flat', 'pucker']
 
-  function mouth(c, kind, px) {
-    const { M, w, INK } = mouths(c), m = (c.mouths || {})[kind] || M[kind]
+  /** A closed mouth between corners down (-1), straight (0) and corners up (1). */
+  const mouthLine = (k) => ({ line: `M-38 ${f1(2 - 9 * k)}C-17 ${f1(2 + 10 * k)} 17 ${f1(1 + 10 * k)} 38 ${f1(1 - 10 * k)}`, ...(k < -0.5 ? { extra: 'M-12 24C-4 20 6 20 13 23' } : {}) })
+
+  /** drop: how far the corners of an open mouth hang below its drawing, which smiles a little. */
+  function mouth(c, kind, px, curve = 0, drop = 0) {
+    const { M, w, INK } = mouths(c)
+    let m = kind === 'line' ? mouthLine(curve) : (c.mouths || {})[kind] || M[kind]
     if (!m) throw new Error(`ToonRig: unknown mouth "${kind}"`)
+    if (m.d && drop && ['a', 'e', 'i'].includes(kind)) m = { ...m, d: warp(m.d, (x, y) => [x, y + drop * (x / 48) ** 2]) }
     const lips = m.art ? 0 : c.lips || 0   // painted lips: a red band round every mouth shape
     let s = m.art || ''
     if (m.d) {
@@ -371,14 +380,15 @@
         if (bend === 'auto') {   // outside when the hand hangs or is overhead, below when it reaches out sideways
           const o = ELBOW[p.view][side], q = deg(Math.atan2(target[0] - shp[0], target[1] - shp[1])) * o
           bend = o * (1 - 2 * Math.max(smooth(25, 75, q), smooth(100, 160, -q)))
+          if (a.tuck) bend += (-o - bend) * a.tuck   // elbow in, forearm pointing outward: a hand laid on someone beside them
         }
         const s = ik(shp, target, L.upper, L.fore, bend, a.stretch || 1.25)
         u = s.u; f = s.f; k = s.k; kf = s.kf
-        if (a.handAngle !== undefined) wrist = a.handAngle - u - f   // hand keeps this angle relative to the chest
+        if (a.handAngle !== undefined) wrist = wristFor(a.handAngle - u - f) * (a.turn === undefined ? 1 : a.turn)   // hand keeps this angle relative to the chest, as far as a wrist bends
       }
       const up = chain(M, R(-u)), fo = chain(up, T(0, L.upper * k), R(-f)), ha = chain(fo, T(0, L.fore * kf), R(-wrist))
       bones['upper_arm_' + side] = up; bones['forearm_' + side] = fo; bones['hand_' + side] = ha
-      info['arm_' + side] = { k, kf, u, f, wrist, hand: a.hand, flip: a.flip }
+      info['arm_' + side] = { k, kf, u, f, wrist, hand: a.hand, flip: a.flip, grow: a.grow || 1 }
     }
     for (const side of ['right', 'left']) {
       const g = { ...((p.legs || {})[side]) }, hip = j['hip_' + side], rest = v.feet[side]
@@ -413,10 +423,10 @@
   const inked = (id, m, body) => `<g id="${id}_ink" ${tf(m)}>${body}</g>`   // the ink of one part
   function armParts(c, side, B, info, far, px = '', over = false) {
     const L = c.limb, skin = c.colors.skin, INK = c.colors.ink, k = info.k, out = {}
-    const [a, b, w] = L.armW, up = tube(f1(L.upper * k), min(a, c.sleeve.r - c.ink - 4), b, L.armMid && L.armMid[0]), fo = tube(f1(L.fore * info.kf), b, w, L.armMid && L.armMid[1])
+    const [a, b, w0] = L.armW, w = w0 * (1 + 0.6 * (info.grow - 1)), up = tube(f1(L.upper * k), min(a, c.sleeve.r - c.ink - 4), b, L.armMid && L.armMid[0]), fo = tube(f1(L.fore * info.kf), b, w, L.armMid && L.armMid[1])
     const sw = `stroke="${INK}" stroke-width="${f1(2 * c.ink)}"`
     const h = hand(info.hand, c), sgn = (side === 'right' ? 1 : -1) * (info.flip ? -1 : 1) * (h.flip ? -1 : 1)
-    const hm = chain(B['hand_' + side], S(sgn * c.hand, c.hand))
+    const hm = chain(B['hand_' + side], S(sgn * c.hand * info.grow, c.hand * info.grow))
     const sl = cuff(c.sleeve), U = B['upper_arm_' + side]
     out.ink = inked(`${px}upper_arm_${side}`, U, path(up, INK, sw)) + inked(`${px}forearm_${side}`, B['forearm_' + side], path(fo, INK, sw)) + inked(`${px}hand_${side}`, hm, h.ink)
     const yS = c.sleeve.len + 8
@@ -497,7 +507,7 @@
       brows += `<g id="${px}eyebrow_${b.side}" data-pivot="${b.pivot.join(' ')}" transform="translate(0 ${f1(-(lift > 0 ? lift * (b.lift || 1) : lift) * e.ry)}) rotate(${f1(ang * inner)} ${b.pivot.join(' ')})">${art(b.art)}</g>`
     }
     const m = h.mouth
-    const mouthSvg = m ? `<g id="${px}mouth" data-mouth="${face.mouth}" data-pivot="${m.x} ${m.y}" transform="translate(${m.x} ${m.y}) rotate(${m.rot || 0}) scale(${f1((m.sx || 1) * c.mouthW) / 100} ${f1(c.mouthW * (face.mouthOpen || 1)) / 100})">${mouth(c, face.mouth, px)}</g>` : ''
+    const mouthSvg = m ? `<g id="${px}mouth" data-mouth="${face.mouth}" data-pivot="${m.x} ${m.y}" transform="translate(${m.x} ${m.y}) rotate(${m.rot || 0}) scale(${f1((m.sx || 1) * c.mouthW * face.mouthWide) / 100} ${f1(c.mouthW * (face.mouthOpen || 1)) / 100})">${mouth(c, face.mouth, px, face.mouthCurve, face.mouthDrop)}</g>` : ''
     const faceClip = m && m.clip ? `<clipPath id="${px}clip_face"><path d="${m.clip}"/></clipPath>` : ''
     const under = effects(c, v, h.eyes.length ? face.fx.filter((k) => k === 'blush') : [], p.t)
     const over = effects(c, v, h.eyes.length ? face.fx.filter((k) => k !== 'blush' && k !== 'flush') : [], p.t)
@@ -528,7 +538,7 @@
     }
     const b0 = e.brow || [0, 0], add = p.brow || [0, 0]
     const br = (S1) => { const b = p['brow' + S1] || e['brow' + S1] || b0; return [b[0] + add[0], b[1] + add[1]] }
-    return { eyeR: one('R'), eyeL: one('L'), browR: br('R'), browL: br('L'), mouth: p.mouth || e.mouth || 'rest', mouthOpen: p.mouthOpen, fx: p.fx || e.fx || [], head: e.head || 0 }
+    return { eyeR: one('R'), eyeL: one('L'), browR: br('R'), browL: br('L'), mouth: p.mouth || e.mouth || 'rest', mouthOpen: p.mouthOpen, mouthCurve: p.mouthCurve || 0, mouthWide: p.mouthWide || 1, mouthDrop: p.mouthDrop || 0, fx: p.fx || e.fx || [], head: e.head || 0 }
   }
 
   /** The body of the drawing (no svg element). opts.px prefixes every id so several puppets share one page. */
@@ -593,7 +603,8 @@
     const RM = tf(B.root), scene = (s) => (s ? `<g ${RM}>${s}</g>` : '')
     const body = scene(p.behind) + A('back').map(drawArm).join('') + Lg('back').map(drawLeg).join('') + pelvis + Lg('back').map(hipCap).join('') + Lg('mid').map(drawLeg).join('') +
       torso + A('back').map(caps).join('') + Lg('front').map(drawLeg).join('') + scene(p.mid) + A('mid').map(drawArm).join('') + HM + A('top').map(drawArm).join('') + scene(p.front)
-    return { body, sol, face }
+    // over: arms that belong in front of someone else; head: the head again (with a hand held to it), for in front of such an arm
+    return { body, over: A('over').map(drawArm).join(''), head: HM + A('top').map(drawArm).join(''), sol, face }
   }
 
   function render(id, pose = {}, opts = {}) {

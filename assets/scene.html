@@ -5,31 +5,47 @@
 </head><body>
 <div id="main" data-composition-id="main" data-width="720" data-height="1280" data-start="0" data-duration="{{DURATION}}">
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="1280" viewBox="0 0 720 1280" stroke-linecap="round" stroke-linejoin="round">
+<g id="set-cam"><g id="bg">{{BG}}</g></g>
 <g id="shot-cam">
-<g id="bg">{{BG}}</g>
+<g id="floor-cam"></g>
 <g id="props-back">{{PROPS_BACK}}</g>
 <g id="air-back"></g>
 <g id="people"></g>
+<g id="hands"></g>
+<g id="heads"></g>
 <g id="props-front">{{PROPS_FRONT}}</g>
 </g>
 <g id="air-front"></g>
 </svg></div>
 <script>
 const P = {{PARAMS}};
-const FPS = 30, layer = document.getElementById("people"), shotCam = document.getElementById("shot-cam");
+const FPS = 30, layer = document.getElementById("people"), shotCam = document.getElementById("shot-cam"), setCam = document.getElementById("set-cam");
+// people stand on the floor: when the set further away moves by itself, the floor goes with them
+const floor = P.set_path && document.querySelector("#bg #floor");
+if (floor) {
+  const place = document.querySelector("#bg > g").cloneNode(false);
+  place.appendChild(floor);
+  document.getElementById("floor-cam").appendChild(place);
+}
 const order = P.people.map((p, k) => ({ p, k })).sort((a, b) => ((a.p.frames.find(Boolean) || {}).z || 0) - ((b.p.frames.find(Boolean) || {}).z || 0));
 const groups = order.map(() => layer.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "g")));
+const hands = order.map(() => document.getElementById("hands").appendChild(document.createElementNS("http://www.w3.org/2000/svg", "g")));
+const heads = order.map(() => document.getElementById("heads").appendChild(document.createElementNS("http://www.w3.org/2000/svg", "g")));
 const world = Ambient.setup({{AMBIENT}}, document);
 function draw(t) {
   world(t);
   const i = Math.min(P.frames - 1, Math.max(0, Math.round(t * FPS)));
   const c = P.camera_path && P.camera_path[i];
+  const far = P.set_path ? P.set_path[i] : c;
   if (c) shotCam.setAttribute("transform", `translate(${c.x} ${c.y}) scale(${c.k})`);
+  if (far) setCam.setAttribute("transform", `translate(${far.x} ${far.y}) scale(${far.k})`);
   order.forEach(({ p, k }, j) => {
-    const f = p.frames[i], g = groups[j];
-    if (!f) { g.innerHTML = ""; return; }
+    const f = p.frames[i], g = groups[j], h = hands[j], e = heads[j];
+    if (!f) { g.innerHTML = h.innerHTML = e.innerHTML = ""; return; }
     g.innerHTML = Puppet.frameSvg(f, t, p.character, `p${k}`, k + 3);
-    g.setAttribute("transform", Puppet.transform(f, t, k + 3, p.character));
+    h.innerHTML = Puppet.overSvg(f, t, p.character, `p${k}`, k + 3);
+    e.innerHTML = Puppet.headSvg(f, t, p.character, `p${k}`, k + 3, p.person, P.people.map((q) => q.frames[i]));
+    for (const q of [g, h, e]) q.setAttribute("transform", Puppet.transform(f, t, k + 3, p.character));
   });
 }
 const tl = gsap.timeline({ paused: true });

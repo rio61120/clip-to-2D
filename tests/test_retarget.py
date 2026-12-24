@@ -1,9 +1,10 @@
 import math
 
+import numpy as np
 import pytest
 
 from clip2d.result import Result
-from clip2d.retarget import head_centre, retarget_shot, rig_points, run
+from clip2d.retarget import _unfold, head_centre, retarget_shot, rig_points, run
 
 ANCHORS = rig_points("teo")["anchors"]
 from clip2d.schemas import Cast, ShotSheet
@@ -65,14 +66,15 @@ def test_puppet_absent_outside_tracklet():
 def test_override_beats_signal():
     def det(i):
         f = face(0.5)
-        f["squint"] = 0.8 if i < 40 else 0.3
+        f["smile"] = 0.8 if i < 40 else 0.1
         return {"faces": [f], "hands": [], "bodies": []}
     t = build_track("S01", frames(120, det))
     plain = retarget_shot(t, sheet(), cast_for("teo"), 720, 1280).people[0]
-    assert plain.frames[20].face == "doubt"
+    assert plain.frames[20].face == "happy"
     over = {"person": "P1", "start": 0, "end": 30, "field": "face", "value": "neutral", "reason": "deadpan in the clip"}
     fixed = retarget_shot(t, sheet(overrides=[over]), cast_for("teo"), 720, 1280).people[0]
-    assert fixed.frames[20].face == "neutral" and fixed.frames[35].face == "doubt"
+    assert fixed.frames[20].face == "neutral" and fixed.frames[35].face == "happy"
+    assert fixed.frames[20].live is None and fixed.frames[80].live is not None      # an ordered face is the drawing, as it is
 
 
 def test_empty_shot_writes_empty_people():
@@ -112,13 +114,13 @@ def test_head_stays_on_face_with_lean_and_tilt():
         return {"faces": [f], "hands": [], "bodies": [{"nose": [0.5, 0.4], "ear_l": None, "ear_r": None,
                 "sh_l": [0.7, 0.62], "sh_r": [0.3, 0.70], "el_l": None, "el_r": None, "wr_l": None, "wr_r": None, "vis": {}}]}
     f = retarget_shot(build_track("S01", frames(30, det)), sheet(), cast_for("teo"), 720, 1280).people[0].frames[15]
-    assert f.body != 0 and f.tilt != 0
+    assert f.bend.spine != 0 and f.tilt != 0
     hx, hy = drawn_head(f)
     assert abs(hx - 360) <= 2 and abs(hy - 512) <= 2
 
 
 def test_contact_lands_with_both_bodies_leaning():
-    from clip2d.retarget import to_canvas
+    from clip2d.retarget import on_body, to_canvas
 
     def det(i):
         a, b = face(0.3), face(0.75)
@@ -128,10 +130,10 @@ def test_contact_lands_with_both_bodies_leaning():
     contact = {"start": 10, "end": 40, "actor": "P2", "hand": "auto", "target": "P1", "part": "chest"}
     a, b = retarget_shot(build_track("S01", frames(60, det)), sheet(contacts=[contact]), cast_for("teo", "beou"), 720, 1280).people
     fa, fb = a.frames[25], b.frames[25]
-    assert fa.body != 0
+    assert fa.bend.spine != 0
     arm = fb.arm_l or fb.arm_r
     tx, ty = to_canvas(fb, (arm.tx, arm.ty))
-    ax, ay = to_canvas(fa, ANCHORS["chest"])
+    ax, ay = on_body(fa, ANCHORS["chest"])
     assert abs(tx - ax) <= 6 and abs(ty - ay) <= 6
 
 
@@ -161,7 +163,7 @@ def test_face_priority():
         return {"faces": [f], "hands": [], "bodies": []}
     p = retarget_shot(build_track("S01", frames(120, det)), sheet(), cast_for("teo"), 720, 1280).people[0].frames
     assert p[30].face == "happy"
-    assert p[50].roll_eyes > 0.5 and p[50].face == "doubt"
+    assert p[50].roll_eyes > 0.5 and p[50].face == "neutral" and p[50].live.look[1] < -0.8
 
 
 def _zoom_out(n=120, start=0):
@@ -310,7 +312,7 @@ def test_arms_down_marks_the_frames_it_covers():
     t = build_track("S01", frames(40, lambda i: {"faces": [face(0.5)], "hands": [], "bodies": []}))
     over = {"person": "P1", "start": 10, "end": 39, "field": "arms_down", "value": "right", "reason": "the raised finger hides a face"}
     f = retarget_shot(t, sheet(overrides=[over]), cast_for("teo"), 720, 1280).people[0].frames
-    assert f[5].down == "" and f[20].down == "r"
+    assert f[5].down == "lr" and f[20].down == "r"
 
 
 def test_nodder_and_gesturer_stand_where_told_and_move_one_thing():
@@ -378,3 +380,96 @@ def test_camera_push_keeps_the_face_where_it_is_and_stays_inside_the_frame():
     assert path[100].k * face_x + path[100].x == pytest.approx(face_x, abs=1) and path[100].k * face_y + path[100].y == pytest.approx(face_y, abs=1)
     for c in path:
         assert c.x <= 0.1 and c.y <= 0.1 and c.x >= 720 * (1 - c.k) - 0.1 and c.y >= 1280 * (1 - c.k) - 0.1
+
+
+def _pat(hand_y=0.75, n=60, seen=range(0, 60), mid_dx=-0.10, order=("teo", "beou"), **extra):
+    """A in front on the left, B behind on the right, B's hand over A's chest."""
+    det = frames(n, lambda i: {"faces": [face(0.30, 0.4, w=0.40), face(0.75, 0.4, w=0.34)], "bodies": [],
+                               "hands": [hand(0.32, hand_y, wrist=(0.42, hand_y), mid=(0.42 + mid_dx, hand_y))] if i in seen else []})
+    return retarget_shot(build_track("S01", det), sheet(**extra), cast_for(*order), 720, 1280)
+
+
+def test_a_hand_over_someone_in_front_is_drawn_over_them_without_a_contact():
+    from clip2d.retarget import to_canvas
+    a, b = _pat().people
+    fa, fb = a.frames[30], b.frames[30]
+    assert fb.arm_l.over == "P1" and fb.arm_r is None and fa.arm_l is None and fa.arm_r is None
+    x, y = to_canvas(fb, (fb.arm_l.tx, fb.arm_l.ty))
+    left, right, belly = (to_canvas(fa, ANCHORS[k]) for k in ("shoulder_left", "shoulder_right", "belly"))
+    assert left[0] < x < right[0] + 40 and left[1] < y < belly[1]
+
+
+def test_the_hand_keeps_its_height_on_the_body():
+    ys = [_pat(hand_y=y).people[1].frames[30].arm_l.ty for y in (0.62, 0.75, 0.88)]
+    assert ys[1] - ys[0] > 25 and ys[2] - ys[1] > 25
+
+
+def test_the_hand_points_where_it_points_in_the_clip():
+    f = _pat().people[1].frames[30]
+    assert f.arm_l.angle == pytest.approx(-90, abs=2)
+
+
+def test_an_arm_nobody_sees_hangs_and_gestures_come_and_go_smoothly():
+    f = _pat(seen=range(20, 41)).people[1].frames
+    assert f[0].arm_l is None and f[0].down == "lr" and f[59].arm_l is None
+    hang = rig_points("beou")["hang"]["l"]
+    path = [hang if q.arm_l is None else (q.arm_l.tx, q.arm_l.ty) for q in f]
+    whole = math.dist(path[30], hang)
+    assert whole > 80 and max(math.dist(p, q) for p, q in zip(path, path[1:])) < 0.35 * whole
+
+
+def test_the_drawn_pose_can_be_asked_back():
+    over = {"person": "P2", "start": 0, "end": 59, "field": "arms_down", "value": "none", "reason": "the owner likes the drawn pose"}
+    assert _pat(seen=(), overrides=[over]).people[1].frames[30].down == ""
+
+
+def test_a_hand_is_followed_while_its_owners_face_is_lost():
+    """B's face is lost for 25 frames in the middle of the gesture and comes back as a new tracklet."""
+    det = frames(100, lambda i: {"faces": [face(0.30, 0.4, w=0.40)] + ([] if 40 <= i < 65 else [face(0.75, 0.4, w=0.34)]), "bodies": [],
+                                 "hands": [hand(0.32, 0.75, wrist=(0.42, 0.75), mid=(0.32, 0.75))] if i >= 50 else []})
+    two = Cast.model_validate({"schema_version": 1, "people": [
+        {"id": "P1", "character": "teo", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T1"]}, "crop": "c.jpg"},
+        {"id": "P2", "character": "beou", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T2", "T3"]}, "crop": "c.jpg"}]})
+    f = retarget_shot(build_track("S01", det), sheet(), two, 720, 1280).people[1].frames
+    assert all(q.arm_l and q.arm_l.over == "P1" for q in f[54:95])
+
+
+def test_a_standing_person_keeps_their_feet_while_the_head_moves():
+    det = frames(120, lambda i: {"faces": [face(0.5 + 0.03 * math.sin(i / 9), 0.4, w=0.3)], "hands": [], "bodies": []})
+    f = retarget_shot(build_track("S01", det), sheet(), cast_for("teo"), 720, 1280).people[0].frames
+    assert len({(q.x, q.y, q.s) for q in f}) <= 2 and max(q.bend.spine for q in f) - min(q.bend.spine for q in f) > 2
+    heads = [head_centre(q)[0] for q in f]
+    assert max(abs(h - 720 * (0.5 + 0.03 * math.sin(i / 9))) for i, h in enumerate(heads)) < 9
+
+
+def test_a_guessed_wrist_on_someone_else_is_no_gesture():
+    """No hand is seen; the pose model puts A's wrist on B."""
+    def at(i):
+        body = {"nose": [0.30, 0.4], "ear_l": None, "ear_r": None, "sh_l": [0.45, 0.62], "sh_r": [0.15, 0.62], "el_l": None, "el_r": None,
+                "wr_l": [0.76, 0.68] if 40 <= i < 60 else None, "wr_r": None, "vis": {}}
+        return {"faces": [face(0.30, 0.4, w=0.40), face(0.75, 0.4, w=0.34)], "bodies": [body], "hands": []}
+    two = Cast.model_validate({"schema_version": 1, "people": [
+        {"id": p, "character": c, "color_lab": [50, 0, 0], "tracklets": {"S01": [t]}, "crop": "c.jpg"} for p, c, t in (("P1", "teo", "T1"), ("P2", "beou", "T2"))]})
+    track = build_track("S01", frames(100, at))
+    assert track.people[0].body.wr_l[50]
+    f = retarget_shot(track, sheet(), two, 720, 1280).people[0].frames
+    assert all(q.arm_l is None and q.arm_r is None for q in f)
+
+
+def test_a_hand_on_someone_else_never_folds_its_arm_double():
+    joint = (100.0, 200.0)
+    for p in ((100, 200), (95, 230), (130, 190), (40, 210)):
+        q = _unfold(np.array(p, float), joint, 120, -1)
+        assert math.dist(q, joint) == pytest.approx(120) and q[1] >= p[1]
+    assert tuple(_unfold(np.array([-50.0, 300.0]), joint, 120, -1)) == (-50, 300)
+
+
+def test_a_fist_near_the_lens_is_drawn_larger():
+    def det(i):
+        h = hand(0.5, 0.75, wrist=(0.54, 0.75), mid=(0.47, 0.75))
+        h["size"] = 0.2 if i < 60 else 0.3
+        return {"faces": [face(0.3, w=0.3), face(0.75, w=0.3)], "bodies": [], "hands": [h]}
+    who = retarget_shot(build_track("S01", frames(120, det)), sheet(), cast_for("teo", "beou"), 720, 1280).people
+    grow = [arm.grow for arm in (f.arm_l or f.arm_r for q in who for f in q.frames) if arm]
+    assert len(grow) == 120 and abs(grow[45] - (0.2 / 0.3 / 0.62) ** 1.8) < 0.03 and 1.8 < grow[90] <= 2.0
+    assert max(abs(a - b) for a, b in zip(grow, grow[1:])) < 0.12         # it comes nearer, it does not switch

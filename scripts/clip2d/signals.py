@@ -12,11 +12,9 @@ import numpy as np
 
 PROFILE_YAW = 0.5          # |yaw| above this: eye landmarks and mouth geometry are unreliable
 CLOSED_OF_REST = 0.35      # eyes closed below this share of the person's resting openness
-SLEEPY_OF_REST = 0.5
 BLINK_OVER_REST = 0.2      # the blink blendshape must rise this far over rest to confirm a frontal blink
 ROLL_OVER_REST = 0.22      # eyeLookUp (median of 9 frames) this far over rest = eye roll
 ROLL_MIN_FRAMES = 9
-DOUBT_SQUINT, DOUBT_BROW, DOUBT_MIN_FRAMES = 0.18, 0.22, 8
 MOUTH_OPEN, MOUTH_CLOSE = 0.15, 0.08          # Kalidokit mouth_y
 LIPS_OPEN, LIPS_CLOSE = 0.06, 0.045           # lip gap / face height, for profile faces
 VOWELS = ("a", "e", "i", "o", "u")
@@ -51,15 +49,6 @@ def _median(x: np.ndarray, window: int) -> np.ndarray:
     return out
 
 
-def _smooth(x: np.ndarray, k: int) -> np.ndarray:
-    out = np.full(len(x), np.nan)
-    for i in range(len(x)):
-        chunk = x[max(0, i - k):i + k + 1]
-        if np.isfinite(chunk).any():
-            out[i] = np.nanmean(chunk)
-    return out
-
-
 def _base(x: np.ndarray) -> float:
     return float(np.nanmedian(x)) if np.isfinite(x).any() else math.nan
 
@@ -83,7 +72,7 @@ def _hysteresis(value: np.ndarray, on: np.ndarray, off: np.ndarray) -> np.ndarra
     return out
 
 
-def _arrays(face: dict) -> dict[str, np.ndarray]:
+def arrays(face: dict) -> dict[str, np.ndarray]:
     out = {k: np.asarray([np.nan if v is None else v for v in vals], float)
            for k, vals in face.items() if k != "state" and vals is not None}
     n = len(out["up"])
@@ -100,16 +89,15 @@ def _openness(f: dict[str, np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
 
 def baselines(faces: list[dict]) -> dict[str, float]:
     """A person's resting face over the whole clip (all their tracklets in all shots)."""
-    parts = [_arrays(f) for f in faces]
-    cat = {k: np.concatenate([p[k] for p in parts]) for k in ("squint", "brow_down", "up", "blink", "smile", "brow_up")}
+    parts = [arrays(f) for f in faces]
+    cat = {k: np.concatenate([p.get(k, np.full(len(p["up"]), np.nan)) for p in parts])
+           for k in ("squint", "brow_down", "up", "blink", "smile", "brow_up", "gaze_x", "gaze_y")}
     opens = [np.where(prof, np.nan, op) for op, prof in (_openness(p) for p in parts)]
-    return {"squint": _base(cat["squint"]), "brow_down": _base(cat["brow_down"]), "up": _base(cat["up"]),
-            "blink": _base(cat["blink"]), "open": _base(np.concatenate(opens)), "smile": _base(cat["smile"]),
-            "brow_up": _base(cat["brow_up"])}
+    return {**{k: _base(v) for k, v in cat.items()}, "open": _base(np.concatenate(opens))}
 
 
 def expressions(face: dict, baseline: dict[str, float] | None = None) -> dict[str, np.ndarray]:
-    f = _arrays(face)
+    f = arrays(face)
     n = len(f["up"])
     yaw = np.nan_to_num(f.get("yaw", np.zeros(n)), nan=0.0)
     openness, profile = _openness(f)
@@ -126,12 +114,6 @@ def expressions(face: dict, baseline: dict[str, float] | None = None) -> dict[st
     agrees = blink > (blink_rest if np.isfinite(blink_rest) else 0.1) + BLINK_OVER_REST
     lids = openness < max(0.05, CLOSED_OF_REST * rest) if np.isfinite(rest) else np.zeros(n, bool)
     closed = np.where(profile, blink > 0.55, (lids & agrees) | (blink > 0.55))
-    heavy = _smooth(openness, 3) < SLEEPY_OF_REST * rest if np.isfinite(rest) else np.zeros(n, bool)
-    sleepy = np.where(profile, _smooth(blink, 3) > 0.3, heavy & (_smooth(blink, 3) > (blink_rest if np.isfinite(blink_rest) else 0.1) + 0.1))
-    sleepy &= ~closed
-
-    doubt = runs((f["squint"] > rest_of("squint", f["squint"]) + DOUBT_SQUINT)
-                 | (f["brow_down"] > rest_of("brow_down", f["brow_down"]) + DOUBT_BROW), DOUBT_MIN_FRAMES)
 
     up = _median(f["up"], 9)
     roll = np.clip((up - rest_of("up", f["up"]) - (ROLL_OVER_REST - 0.05)) / 0.1, 0, 1)
@@ -139,23 +121,13 @@ def expressions(face: dict, baseline: dict[str, float] | None = None) -> dict[st
 
     level = np.where(profile, f["lips"], f["mouth_y"])
     mouth_open = _hysteresis(level, np.where(profile, LIPS_OPEN, MOUTH_OPEN), np.where(profile, LIPS_CLOSE, MOUTH_CLOSE))
-    shapes = np.nan_to_num(np.stack([f[f"mouth_{v}"] for v in VOWELS], axis=1))
-    vowel = np.empty(n, object)
-    for i in range(n):
-        if not mouth_open[i]:
-            vowel[i] = None
-        elif profile[i]:
-            vowel[i] = "a" if f["lips"][i] > 0.1 else "o"
-        else:
-            vowel[i] = VOWELS[int(np.argmax(shapes[i]))]
     smile_rest = rest_of("smile", f["smile"])
     happy = runs(f["smile"] > (smile_rest if np.isfinite(smile_rest) else 0.1) + HAPPY_OVER_REST, HAPPY_MIN_FRAMES)
     brow_rest = rest_of("brow_up", f["brow_up"])
     wide = openness > SURPRISE_OPEN * rest if np.isfinite(rest) else np.zeros(n, bool)
     raised = f["brow_up"] > (brow_rest if np.isfinite(brow_rest) else 0.05) + SURPRISE_BROW
     surprise = runs(wide & raised & mouth_open & ~profile, SURPRISE_MIN_FRAMES)
-    return {"doubt": doubt, "roll": roll, "closed": closed, "sleepy": sleepy, "mouth_open": mouth_open, "vowel": vowel,
-            "happy": happy, "surprise": surprise}
+    return {"roll": roll, "closed": closed, "happy": happy, "surprise": surprise}
 
 
 def one_euro(x: np.ndarray, fps: float = 30, min_cutoff: float = 1.0, beta: float = 0.007, d_cutoff: float = 1.0) -> np.ndarray:

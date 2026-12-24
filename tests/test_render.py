@@ -126,6 +126,7 @@ def test_shot_camera_moves_background_props_and_people_together():
 
     template = (ASSETS / "scene.html").read_text()
     cam_open = template.index('<g id="shot-cam">')
-    assert cam_open < template.index('<g id="bg">') < template.index('<g id="people">') < template.index('<g id="props-front">')
+    assert template.index('<g id="set-cam">') < template.index('<g id="bg">') < cam_open < template.index('<g id="floor-cam">') < template.index('<g id="people">') < template.index('<g id="props-front">')
     assert template.index('<g id="props-front">') < template.index("</g>\n</svg>")
     assert 'shotCam.setAttribute("transform", `translate(${c.x} ${c.y}) scale(${c.k})`)' in template
+    assert "const far = P.set_path ? P.set_path[i] : c;" in template and 'setCam.setAttribute("transform", `translate(${far.x} ${far.y}) scale(${far.k})`)' in template

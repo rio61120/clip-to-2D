@@ -4,6 +4,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import numpy as np
+
 from clip2d.ffmpeg import channels, run as ff
 from clip2d.jsonio import digest, file_sha, read_json
 from clip2d.paths import ASSETS
@@ -53,6 +55,21 @@ def extract(orig: Path, job_dir: Path) -> bool:
     ff(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(orig), "-map", "0:a:0", "-af", "aresample=48000:async=1:first_pts=0",
         "-sample_fmt", "s16", str(out)], "clip sound")
     return True
+
+
+def voice(job_dir: Path, start: int, frames: int) -> np.ndarray | None:
+    """0..1 per frame of a shot: how loud the clip's own sound is where voices are. None when the clip has no sound."""
+    track = job_dir / TRACK
+    if not track.is_file():
+        return None
+    raw = ff(["ffmpeg", "-nostdin", "-v", "error", "-i", str(track), "-af", "highpass=f=200,lowpass=f=3500", "-ac", "1", "-ar", "15360",
+              "-f", "s16le", "-"], "clip sound").stdout
+    x = np.frombuffer(raw, "<i2").astype(float) / 32768
+    x = np.pad(x, (0, max(0, (start + frames) * 512 - len(x))))[:max(len(x), (start + frames) * 512)]      # 512 samples a frame
+    whole = len(x) // 512
+    level = 10 * np.log10((x[:whole * 512].reshape(whole, 512) ** 2).mean(axis=1) + 1e-9)
+    loud = np.percentile(level, 95)
+    return np.clip((level - loud + 18) / 18, 0, 1)[start:start + frames] if loud > -60 else None
 
 
 def clip_sound(job_dir: Path) -> Path | None:
@@ -127,6 +144,10 @@ def beats(params: Params, sheet: ShotSheet) -> list[str]:
         for name, test in {"nod": lambda q: q.nod > 0.5, "wink": lambda q: (q.lid_l > 0.5) != (q.lid_r > 0.5),
                            "eye roll": lambda q: q.roll_eyes > 0.5}.items():
             out += [(i, f"{p.person} {name}") for i in _starts([bool(q and test(q)) for q in f])]
+        for side in ("arm_l", "arm_r"):
+            over = [getattr(q, side).over if q and getattr(q, side) else None for q in f]
+            touched = {c.start for c in sheet.contacts if c.actor == p.person}
+            out += [(i, f"{p.person} hand in front of {over[i]}") for i in _starts([bool(v) for v in over]) if not any(abs(i - k) <= CLOSE for k in touched)]
         for i, q in enumerate(f):
             before = f[i - 1] if i else None
             if not q:

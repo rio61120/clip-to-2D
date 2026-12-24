@@ -221,11 +221,13 @@ def validate(job_dir: Path, r: Result) -> None:
             cam, _ = shot_camera(track, cast, clip.work.width, clip.work.height)
             vx, vy, vw, vh = visible_region(cam)
             x0, y0, x1, y1 = vx, vy, vx + vw, vy + vh
-            anchor = sheet.camera.anchor if sheet.camera else None
-            if anchor in people_in_shot(cast, shot.id).values() and all(_angle(o.value) for o in sheet.overrides if o.field == "lean"):
-                from clip2d.retarget import retarget_shot, world_view
+            if sheet.camera and (sheet.camera.background or sheet.camera.anchor in people_in_shot(cast, shot.id).values()) and all(_angle(o.value) for o in sheet.overrides if o.field == "lean"):
+                from clip2d.retarget import load_scenery, retarget_shot, world_view
 
-                wx0, wy0, wx1, wy1 = world_view(retarget_shot(track, sheet, cast, clip.work.width, clip.work.height))
+                params = retarget_shot(track, sheet, cast, clip.work.width, clip.work.height, scenery=load_scenery(folder))
+                if params.set_path and "floor" not in _ids(job_dir / sheet.background.svg):
+                    r.warn(f"{shot.id}: no element with id \"floor\" in bg.svg: the floor will slide under the people's feet")
+                wx0, wy0, wx1, wy1 = world_view(params)
                 x0, y0 = min(x0, (wx0 - cam.x) / cam.scale), min(y0, (wy0 - cam.y) / cam.scale)
                 x1, y1 = max(x1, (wx1 - cam.x) / cam.scale), max(y1, (wy1 - cam.y) / cam.scale)
             need = [math.floor(x0), math.floor(y0), math.ceil(x1) - math.floor(x0), math.ceil(y1) - math.floor(y0)]
@@ -255,8 +257,8 @@ def validate(job_dir: Path, r: Result) -> None:
                 r.error(f"{shot.id}: stand for {item.person} must be 'x floor height' in canvas pixels, height 200-1280")
             if getattr(item, "field", None) == "move":
                 _check_move(shot.id, item, sheet, cast, _skeletons(), move_spec, r)
-            if getattr(item, "field", None) == "arms_down" and item.value not in ("left", "right", "both"):
-                r.error(f"{shot.id}: arms_down for {item.person} must be left, right or both (screen sides)")
+            if getattr(item, "field", None) == "arms_down" and item.value not in ("left", "right", "both", "none"):
+                r.error(f"{shot.id}: arms_down for {item.person} must be left, right or both (screen sides), or none")
             if getattr(item, "field", None) == "lean" and not _angle(item.value):
                 r.error(f"{shot.id}: lean for {item.person} must be degrees between -30 and 30 (negative leans toward screen-left)")
         if sheet.camera and sheet.camera.anchor and sheet.camera.anchor not in present:
@@ -266,7 +268,7 @@ def validate(job_dir: Path, r: Result) -> None:
 
             for problem in camera_problems(sheet.camera.moves, frames):
                 r.error(f"{shot.id}: {problem}")
-            if sheet.camera.anchor and any(m.start < (sheet.camera.settle or frames) for m in sheet.camera.moves):
+            if (sheet.camera.anchor or sheet.camera.background) and any(m.start < (sheet.camera.settle or frames) for m in sheet.camera.moves):
                 r.error(f"{shot.id}: a camera move on top of the clip's own camera: start it after `settle`")
             for m in sheet.camera.moves:
                 if m.on and m.on not in present:

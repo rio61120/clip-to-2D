@@ -8,7 +8,7 @@ Open in **step 5** before writing any override that adds acting, and in **step 6
 |---|---|
 | Cuts, head motion, gestures, contacts, expressions, mouths, the handheld camera | `still` acting, `move`, `camera.moves`, `ambient`, hair and ponytail |
 
-**The clip's timing is never re-timed.** Do not add anticipation, holds or easing to a movement that was tracked: it would leave the rhythm the owner chose. Everything below applies to the right column, and `scripts/clip2d/acting.py` already follows it. Change a number there, not in one job.
+**The clip decides which poses and when; we decide how one becomes the next.** Movement copied frame by frame looks mechanical, so `scripts/clip2d/posing.py` keeps the key poses of what was tracked at their own time and gives them the wind-up, overshoot and settle below. It never adds a pose or moves one to another beat, and mouths and cuts stay exact. The right column is `scripts/clip2d/acting.py`. Change a number there, not in one job.
 
 ## Three questions before adding a movement
 

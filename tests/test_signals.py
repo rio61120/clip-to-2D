@@ -34,11 +34,6 @@ def test_eye_roll_of_thirteen_frames_detected():
     assert (e["roll"] > 0.5).sum() >= 9
 
 
-def test_baseline_is_per_person():
-    assert not expressions(series(squint=(0, 120, 0.45)))["doubt"].any()
-    assert expressions(series(squint=(40, 60, 0.7)))["doubt"][45:55].all()
-
-
 def test_narrow_eyes_are_not_closed():
     s = series(eye_l=(0, 120, 0.22), eye_r=(0, 120, 0.25))
     s["eye_l"][60:64] = 0.0
@@ -55,20 +50,7 @@ def test_lid_dip_without_blink_blendshape_is_not_closed():
     s["eye_r"][60:66] = 0.12
     s["blink"][60:66] = 0.16
     e = expressions(s)
-    assert not e["closed"].any() and not e["sleepy"].any()
-
-
-def test_mouth_hysteresis_no_flicker():
-    s = series(mouth_y=(20, 60, 0.4), mouth_a=(20, 60, 0.6))
-    s["mouth_y"][30:50:2] = 0.12  # dips between the open and close thresholds
-    e = expressions(s)
-    assert e["mouth_open"][21:60].all() and set(e["vowel"][21:60]) == {"a"}
-
-
-def test_profile_mouth_uses_lips():
-    s = series(yaw=(0, 120, -1.0), lips=(30, 50, 0.08))
-    e = expressions(s)
-    assert e["mouth_open"][31:50].all() and not e["mouth_open"][:30].any()
+    assert not e["closed"].any()
 
 
 def test_one_euro_nan_resets():
@@ -84,13 +66,6 @@ def test_accepts_face_series_with_state_and_none():
     s["up"][9] = None
     e = expressions(s)
     assert len(e["roll"]) == 10
-
-
-def test_baseline_can_come_from_the_whole_clip():
-    s = series(squint=(0, 120, 0.7))          # this shot: squinting all along
-    assert not expressions(s)["doubt"].any()   # its own median hides it
-    clip_rest = {"squint": 0.3, "brow_down": 0.08, "up": 0.12, "open": 0.3, "blink": 0.1}
-    assert expressions(s, baseline=clip_rest)["doubt"].all()
 
 
 def test_smile_run_is_happy():

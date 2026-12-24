@@ -101,3 +101,27 @@ test('gaze and ponytail move only their own part', () => {
   assert.notStrictEqual(at({ gaze: 0.3 }), base)
   assert.ok(at({ tail: 8 }).includes('rotate(8 176 102)') && !base.includes('rotate(8 176 102)'))
 })
+
+test('a living face: every character, view and mouth is valid; eyes, brows and closed mouth follow the clip', () => {
+  const live = { look: [-0.8, 0.3], brow: [-0.3, 20], up: 0.4, lo: 0.1, curve: -0.8 }, part = (svg, id) => svg.split(`id="k-${id}"`)[1].split('</g>')[0]
+  for (const id of Toon.ids) for (const view of Toon.views) {
+    for (const mouth of Toon.mouths) assert.deepStrictEqual(svgProblems(Toon.render(id, { view, live, mouth, open: 0.8 })), [], `${id} ${view} ${mouth}`)
+    assert.deepStrictEqual(svgProblems(Toon.render(id, { view, live, face: 'happy', face2: 'neutral', mix: 0.4 })), [])
+  }
+  const draw = (l) => Toon.render('teo', { key: 'k', live: { look: [0, 0], brow: [0, 0], up: 0, lo: 0, curve: 0, ...l } })
+  const x = (l) => +draw(l).match(/id="k-pupil_right" transform="translate\(([-\d.]+)/)[1]
+  assert.ok(x({ look: [-0.8, 0] }) < x({}) && x({}) < x({ look: [0.8, 0] }))
+  for (const [name, l] of [['mouth', { curve: 1 }], ['eyebrow_right', { brow: [0.3, 0] }], ['eyelid_upper_right', { up: 0.5 }]]) assert.notStrictEqual(part(draw(l), name), part(draw({}), name), name)
+  assert.strictEqual(Toon.render('teo', { face: 'angry', live }), Toon.render('teo', { face: 'angry' }))   // a face asked for stays as drawn
+})
+
+test('screen-right is screen-right in a mirrored view too', () => {
+  const x = (view, v) => { const m = Toon.render('beou', { key: 'k', view, live: { look: [v, 0], brow: [0, 0], up: 0, lo: 0, curve: 0 } }).match(/id="k-pupil_right" transform="translate\(([-\d.]+)/); return +m[1] }
+  assert.ok(x('right3', 0.8) > x('right3', -0.8) && x('left3', 0.8) < x('left3', -0.8))    // drawn mirrored
+})
+
+test('a hand near the lens is larger, on the same wrist', () => {
+  const arm = (grow) => ({ key: 'k', arm_l: { tx: 100, ty: 560, hand: 'fist', grow } }), size = (g) => Math.abs(+Toon.render('beou', arm(g)).split('id="k-hand_right_ink"')[1].match(/matrix\(([-\d.]+ [-\d.]+)/)[1].split(' ').reduce((s, v) => Math.hypot(s, +v), 0))
+  assert.ok(Math.abs(size(1.8) / size(1) - 1.8) < 0.02)
+  assert.deepStrictEqual(Toon.joints('beou', arm(1.8)).wrist_right, Toon.joints('beou', arm(1)).wrist_right)
+})

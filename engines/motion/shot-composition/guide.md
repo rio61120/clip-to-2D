@@ -4,7 +4,7 @@ Open in **step 5** before drawing the set, and before using `stand` or `camera.m
 
 ## 1. Who decides the framing
 
-The clip does: people stand where their faces are and the clip's camera is kept through `camera.anchor`. This guide decides three things: the set behind them, where people go when the owner re-stages them (`stand`), and camera moves the owner asks for.
+The clip does: people stand where their faces are and the clip's camera, measured on the set, is kept through `camera.anchor`. This guide decides three things: the set behind them, where people go when the owner re-stages them (`stand`), and camera moves the owner asks for.
 
 ## 2. Safe area
 

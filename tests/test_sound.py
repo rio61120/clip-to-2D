@@ -190,3 +190,14 @@ def test_review_wants_the_sound_the_job_asks_for(tmp_path, change):
     report = read_json(d / "review/report.json")
     assert r.code < 30 and streams(d / "review/compare.mp4") == ["video", "audio"]
     assert report["clip_sound"] is (change == "own") and len(report["sfx"]) == (change == "effect")
+
+
+def test_voice_is_loud_where_the_sound_is(tmp_path):
+    assert sound.voice(tmp_path, 0, 30) is None
+    x = np.zeros(96000)
+    x[32000:64000] = 0.4 * np.sin(np.arange(32000) * 2 * np.pi * 600 / 48000)          # frames 20 to 39 of 60
+    raw = tmp_path / "x.raw"
+    raw.write_bytes((x * 32767).astype("<i2").tobytes())
+    ff("-f", "s16le", "-ar", "48000", "-ac", "1", "-i", str(raw), str(tmp_path / sound.TRACK))
+    v = sound.voice(tmp_path, 10, 80)
+    assert len(v) == 80 and v[12:28].min() > 0.8 and v[:8].max() == 0 and v[32:].max() == 0

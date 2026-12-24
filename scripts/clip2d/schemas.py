@@ -73,11 +73,19 @@ class FaceSeries(Strict):
     blink: list[Num]; squint: list[Num]; up: list[Num]; brow_down: list[Num]; brow_up: list[Num]
     smile: list[Num] | None = None   # added later; older tracks lack them
     jaw: list[Num] | None = None
+    frown: list[Num] | None = None
+    pucker: list[Num] | None = None
+    press: list[Num] | None = None
+    gaze_x: list[Num] | None = None  # where the eyes point within the head, + = screen-right
+    gaze_y: list[Num] | None = None  # + = up
     state: list[State]
 
 
 class HandSeries(Strict):
     cx: list[Num]; cy: list[Num]; curl: list[Num]; palm_up: list[bool | None]
+    dx: list[Num] | None = None   # wrist -> knuckles, same units as cx, cy; older tracks lack it
+    dy: list[Num] | None = None
+    size: list[Num] | None = None  # of the palm, against the work frame's width
     state: list[State]
 
 
@@ -167,10 +175,36 @@ class Override(Strict):
     start: int
     end: int
     field: Literal["face", "mouth", "view", "hidden", "extend", "lean", "still", "arms_down", "stand", "move"]
-    # extend: "start" | "end" | "both"; lean: degrees; still: "hold" | "mumble" | "clip" | "nod" | "hands" | "whisper" (what moves); arms_down: "left" | "right" | "both" (screen sides)
+    # extend: "start" | "end" | "both"; lean: degrees; still: "hold" | "mumble" | "clip" | "nod" | "hands" | "whisper" (what moves); arms_down: "left" | "right" | "both" (screen sides) | "none" (the drawn pose)
     # stand: "x floor height" on the canvas, where a still person stands; move: "<name>" or "<name> <x>", a move of the rig library
     value: str
     reason: str = Field(min_length=5)
+
+
+class SetCamera(Strict):
+    """The clip's camera over its set, in work pixels: frame i shows the widest view (frame ref) zoomed by k about the
+    frame's centre, and the centre moved by (x, y)."""
+    ref: int
+    still: bool
+    k: list[float]
+    x: list[float]
+    y: list[float]
+
+
+class Colour(Strict):
+    hex: str
+    share: float
+    where: str
+
+
+class Scenery(Strict):
+    """The set without its people. plate: what plate.jpg covers, x y w h in work pixels of the widest view."""
+    schema_version: Literal[1] = 1
+    shot: str = Field(pattern=SHOT)
+    frames: int
+    camera: SetCamera | None = None
+    colours: list[Colour] = []
+    plate: tuple[int, int, int, int]
 
 
 class CameraMove(Strict):
@@ -204,6 +238,7 @@ class Sfx(Strict):
 
 class ShotCamera(Strict):
     anchor: str | None = Field(default=None, pattern=PERSON)   # this person stands still: their apparent zoom/pan is the camera
+    background: bool | None = None                             # follow the camera measured on the set: None = when there is an anchor; true = also without one; false = the anchor alone
     settle: int | None = Field(default=None, ge=1)             # the camera eases to the widest view by this frame and stays there
     moves: list[CameraMove] = []
 
@@ -233,8 +268,13 @@ class ShotSheet(Strict):
 class Arm(Strict):
     tx: float
     ty: float
-    hand: Literal["fist", "open"]
+    hand: Literal["fist", "open", "offer", "relaxed"]
     stretch: float = 1.0
+    angle: float | None = None   # where the hand points, degrees in the rig frame: 0 down, + toward screen-right
+    turn: float = 1.0            # 0..1 how far the hand has turned to that angle, while the arm arrives or leaves
+    over: str | None = None      # the person this hand is in front of: the arm is drawn over them
+    under: bool = False          # ...but behind their head: the hand is on their body
+    grow: float = 1.0            # how much larger the hand is drawn: it is near the lens
 
 
 class Swing(Strict):
@@ -253,6 +293,26 @@ class Move(Strict):
     mix: float = Field(default=1, ge=0, le=1)
 
 
+class Body(Strict):
+    """The figure stands on its feet and bends so that the head is where the clip has it (rig units, degrees)."""
+    spine: float = 0
+    px: float = 0
+    crouch: float = 0
+    hem: float = 0
+    dangle: float = 0            # swing of the arms that hang
+    feet: dict[Literal["l", "r"], tuple[float, float]] | None = None   # while stepping: sideways, up
+    waist: tuple[float, float]   # where it bends, in this view
+
+
+class Live(Strict):
+    """The resting face as this person holds it now, on top of the character's own (face.py)."""
+    look: tuple[float | None, float] = (None, 0)   # pupils -1..1: + = screen-right (None: as drawn), + = down
+    brow: tuple[float, float] = (0, 0)             # up in eye heights, degrees with the inner end down
+    up: float = 0      # share of the eye under the upper lid, and under the lower one
+    lo: float = 0
+    curve: float = 0   # the closed mouth: -1 corners down .. 1 up
+
+
 class PuppetFrame(Strict):
     x: float
     y: float
@@ -262,7 +322,12 @@ class PuppetFrame(Strict):
     view: Literal["front", "left3", "right3"] = "front"
     face: str = "neutral"
     mouth: Literal["auto", "a", "e", "i", "o", "u"] = "auto"
-    blink: bool = False
+    open: float = 1       # how tall the open mouth is, against its drawing
+    live: Live | None = None
+    blink: float = 0      # 0..1 how shut the eyes are
+    face2: str | None = None   # the face it is coming from or turning into, and its share
+    mix: float = 0
+    bend: Body | None = None
     roll_eyes: float = 0
     arm_l: Arm | None = None
     arm_r: Arm | None = None
@@ -305,7 +370,8 @@ class Params(Strict):
     rig: Literal["toon-v1"] = "toon-v1"
     bg_extend: bool = False
     camera: Camera
-    camera_path: list[CamKey] | None = None
+    camera_path: list[CamKey] | None = None     # over the people, the props and the floor
+    set_path: list[CamKey] | None = None        # over the rest of the set, further away; None: the same as camera_path
     people: list[Puppet]
 
     @model_validator(mode="after")
@@ -313,8 +379,9 @@ class Params(Strict):
         for p in self.people:
             if len(p.frames) != self.frames:
                 raise ValueError(f"{p.person}: length {len(p.frames)} != frames {self.frames}")
-        if self.camera_path is not None and len(self.camera_path) != self.frames:
-            raise ValueError(f"camera_path: length {len(self.camera_path)} != frames {self.frames}")
+        for name, path in (("camera_path", self.camera_path), ("set_path", self.set_path)):
+            if path is not None and len(path) != self.frames:
+                raise ValueError(f"{name}: length {len(path)} != frames {self.frames}")
         return self
 
 

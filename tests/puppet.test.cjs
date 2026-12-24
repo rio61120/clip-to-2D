@@ -22,6 +22,8 @@ test('an arm target puts that wrist on the target', () => {
 
 test('eye roll uses the roll face', () => {
   assert.ok(Puppet.frameSvg({ ...base, roll_eyes: 1 }, 0, 'milem').includes('data-face="roll"'))
+  const live = { look: [0.5, -0.95], brow: [0.2, 0], up: 0, lo: 0, curve: 0 }   // someone who follows the clip rolls their own eyes
+  assert.ok(Puppet.frameSvg({ ...base, roll_eyes: 1, live }, 0, 'milem').includes('data-face="neutral"'))
 })
 
 test('placement: translate, scale, lean about the head', () => {
@@ -45,4 +47,60 @@ test('nod, wink and gesture change only the part that acts', () => {
   const at = (swing) => Toon.joints('ongcoc', { view: 'left3', swing }), a = at({ u: 8, f: 118, wrist: -34, hand: 'offer', flip: true }), b = at({ u: 26, f: 132, wrist: 0, hand: 'point' })
   assert.notDeepStrictEqual(a.wrist_left, b.wrist_left)
   for (const j of Object.keys(a)) if (!/^(elbow|wrist|hand)_left$/.test(j)) assert.deepStrictEqual(a[j], b[j], j)
+})
+
+test('an arm over someone else leaves the body and comes back as its own layer', () => {
+  const arm = { tx: 100, ty: 600, hand: 'fist', stretch: 1, angle: 40 }
+  const body = Puppet.frameSvg({ ...base, arm_l: { ...arm, over: 'P1' } }, 0, 'beou', 'p1'), over = Puppet.overSvg({ ...base, arm_l: { ...arm, over: 'P1' } }, 0, 'beou', 'p1')
+  assert.ok(!body.includes('id="p1-hand_right"') && body.includes('id="p1-hand_left"') && body.includes('id="p1-head"'))
+  assert.ok(over.includes('id="p1-hand_right"') && !over.includes('id="p1-hand_left"') && !over.includes('id="p1-head"'))
+  assert.strictEqual(Puppet.overSvg({ ...base, arm_l: arm }, 0, 'beou', 'p1'), '')
+})
+
+test('the hand turns to the angle asked for as far as a wrist bends, in both facings', () => {
+  const dir = (p, q) => Math.atan2(q[0] - p[0], q[1] - p[1]) * 180 / Math.PI, apart = (a, b) => Math.abs(((a - b + 540) % 360 + 360) % 360 - 180)
+  let reached = 0
+  for (const view of ['front', 'left3', 'right3']) for (const angle of [-150, -90, -45, 0, 60, 170]) {
+    const side = view === 'left3' ? 'left' : 'right', j = Toon.joints('teo', { view, arm_l: { tx: 200, ty: 600, hand: 'open', angle } })
+    const fore = dir(j['elbow_' + side], j['wrist_' + side]), got = dir(j['wrist_' + side], j['hand_' + side])
+    assert.ok(apart(got, fore) < 67, `${view} ${angle}: wrist bent ${apart(got, fore)}`)
+    if (apart(angle, fore) < 63) { reached++; assert.ok(apart(got, angle) < 2, `${view} ${angle}: ${got}`) }
+  }
+  assert.ok(reached >= 3)
+})
+
+test('an arm starts from where it hangs', () => {
+  for (const id of Toon.ids) for (const view of ['front', 'left3', 'right3']) {
+    const h = Toon.skeleton(id)['hang_l'], idle = Toon.joints(id, { view, down: 'lr' }), start = Toon.joints(id, { view, down: 'lr', arm_l: { tx: h[0], ty: h[1], hand: 'fist' } })
+    const side = view === 'left3' ? 'left' : 'right'
+    assert.ok(Math.hypot(idle['wrist_' + side][0] - start['wrist_' + side][0], idle['wrist_' + side][1] - start['wrist_' + side][1]) < 3, `${id} ${view}`)
+  }
+})
+
+test('the body bends over planted feet and the idle arm still starts from where it hangs', () => {
+  for (const id of Toon.ids) for (const view of ['front', 'left3', 'right3']) {
+    const bend = { spine: 14, px: 10, crouch: 8, hem: 3, dangle: 6 }, a = Toon.joints(id, { view, down: 'lr' }), b = Toon.joints(id, { view, down: 'lr', bend })
+    assert.deepStrictEqual([b.heel_left, b.heel_right], [a.heel_left, a.heel_right], `${id} ${view}`)
+    assert.ok(b.head[0] > a.head[0] + 40)
+    const { waist } = Toon.skeleton(id).views[view], r = 14 * Math.PI / 180, dx = a.neck[0] - waist[0], dy = a.neck[1] - waist[1]
+    const want = [waist[0] + dx * Math.cos(r) - dy * Math.sin(r) + 10, waist[1] + dx * Math.sin(r) + dy * Math.cos(r) + 8]
+    assert.ok(Math.hypot(b.neck[0] - want[0], b.neck[1] - want[1]) < 7, `${id} ${view}: ${b.neck} ${want}`)
+  }
+  const walk = Toon.joints('teo', { bend: { spine: 0, px: 0, crouch: 0, feet: { l: [30, 20], r: [0, 0] } } }), rest = Toon.joints('teo', {})
+  assert.ok(walk.ankle_right[0] - rest.ankle_right[0] > 5 && walk.ankle_right[1] < rest.ankle_right[1] - 10 && walk.ankle_left[0] === rest.ankle_left[0])
+})
+
+test('one face turns into another by degrees', () => {
+  const at = (o) => Toon.render('teo', { view: 'front', ...o }), whole = new Set([0.2, 0.5, 0.85].map((mix) => at({ face: 'neutral', face2: 'doubt', mix })))
+  assert.strictEqual(whole.size, 3)
+  assert.strictEqual(at({ face: 'neutral', face2: 'doubt', mix: 0 }), at({ face: 'neutral' }))
+  for (const a of Toon.faces) for (const b of Toon.faces) assert.ok(!/NaN|undefined/.test(at({ face: a, face2: b, mix: 0.4 })), `${a} ${b}`)
+})
+
+test('a head is drawn again only above an arm that lies on that body', () => {
+  const arm = { tx: 200, ty: 600, hand: 'open', over: 'P1' }, head = (q) => Puppet.headSvg(base, 0, 'teo', 'p0', 0, 'P1', [base, q])
+  const svg = head({ ...base, arm_l: { ...arm, under: true } })
+  assert.ok(svg.includes('id="p0h-head"') && !svg.includes('id="p0h-torso"'))
+  assert.strictEqual(head({ ...base, arm_l: arm }), '')
+  assert.strictEqual(head({ ...base, arm_l: { ...arm, over: 'P2', under: true } }), '')
 })

@@ -36,7 +36,7 @@ To change a finished video: `$C2D restore JOB` opens it as a new job ([restore](
 
 ## Motion
 
-The clip gives the timing; tracked movement is never re-timed. What we add (acting the owner asks for, hair, blinks, camera moves, the living set) follows `engines/`:
+The clip gives the poses, their timing and the camera; between two poses the movement is animated (wind-up, overshoot, settle), not copied frame by frame. What we add (acting the owner asks for, hair, blinks, camera moves, the living set) follows `engines/`:
 
 - `engines/motion/`: motion principles, composition and camera, colour, set drawing.
 - `engines/hyperframes/`: moving holds, ambient world, the 29 library moves, timeline and seeking.
@@ -45,7 +45,7 @@ They are guides opened from a step, not entry points, and never replace a step.
 
 ## Look
 
-Flat 2D, editable SVG, bright and dressed sets drawn after the layout of the clip's own set (where the window, sofa, door are). Never a back view. Each person keeps one character across all shots.
+Flat 2D, editable SVG; sets redrawn from the clip's own set without its people: same things, same places, same colours. Never a back view. Each person keeps one character across all shots.
 
 ## Cast
 

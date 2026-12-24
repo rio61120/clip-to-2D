@@ -71,7 +71,8 @@ def camera_problems(moves: list[CameraMove], frames: int) -> list[str]:
 
 
 def camera_moves(moves: list[CameraMove], k, ox, oy, heads: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Lay the moves over the shot's own camera (k, ox, oy), power2.inOut, never showing past the frame's edges."""
+    """(zoom, x, y) of the screen, to lay over the shot's own camera (k, ox, oy: where it has the heads), power2.inOut,
+    never showing past the frame's edges."""
     n = len(k)
     zoom, x, y = np.ones(n), np.zeros(n), np.zeros(n)
     s0, x0, y0 = 1.0, 0.0, 0.0
@@ -92,4 +93,4 @@ def camera_moves(moves: list[CameraMove], k, ox, oy, heads: dict) -> tuple[np.nd
         for v, a, b in ((zoom, s0, s1), (x, x0, x1), (y, y0, y1)):
             v[on] = (a + (b - a) * e)[on]
         s0, x0, y0 = s1, x1, y1
-    return zoom * k, zoom * ox + x, zoom * oy + y
+    return zoom, x, y

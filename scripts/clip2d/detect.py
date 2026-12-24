@@ -20,7 +20,12 @@ EYE = {"l": (130, 133, 160, 159, 158, 144, 145, 153), "r": (263, 362, 387, 386, 
 IRIS = {"l": 468, "r": 473}
 BLENDSHAPES = {"blink": ("eyeBlinkLeft", "eyeBlinkRight"), "squint": ("eyeSquintLeft", "eyeSquintRight"),
                "up": ("eyeLookUpLeft", "eyeLookUpRight"), "brow_down": ("browDownLeft", "browDownRight"),
-               "brow_up": ("browInnerUp",), "smile": ("mouthSmileLeft", "mouthSmileRight"), "jaw": ("jawOpen",)}
+               "brow_up": ("browInnerUp",), "smile": ("mouthSmileLeft", "mouthSmileRight"), "jaw": ("jawOpen",),
+               "frown": ("mouthFrownLeft", "mouthFrownRight"), "pucker": ("mouthPucker", "mouthFunnel"), "press": ("mouthPressLeft", "mouthPressRight")}
+# where the eyes point within the head: + = screen-right, + = up
+GAZE = {"gaze_x": ({"eyeLookOutLeft": 1, "eyeLookInRight": 1, "eyeLookInLeft": -1, "eyeLookOutRight": -1}),
+        "gaze_y": ({"eyeLookUpLeft": 1, "eyeLookUpRight": 1, "eyeLookDownLeft": -1, "eyeLookDownRight": -1})}
+VERSION = 2          # of what is read from a frame; older caches are detected again
 BODY = {"nose": 0, "ear_l": 7, "ear_r": 8, "sh_l": 11, "sh_r": 12, "el_l": 13, "el_r": 14, "wr_l": 15, "wr_r": 16}
 
 
@@ -99,14 +104,19 @@ def face_fields(lm: np.ndarray, scores: dict[str, float]) -> dict[str, Any]:
     for key, names in BLENDSHAPES.items():
         vals = [scores[n] for n in names if n in scores]
         out[key] = float(np.mean(vals)) if vals else None
+    for key, signs in GAZE.items():
+        out[key] = sum(scores[n] * v for n, v in signs.items()) / 2 if all(n in scores for n in signs) else None
     return out
 
 
-def hand_fields(pts: np.ndarray) -> dict[str, Any]:
+def hand_fields(pts: np.ndarray, aspect: float = 1.0) -> dict[str, Any]:
+    """aspect: height over width of the frame, for lengths."""
+    true = pts * [1.0, aspect]
     palm = float(np.linalg.norm(pts[9] - pts[0])) + 1e-4
     curl = float(np.mean([np.linalg.norm(pts[t] - pts[0]) / palm for t in (8, 12, 16, 20)]))
     return {"cx": float(pts[:, 0].mean()), "cy": float(pts[:, 1].mean()), "wrist": [float(pts[0, 0]), float(pts[0, 1])],
             "mid": [float(pts[9, 0]), float(pts[9, 1])],
+            "size": float(max(np.linalg.norm(true[9] - true[0]), 1.15 * np.linalg.norm(true[5] - true[17]))),
             "curl": curl, "palm_up": bool(np.mean(pts[[8, 12, 16, 20], 1]) < pts[0, 1] - 0.02)}
 
 
@@ -136,7 +146,7 @@ class MediaPipeDetector:
         fr, hr, pr = self.face.detect_for_video(img, ts_ms), self.hands.detect_for_video(img, ts_ms), self.pose.detect_for_video(img, ts_ms)
         faces = [face_fields(np.array([[p.x, p.y, p.z] for p in lm]), {b.category_name: b.score for b in bs})
                  for lm, bs in zip(fr.face_landmarks, fr.face_blendshapes)]
-        hands = [hand_fields(np.array([[p.x, p.y] for p in lm])) for lm in hr.hand_landmarks]
+        hands = [hand_fields(np.array([[p.x, p.y] for p in lm]), rgb.shape[0] / rgb.shape[1]) for lm in hr.hand_landmarks]
         bodies = [{**{k: [lm[i].x, lm[i].y] for k, i in BODY.items()}, "vis": {k: lm[i].visibility for k, i in BODY.items()}}
                   for lm in pr.pose_landmarks]
         return {"faces": faces, "hands": hands, "bodies": bodies}

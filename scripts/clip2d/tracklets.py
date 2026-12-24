@@ -12,13 +12,17 @@ from typing import Any
 from clip2d.schemas import Track
 
 FACE_KEYS = ("cx", "cy", "w", "h", "roll", "yaw", "pitch", "lips", "mouth_y", "mouth_a", "mouth_e", "mouth_i", "mouth_o",
-             "mouth_u", "eye_l", "eye_r", "pupil_y", "blink", "squint", "up", "brow_down", "brow_up", "smile", "jaw")
+             "mouth_u", "eye_l", "eye_r", "pupil_y", "blink", "squint", "up", "brow_down", "brow_up", "smile", "jaw",
+             "frown", "pucker", "press", "gaze_x", "gaze_y")
 BODY_KEYS = ("sh_l", "sh_r", "el_l", "el_r", "wr_l", "wr_r", "nose", "ear_l", "ear_r")
 MAX_GAP = 9          # frames bridged by interpolation; longer gaps stay missing
 MIN_FRAMES = 6       # shorter tracklets are dropped
 HAND_JUMP = 0.12
 VIS_MIN = 0.5        # pose landmarks the model itself rates below this are guesses (off-frame or hidden)
-HAND_CLAIM = 0.07    # a pose wrist this close to another person's tracked hand is that hand, not this person's
+MIN_HAND = 6         # a hand seen for fewer frames is a glimpse, not a gesture
+FOREARM = 2.8        # forearm length over wrist-to-knuckle length
+TORSO = 1.35         # half the width of the shoulders, in face widths
+HAND_CLAIM = 0.18    # a pose wrist this close to another person's tracked hand is that hand, not this person's
 
 
 def _dist(a, b) -> float:
@@ -70,6 +74,29 @@ def _owner_score(shoulder, wrist, mid) -> float:
     if abs(bx / norm) >= 0.5 and (shoulder[0] - wrist[0]) * bx < 0:
         return 3 * d
     return d
+
+
+def over_body(hx: float, hy: float, other: dict, own: dict) -> bool:
+    """Is this hand in front of `other` rather than of its owner? Faces are {cx, cy, w, h}; the bigger face is nearer."""
+    reach = abs(hx - other["cx"]) / other["w"]
+    return (reach < TORSO and hy > other["cy"] - 0.5 * other["h"]
+            and (other["w"] > own["w"] or reach < abs(hx - own["cx"]) / own["w"]))
+
+
+def _side(track: list[tuple[int, dict]], owner: _Person, people: list[_Person]) -> str:
+    """The arm (screen side) a whole gesture belongs to. Over someone else: the arm next to them, which a cartoon arm can
+    reach with. Otherwise the side the elbow is on, found by running the forearm back from the hand."""
+    toward, elbow = [], []
+    for i, h in track:
+        own = owner.face[i]
+        if own is None:
+            continue
+        other = next((p.face[i] for p in people if p is not owner and p.face[i] and over_body(h["cx"], h["cy"], p.face[i], own)), None)
+        if other:
+            toward.append(other["cx"] - own["cx"])
+        elbow.append(h["wrist"][0] + FOREARM * (h["wrist"][0] - (h.get("mid") or h["wrist"])[0]) - own["cx"])
+    votes = toward if 2 * len(toward) >= len(elbow) else elbow
+    return "left" if sorted(votes)[len(votes) // 2] < 0 else "right"
 
 
 def _fill(values: list, present: list[bool], first: int, last: int, numeric: bool = True) -> tuple[list, list[str]]:
@@ -177,9 +204,10 @@ def build_track(shot: str, frames: list[dict[str, list[dict[str, Any]]]], max_pe
         if not votes:
             continue
         p = people[max(votes, key=votes.get)]
+        if len(t) < MIN_HAND or not any(p.face[i] for i, _ in t):
+            continue
+        side = _side(t, p, people)
         for i, h in t:
-            ref = p.face[i] or p.face[p.seen[0]]
-            side = "left" if h["cx"] < ref["cx"] else "right"
             if p.hands[side][i] is None:
                 p.hands[side][i] = h
 
@@ -207,13 +235,17 @@ def build_track(shot: str, frames: list[dict[str, list[dict[str, Any]]]], max_pe
             series = {}
             for key in ("cx", "cy", "curl"):
                 series[key], hstate = _fill([o[key] if o else None for o in obs], seen, a, b)
+            for key, axis in (("dx", 0), ("dy", 1)):
+                series[key], _ = _fill([(o.get("mid") or o["wrist"])[axis] - o["wrist"][axis] if o else None for o in obs], seen, a, b)
+            if any(o and o.get("size") for o in obs):
+                series["size"], _ = _fill([o.get("size") if o else None for o in obs], seen, a, b)
             series["palm_up"], _ = _fill([o["palm_up"] if o else None for o in obs], seen, a, b, numeric=False)
             hands[side] = {**series, "state": hstate}
         has_body = [b is not None for b in p.body]
         body = None
         if any(has_body):
             others = [q for q in kept if q is not p]
-            body = {key: [_landmark(b, key, [h["wrist"] for q in others for h in (q.hands["left"][i], q.hands["right"][i]) if h])
+            body = {key: [_landmark(b, key, [pt for q in others for h in (q.hands["left"][i], q.hands["right"][i]) if h for pt in (h["wrist"], (h["cx"], h["cy"]))])
                           if b else None for i, b in enumerate(p.body)] for key in BODY_KEYS}
             body["state"] = ["measured" if x else "missing" for x in has_body]
         hand_frames = sum(1 for i in range(n) if p.hands["left"][i] or p.hands["right"][i])

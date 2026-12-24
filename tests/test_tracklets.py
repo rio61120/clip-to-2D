@@ -149,3 +149,27 @@ def test_wrist_on_another_persons_hand_is_dropped():
     assert all(w is None for w in a.body.wr_l)
     assert all(w is not None for w in build_track("S01", frames(20, lambda i: {
         "faces": [face(0.3)], "hands": [], "bodies": [_arm_body((0.3, 0.4), (0.4, 0.7))]})).people[0].body.wr_l)
+
+
+def test_one_gesture_stays_on_one_arm_when_the_hand_crosses_the_face_line():
+    """B (right, behind) pats A's shoulder: the hand slides from B's right to B's left. It is one arm, the one next to A."""
+    def det(i):
+        x = 0.74 - 0.004 * i
+        return {"faces": [face(0.30, w=0.40), face(0.68, w=0.36)], "bodies": [],
+                "hands": [hand(x, 0.70, wrist=(x + 0.27, 0.80), mid=(x + 0.02, 0.71))]}
+    b = max(build_track("S01", frames(40, det)).people, key=lambda p: p.face.cx[0])
+    assert b.hands.right is None and all(v is not None for v in b.hands.left.cx)
+
+
+def test_a_free_hand_goes_to_the_arm_its_forearm_comes_from():
+    """Alone, right forearm across the chest: the hand is left of the face, the elbow is not."""
+    det = frames(20, lambda i: {"faces": [face(0.5, w=0.2)], "bodies": [], "hands": [hand(0.46, 0.75, wrist=(0.54, 0.77), mid=(0.47, 0.75))]})
+    p = build_track("S01", det).people[0]
+    assert p.hands.left is None and p.hands.right is not None
+
+
+def test_a_hand_seen_for_a_moment_is_not_a_gesture():
+    det = frames(60, lambda i: {"faces": [face(0.5)], "bodies": [],
+                                "hands": [hand(0.6, 0.8, wrist=(0.62, 0.9), mid=(0.6, 0.8))] if 20 <= i < 24 else []})
+    p = build_track("S01", det).people[0]
+    assert p.hands.left is None and p.hands.right is None

@@ -97,7 +97,7 @@ def main() -> None:
         shutil.copyfile(SKILL / name, hf / name)
     subprocess.run(["npm", "ci", "--no-audit", "--no-fund", "--loglevel=error"], cwd=hf, check=True, env=env)
 
-    print("3/3 Tracking models (20 MB)...", flush=True)
+    print("3/3 Tracking models (36 MB)...", flush=True)
     for name, spec in models.items():
         download(spec["url"], tools / "models" / name, spec["sha256"], cafile)
     print(f"installed into {tools}")

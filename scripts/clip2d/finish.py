@@ -19,10 +19,10 @@ from clip2d.workspace import JOB_ID, Workspace
 
 ARCHIVE = "production.zip"
 KEEP = ("final.mp4", TRACK, "job.json", "clip.json", "cast.json", "review/report.json", "review/critic.md",
-        "shots/*/shot.json", "shots/*/params.json", "shots/*/track.json", "shots/*/*.svg", "shots/*/scene/*")
+        "shots/*/shot.json", "shots/*/params.json", "shots/*/track.json", "shots/*/scenery.json", "shots/*/*.svg", "shots/*/scene/*")
 # made from the clip, or rebuilt by a command
 DROP = ("source/*", "media/*", "cast/*", "cast.png", "review/compare.mp4", "review/strips/*", "shots/*/keyframes/*",
-        "shots/*/detections.json", "shots/*/suggestions.json")
+        "shots/*/plate.jpg", "shots/*/scenery.key", "shots/*/detections.json", "shots/*/suggestions.json")
 JUNK = {".DS_Store"}
 SUFFIXES = {".json", ".md", ".svg", ".mp4", ".html", ".js", ".signature", ".flac", ""}
 MAX_FILES, MAX_BYTES = 5000, 2 * 1024**3
