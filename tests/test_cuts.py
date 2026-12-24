@@ -28,7 +28,7 @@ def test_weak_scores_ignored():
 def test_fast_zoom_is_not_a_cut(tmp_path):
     out = tmp_path / "zoom.mp4"
     ff("-f", "lavfi", "-i", "testsrc2=s=360x640:r=30:d=3", "-vf",
-       "scale=w='trunc(iw*(1+2*min(t\\,0.6))/2)*2':h=-2:eval=frame,crop=360:640", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(out))
+       "zoompan=z='1+2*min(on/30\\,0.6)':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d=1:s=360x640:fps=30", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(out))
     sampled, every = scene_changes(out)
     assert max((s for _, s in sampled), default=0) >= 0.15, "the zoom must score like a cut for this test to mean anything"
     assert cut_frames(sampled, every, fps=30, video=out) == []

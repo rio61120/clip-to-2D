@@ -71,7 +71,7 @@ def test_the_clips_sound_stays_on_its_picture(tmp_path, late):
     clip = read_json(d / "clip.json")
     (d / "media").mkdir()
     for s in clip["shots"]:   # the "animation" is the clip itself, cut into its shots
-        ff("-i", str(d / "source/work.mp4"), "-vf", f"trim=start_frame={s['start']}:end_frame={s['end']},setpts=PTS-STARTPTS", str(d / f"media/{s['id']}.mp4"))
+        ff("-i", str(d / "source/work.mp4"), "-vf", f"trim=start_frame={s['start']}:end_frame={s['end']},setpts=PTS-STARTPTS", "-r", "30", str(d / f"media/{s['id']}.mp4"))
     out = render.assemble(d)
     grey = subprocess.run(["ffmpeg", "-v", "error", "-i", str(out), "-vf", "scale=1:1,format=gray", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
     seen = next(i for i, v in enumerate(grey) if v > 128) / 30
