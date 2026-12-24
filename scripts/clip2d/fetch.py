@@ -32,7 +32,7 @@ def explain(msg: str, cookies_given: bool) -> FetchError:
         if cookies_given:
             return FetchError("needs_cookies", f"the cookies passed were not accepted: {msg}")
         return FetchError("needs_cookies", f"this post needs a logged-in session: pass --cookies FILE ({msg})")
-    return FetchError("other", f"{msg} (if the link opens in a browser, the site has probably changed: run install.sh again, it takes the newest yt-dlp)")
+    return FetchError("other", f"{msg} (if the link opens in a browser, the site has probably changed: run install again, it takes the newest yt-dlp)")
 
 
 def download(url: str, dest_dir: Path, cookies: Path | None = None, cafile: str | None = None) -> Path:

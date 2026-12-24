@@ -7,7 +7,7 @@ tools/ca.pem and used for pip, npm and the downloads. TLS verification is never 
 from __future__ import annotations
 
 import gzip
-import hashlib
+import http.client
 import json
 import os
 import platform
@@ -17,6 +17,8 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -25,6 +27,7 @@ SKILL = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SKILL / "scripts"))
 
 from clip2d import machine  # noqa: E402
+from clip2d.jsonio import file_sha  # noqa: E402
 from clip2d.workspace import workspace_root  # noqa: E402
 
 
@@ -84,14 +87,46 @@ def ca_bundle(tools: Path, probe_url: str) -> str | None:
     return str(pem)
 
 
-def download(url: str, dest: Path, sha: str, cafile: str | None) -> None:
-    if dest.is_file() and hashlib.sha256(dest.read_bytes()).hexdigest() == sha:
+def download(url: str, dest: Path, sha: str, cafile: str | None, tries: int = 6) -> None:
+    """Goes on where a dropped connection stopped, also in the next run of the installer."""
+    if dest.is_file() and file_sha(dest) == sha:
         return
     ctx = ssl.create_default_context(cafile=cafile)
-    data = urllib.request.urlopen(url, timeout=120, context=ctx).read()
-    if hashlib.sha256(data).hexdigest() != sha:
+    part = workspace_root(None) / "tools" / f"{sha[:16]}.part"
+    for left in reversed(range(tries)):
+        have = part.stat().st_size if part.is_file() else 0
+        try:
+            request = urllib.request.Request(url, headers={"Range": f"bytes={have}-"} if have else {})
+            with urllib.request.urlopen(request, timeout=60, context=ctx) as src, open(part, "ab" if have else "wb") as out:
+                if have and src.status != 206:      # this server starts over
+                    out.truncate(0)
+                shutil.copyfileobj(src, out, 1 << 18)
+                whole = src.length in (0, None)     # what the server announced and did not send
+        except urllib.error.HTTPError as exc:
+            if exc.code != 416 or not have:         # 416: nothing is left to fetch
+                raise
+            whole = True
+        except (OSError, http.client.HTTPException) as exc:
+            if not left:
+                raise OSError(f"{url}: {exc}") from exc
+            whole = False
+        if whole:
+            break
+        print("  the connection dropped, going on...", flush=True)
+        time.sleep(2)
+    if file_sha(part) != sha:
+        part.unlink()
         sys.exit(f"{dest.name}: sha256 mismatch after download; refusing to install it")
-    dest.write_bytes(data)
+    os.replace(part, dest)
+
+
+def unzip(archive: Path, dest: Path) -> None:
+    """With the files' permissions, which zipfile leaves out."""
+    with zipfile.ZipFile(archive) as z:
+        for item in z.infolist():
+            path = Path(z.extract(item, dest))
+            if mode := (item.external_attr >> 16) & 0o777:
+                path.chmod(mode | 0o600)
 
 
 def install_node(tools: Path, cafile: str | None) -> None:
@@ -104,8 +139,7 @@ def install_node(tools: Path, cafile: str | None) -> None:
         archive = Path(tmp) / url.rsplit("/", 1)[1]
         download(url, archive, sha, cafile)
         if archive.suffix == ".zip":
-            with zipfile.ZipFile(archive) as z:
-                z.extractall(Path(tmp) / "out")
+            unzip(archive, Path(tmp) / "out")
         else:
             with tarfile.open(archive) as t:
                 t.extractall(Path(tmp) / "out", filter="data")
@@ -144,6 +178,20 @@ def install_ffmpeg(tools: Path, cafile: str | None) -> None:
     machine.use_tools(tools)
     if not good_ffmpeg():
         sys.exit(f"FFmpeg was installed into {tools / 'bin'} but does not start on this computer.")
+
+
+def install_browser(tools: Path, cafile: str | None) -> None:
+    """A headless Chrome of its own, when the machine has no Chrome. Not `hyperframes browser ensure`: that one cannot unpack
+    into a folder with accents on Windows, refuses some shared home folders, and has nothing for Linux on ARM."""
+    _, sha, url = pinned("browser")
+    with tempfile.TemporaryDirectory(dir=tools) as tmp:
+        archive = Path(tmp) / "browser.zip"
+        download(url, archive, sha, cafile)
+        unzip(archive, Path(tmp) / "out")
+        shutil.rmtree(tools / "browser", ignore_errors=True)
+        (Path(tmp) / "out").rename(tools / "browser")
+    if not machine.own_browser(tools):
+        sys.exit(f"The browser was downloaded into {tools / 'browser'} but is not where it should be.")
 
 
 def usable(python: str) -> bool:
@@ -186,10 +234,7 @@ def main() -> None:
 
     print("4/5 Browser...", flush=True)
     if not machine.browser(tools):
-        done = subprocess.run([*machine.hyperframes(tools), "browser", "ensure"],
-                              env=machine.clean_env(tools, **{k: env[k] for k in ("NODE_USE_SYSTEM_CA", "NODE_EXTRA_CA_CERTS") if k in env}))
-        if done.returncode or not machine.own_browser(tools):
-            sys.exit("No browser for rendering: install Google Chrome (on Linux: chromium, not as a snap), then run install again.")
+        install_browser(tools, cafile)
 
     print("5/5 Tracking models (36 MB)...", flush=True)
     for name, spec in models.items():

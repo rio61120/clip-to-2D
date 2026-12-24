@@ -15,13 +15,13 @@ The machine measures (cuts, faces, hands, bodies, expressions); you judge (who i
 2. Open the step's file before working it. Never do a step from memory.
 3. One render at a time.
 
-`C2D="<this skill>/scripts/clip-to-2d"`; workspace `$CLIP2D_WORKSPACE` (default `<project>/workspace/clip2d`).
+`C2D="<this skill>/scripts/clip-to-2d"` (Windows without Git Bash: `clip-to-2d.cmd`); workspace `$CLIP2D_WORKSPACE` (default `<project>/workspace/clip2d`).
 
 ## Workflow
 
 | Step | Task | Must open | Command | Gate |
 |---|---|---|---|---|
-| 0 | Setup | [intake](references/intake.md#setup) | `$C2D doctor --net`; when it is not set up yet, `bash install.sh` | doctor PASS |
+| 0 | Setup | [intake](references/intake.md#setup) | `$C2D doctor --net`; when it is not set up yet, `bash install.sh` (Windows: `install.cmd`) | doctor PASS |
 | 1 | Intake: download, work copy, shots | [intake](references/intake.md) | `$C2D new <url-or-file>` | shots look right on the keyframes |
 | 2 | Track people per shot | [track](references/track.md) | `$C2D track JOB` | coverage read; empty shots noted |
 | 3 | Cast: who is who, which character | [cast](references/cast.md) | `$C2D cast JOB` | cast.png checked by you |

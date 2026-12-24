@@ -26,7 +26,10 @@ if (-not $ready) {
   Write-Host "0/5 Python $version (21 MB)..."
   New-Item -ItemType Directory -Force -Path $tools | Out-Null
   $pack = Join-Path $tools 'python.tar.gz'
-  Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $pack
+  foreach ($try in 1..5) {
+    try { Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $pack; break }
+    catch { if ($try -eq 5) { Write-Host "Could not download Python: $_"; exit 30 }; Start-Sleep 2 }
+  }
   if ((Get-FileHash -LiteralPath $pack -Algorithm SHA256).Hash -ne $sha) {
     Remove-Item -LiteralPath $pack
     Write-Host 'Python: sha256 mismatch after download; refusing to install it.'; exit 30

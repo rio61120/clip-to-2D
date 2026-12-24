@@ -78,9 +78,8 @@ def installed_browser() -> str | None:
 
 
 def own_browser(tools: Path) -> str | None:
-    """The headless Chrome that HyperFrames downloaded for the skill."""
-    name = f"chrome-headless-shell{EXE}"
-    return next((str(p) for p in sorted((tools / "cache" / "chrome").glob(f"chrome-headless-shell/*/*/{name}"), reverse=True)), None)
+    """The headless Chrome that setup.py put there."""
+    return next((str(p) for name in ("chrome-headless-shell", "headless_shell") for p in (tools / "browser").glob(f"*/{name}{EXE}")), None)
 
 
 def browser(tools: Path) -> str | None:
@@ -96,3 +95,23 @@ def missing_libraries(program: str) -> list[str]:
     except (OSError, subprocess.TimeoutExpired):
         return []
     return sorted({line.split()[0] for line in out.splitlines() if "not found" in line})
+
+
+# what the browser, OpenCV and MediaPipe need and a small Linux (a server, a container) lacks
+APT = ("libnss3 libgbm1 libasound2{t} libatk1.0-0{t} libatk-bridge2.0-0{t} libatspi2.0-0{t} libcups2{t} libdbus-1-3 libxkbcommon0 libxcomposite1 "
+       "libxdamage1 libxfixes3 libxrandr2 libgl1 libgles2 libegl1 libglib2.0-0{t} libportaudio2")
+DNF = ("nss mesa-libgbm alsa-lib atk at-spi2-atk at-spi2-core cups-libs dbus-libs libxkbcommon libXcomposite libXdamage libXfixes libXrandr "
+       "libglvnd-glx libglvnd-gles libglvnd-egl glib2 portaudio")
+
+
+def libraries_command() -> str:
+    """Linux: how to install the system libraries, for the owner to run."""
+    try:
+        os_release = platform.freedesktop_os_release()
+    except OSError:
+        os_release = {}
+    if shutil.which("dnf"):
+        return f"sudo dnf install -y {DNF}"
+    # Ubuntu 24.04 and Debian 13 renamed some of them
+    old = {"ubuntu": 24.04, "debian": 13.0}.get(os_release.get("ID", ""), 0) > float(os_release.get("VERSION_ID", "99") or 99)
+    return f"sudo apt install -y {APT.format(t='' if old else 't64')}"

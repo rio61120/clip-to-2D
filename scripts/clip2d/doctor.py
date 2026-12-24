@@ -15,10 +15,7 @@ from clip2d.result import Result
 from clip2d.workspace import Workspace
 
 MODELS: dict[str, dict] = read_json(ASSETS / "models.json")
-PACKAGES = ("numpy", "pydantic", "PIL", "cv2", "mediapipe", "yt_dlp")
-LINUX_FIX = (" On a small Linux the system libraries come with: sudo apt install libnss3 libgbm1 libasound2t64 libatk-bridge2.0-0t64 libcups2t64 "
-             "libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgl1 libgles2 libegl1 libportaudio2 "
-             "(before Ubuntu 24.04 and Debian 13 without the t64)")
+PACKAGES = ("numpy", "pydantic", "PIL", "cv2", "yt_dlp")
 CLIP_SITES = ("www.tiktok.com", "www.instagram.com", "www.youtube.com")
 CERT_FIX = ("HTTPS certificate rejected (a proxy re-signs TLS). Export the macOS roots and point Python at them: "
             "security find-certificate -a -p /Library/Keychains/System.keychain "
@@ -44,6 +41,17 @@ def ca_file(ws: Workspace) -> str | None:
     return str(pem) if pem.is_file() else None
 
 
+def libraries() -> str:
+    return f". Missing system libraries come with: {machine.libraries_command()}" if sys.platform.startswith("linux") else ""
+
+
+def tracks(ws: Workspace) -> bool:
+    """Loads the tracking models for real, in a process of its own: importing MediaPipe says nothing about the system
+    libraries it opens later, and a missing one can end the process."""
+    code = "import sys; from pathlib import Path; from clip2d.detect import MediaPipeDetector; MediaPipeDetector(Path(sys.argv[1]))"
+    return machine.works([sys.executable, "-c", code, str(ws.tools / "models")])
+
+
 def refused(site: str, ctx: ssl.SSLContext) -> bool:
     """Whether the network answers in this site's place, or cuts it off. An error page of the site itself is an answer."""
     try:
@@ -63,20 +71,22 @@ def run(ws: Workspace, r: Result, net: bool = False) -> None:
             r.blocked(f"{tool} is missing or does not start: run install again, it brings its own")
     for pkg in PACKAGES:
         if not machine.works([sys.executable, "-c", f"import {pkg}"]):    # in a process of its own: a missing system library can end it
-            r.error(f"python package {pkg} is missing or does not load: run install again" + (LINUX_FIX if sys.platform.startswith("linux") else ""))
+            r.error(f"python package {pkg} is missing or does not load: run install again{libraries()}")
     for name, spec in MODELS.items():
         path = ws.tools / "models" / name
         if not path.is_file():
             r.blocked(f"model {name} missing: run install again")
         elif file_sha(path) != spec["sha256"]:
             r.error(f"model {name} sha256 mismatch: delete it and run install again")
+    if not any(m["level"] in ("error", "blocked") for m in r.messages) and not tracks(ws):
+        r.blocked(f"MediaPipe is installed but does not start{libraries()}")
     if not os.path.isfile(machine.hyperframes(ws.tools)[1]):
         r.blocked("HyperFrames not installed: run install again")
     chrome = machine.browser(ws.tools)
     if not chrome:
         r.blocked("no browser for rendering: run install again, it brings its own")
     elif missing := machine.missing_libraries(chrome):
-        r.blocked(f"the browser lacks {', '.join(missing)}.{LINUX_FIX}")
+        r.blocked(f"the browser lacks {', '.join(missing)}{libraries()}")
     else:
         r.outputs["browser"] = chrome
     try:

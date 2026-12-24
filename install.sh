@@ -38,7 +38,7 @@ EOF
     echo "0/5 Python $version (30 MB)..."
     mkdir -p "$tools"
     pack="$tools/python.tar.gz"
-    if command -v curl >/dev/null 2>&1; then curl -fsSL -o "$pack" "$url"
+    if command -v curl >/dev/null 2>&1; then curl -fsSL --retry 5 -o "$pack" "$url"
     elif command -v wget >/dev/null 2>&1; then wget -q -O "$pack" "$url"
     else echo 'Install curl first (sudo apt install curl), then run install.sh again.' >&2; exit 40; fi
     got="$( (sha256sum "$pack" 2>/dev/null || shasum -a 256 "$pack") | cut -d' ' -f1)"

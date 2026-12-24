@@ -23,7 +23,7 @@ def run(job_dir: Path, ws: Workspace, r: Result, detector_factory: Callable[[], 
     work_sha = file_sha(work)
     detector = None
     if segmenter_factory is None and not (ws.tools / "models" / scenery.MODEL).is_file():
-        r.review(f"the set is not measured (model {scenery.MODEL} missing): run install.sh for the clip's own camera and colours")
+        r.review(f"the set is not measured (model {scenery.MODEL} missing): run install again for the clip's own camera and colours")
     else:
         segmenter_factory = functools.cache(segmenter_factory or (lambda: scenery.segmenter(ws.tools / "models")))
     coverage, views = {}, {}

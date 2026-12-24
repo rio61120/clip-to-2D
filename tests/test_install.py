@@ -1,9 +1,12 @@
+import hashlib
+import http.server
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import threading
 import venv
 from pathlib import Path
 
@@ -14,7 +17,7 @@ from clip2d import machine
 ROOT = Path(__file__).resolve().parent.parent
 
 
-TOOLS = {"python", "node", "ffmpeg", "ffprobe"}
+TOOLS = {"python", "node", "ffmpeg", "ffprobe", "browser"}
 PLATFORMS = {"darwin-arm64", "linux-x64", "linux-arm64", "win32-x64", "win32-arm64"}
 
 
@@ -67,3 +70,42 @@ def test_everything_downloaded_is_pinned():
     assert lock[""]["dependencies"] == json.loads((ROOT / "package.json").read_text())["dependencies"]
     assert all(p.get("integrity") for name, p in lock.items() if name)
     assert all(len(m["sha256"]) == 64 for m in json.loads((ROOT / "assets/models.json").read_text()).values())
+
+
+def test_the_command_for_linux_libraries_fits_the_release(monkeypatch):
+    monkeypatch.setattr(machine.shutil, "which", lambda name: None)
+    for release, renamed in ({"ID": "ubuntu", "VERSION_ID": "22.04"}, False), ({"ID": "ubuntu", "VERSION_ID": "24.04"}, True), ({"ID": "debian", "VERSION_ID": "12"}, False), ({}, True):
+        monkeypatch.setattr(machine.platform, "freedesktop_os_release", lambda release=release: release)
+        assert ("libasound2t64" in machine.libraries_command()) is renamed
+    monkeypatch.setattr(machine.shutil, "which", lambda name: name == "dnf")
+    assert machine.libraries_command().startswith("sudo dnf")
+
+
+def test_a_dropped_download_goes_on_where_it_stopped(tmp_path, monkeypatch):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import setup
+    data, asked = bytes(range(256)) * 4000, []
+
+    class Flaky(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            start = int((self.headers.get("Range") or "bytes=0-")[6:-1])
+            asked.append(start)
+            self.send_response(206 if start else 200)
+            self.send_header("Content-Length", str(len(data) - start))
+            self.end_headers()
+            self.wfile.write(data[start:start + 400_000])       # then the line goes dead
+
+        def log_message(self, *_): pass
+
+    monkeypatch.setenv("CLIP2D_WORKSPACE", str(tmp_path))
+    monkeypatch.setattr(setup.time, "sleep", lambda s: None)
+    (tmp_path / "tools").mkdir()
+    with http.server.HTTPServer(("127.0.0.1", 0), Flaky) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{server.server_port}/x"
+        setup.download(url, tmp_path / "x", hashlib.sha256(data).hexdigest(), None)
+        assert (tmp_path / "x").read_bytes() == data and asked == [0, 400_000, 800_000]
+        with pytest.raises(SystemExit, match="mismatch"):
+            setup.download(url, tmp_path / "y", "0" * 64, None)
+        server.shutdown()
+    assert not (tmp_path / "y").exists() and not list((tmp_path / "tools").iterdir())
