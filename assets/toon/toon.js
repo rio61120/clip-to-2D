@@ -38,6 +38,7 @@
   const FACES = {
     neutral: { expr: 'neutral' },
     happy: { expr: 'happy' },
+    laugh: { expr: 'big_laugh' },
     roll: { expr: 'bored', eyes: 'roll', brow: [0.2, -8], mouth: 'flat' },
     doubt: { expr: 'smug', eyes: 'squint', mouth: 'smirk' },
     panic: { expr: 'scared', mouth: 'scream', fx: ['sweat'] },
@@ -127,7 +128,7 @@
       p.legs = {}
       for (const [s, [dx, lift]] of Object.entries(b.feet)) {
         const side = screenSide(facing, s)
-        p.legs[side] = { x: feet[side].x + dx * facing / k, lift: lift / k, pitch: Math.min(12, lift * 0.5) }
+        p.legs[side] = { x: feet[side].x + dx * facing / k, lift: lift / k, pitch: Math.min(12, lift * 0.5) + (dx * facing < 0 ? 26 * clamp((lift - 40) / 50, 0, 1) : 0) }   // a foot kicked up behind shows its heel
       }
     }
     return p

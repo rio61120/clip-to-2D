@@ -20,8 +20,12 @@ DOWN_W = 2.2                # hips less than this above the ankles, and the back
 DOWN_DEG = 22.0
 LEG_W = 3.2                 # ankles closer than this below the hips of someone upright are guesses, their legs are cut off
 LYING_LEGS = (91.0, 5.0)    # thigh from the hips along the floor, away from the head; knee
+DRIFT = 60                  # frames: a crouch is quicker than this
 KNEES = 0.08                # share of the leg a hip may drop before it counts as bent knees
 STEP_FRAMES = 9
+UP_W = (0.55, 1.0)          # face widths one ankle is above the other: from here on it may be up in the air, from there on it is
+BENT = 18.0                 # degrees of the back from which on raised feet are not believed
+KICK = (110.0, 130.0)       # rig units a raised foot goes to the side of its own place, and up
 JOINTS = ("sh_l", "sh_r", "el_l", "el_r", "wr_l", "wr_r", "hip_l", "hip_r", "kn_l", "kn_r", "an_l", "an_r")
 
 
@@ -93,7 +97,7 @@ def steps(want: np.ndarray, reach: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         there = goal[b]
         u = np.clip((np.arange(n) - a) / STEP_FRAMES, 0, 1)
         at[a:] = here + (there - here) * posing.ease(u)[a:, None]
-        lift = np.maximum(lift, np.sin(np.pi * u))
+        lift = np.maximum(lift, np.sin(np.pi * u) * min(1.0, float(np.hypot(*(there - here))) / (3 * reach[i])))       # a shuffle stays low
         here, i = there, b + 1
     return at, lift
 
@@ -129,6 +133,27 @@ def on_the_floor(j: dict[str, np.ndarray], w: np.ndarray) -> bool:
     return _rise(j, w) < DOWN_W and float(np.nanmedian(back)) > DOWN_DEG
 
 
+def kicks(a: np.ndarray, b: np.ndarray, w: np.ndarray, s: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """One foot up in the air while the other stands: a kick, a knee pulled up, one leg of a dance. a, b: the ankles (frames x 2).
+    Per frame how far the raised one is beside the standing one and how high, rig units; height 0: both are down. A foot that
+    is higher in the picture for seconds stands further away."""
+    a, b = (np.stack([_fill(median(p[:, q])) for q in (0, 1)], axis=1) for p in (a, b))
+    d = a - b
+    d[:, 1] -= [np.median(d[max(0, i - DRIFT // 2):i + DRIFT // 2 + 1, 1]) for i in range(len(d))]
+    up = np.where((d[:, 1] < 0)[:, None], d, -d)
+    high = -up[:, 1] / w
+    high = np.where(np.minimum.reduce([np.roll(high, 1), high, np.roll(high, -1)]) > UP_W[0], high, 0) * posing.ease((high - UP_W[0]) / (UP_W[1] - UP_W[0]))
+    return posing.gauss(up[:, 0] / s, 1), np.minimum(posing.gauss(high * w / s, 1), KICK[1])
+
+
+def _knees(tall: np.ndarray, hips: np.ndarray) -> np.ndarray:
+    """How much shorter the legs are than straight (share). tall: hips above the floor, hips: their height in the picture, + down.
+    Legs that grow shorter over seconds while the hips stay up are a camera going back, not knees that bend."""
+    full = float(np.percentile(tall, 85))
+    near = np.array([np.percentile(tall[max(0, i - DRIFT):i + DRIFT + 1], 85) for i in range(len(tall))])
+    return np.maximum(np.minimum(full - tall, hips - np.percentile(hips, 15)), np.minimum(near, full) - tall) / full
+
+
 def stand(j: dict[str, np.ndarray], w: np.ndarray, roll: np.ndarray, head: tuple[np.ndarray, np.ndarray], s: np.ndarray, rig: dict, views: list[dict], ground: np.ndarray | None = None) -> dict:
     """ground: where the shot's floor is under them (ground.py). World coordinates in, one entry per frame of the person's presence out: foot (x), floor (y), bend, tilt, feet."""
     n, unit = len(w), float(np.median(s))
@@ -139,6 +164,10 @@ def stand(j: dict[str, np.ndarray], w: np.ndarray, roll: np.ndarray, head: tuple
     feet = {}
     if (seen["l"] | seen["r"]).mean() > 0.3 and _rise(j, w) > LEG_W:
         a, b = (np.stack([_fill(median(j["an_" + o][:, q])) if seen[side].any() else np.full(n, np.nan) for q in (0, 1)], axis=1) for side, o in (("l", "r"), ("r", "l")))
+        aside, high = kicks(j["an_r"], j["an_l"], w, s) if seen["l"].any() and seen["r"].any() else (np.zeros(n), np.zeros(n))
+        high = high * posing.ease((BENT - np.abs(_fill(median(theta), 2))) / 8)       # someone bent double hides their own feet
+        if high.max() > 0:       # the body stands where the feet are when both are down
+            a, b = (np.stack([_fill(np.where(high > 1, np.nan, p[:, q])) for q in (0, 1)], axis=1) for p in (a, b))
         only = "r" if seen["l"].mean() < 0.2 else "l" if seen["r"].mean() < 0.2 else ""
         mid_leg = np.stack([_fill(hip[:, 0], 6), np.zeros(n)], axis=1)
         if only:       # the other foot is hidden: as far on the other side of the hips
@@ -158,20 +187,26 @@ def stand(j: dict[str, np.ndarray], w: np.ndarray, roll: np.ndarray, head: tuple
         foot = posing.gauss((feet["l"][0][:, 0] + feet["r"][0][:, 0]) / 2, 2)
         floor = posing.gauss((feet["l"][0][:, 1] + feet["r"][0][:, 1]) / 2, 2) if ground is None else ground
         tall = (under - hip[:, 1]) / w              # bent knees are read off the person's own legs
-        full = float(np.nanpercentile(tall, 85))
-        drop = np.clip((full - _fill(median(tall), 2)) / full - KNEES, 0, 0.35)
+        drop = np.clip(_knees(_fill(median(tall), 2), _fill(median(hip[:, 1] / w), 2)) - KNEES, 0, 0.35)
     else:                                       # cut off by the frame: under the hips, as far below the face as they are tall
         foot = np.full(n, float(np.median(_fill(hip[:, 0]))))
         theta, hip[:, 0] = _fill(theta, 10), _fill(hip[:, 0], 10)       # hips at the edge of the frame are half guessed
         floor = _fill(head[1], 8) + s * (rig["floor"] - 290.0)
         floor = np.full(n, float(np.median(floor))) if ground is None else ground
-        drop = np.zeros(n)
+        drop = high = np.zeros(n)
     leg = rig["floor"] - views[0]["waist"][1]
     channels = np.stack([_fill(median(theta)), drop * leg, np.clip((_fill(hip[:, 0]) - foot) / s, -60, 60), roll], axis=1)
     spine, crouch, px, turn = posing.pose(channels, (4.0, 8.0, 8.0, 3.0)).T
     right = np.array([v["facing"] for v in views])
     spine = right * np.clip(right * spine, *SPINE)
     offs = {side: np.stack([np.clip((p[:, 0] - foot) / s - legs[:, 0 if side == "l" else 1], -70, 70), up * posing.LIFT], axis=1) for side, (p, up) in feet.items()}
+    if high.max() > 0:
+        k, left, there = posing.ease(high / 30), aside < 0, {}
+        for q, side in enumerate("lr"):
+            raised = np.clip(aside, -KICK[0], KICK[0])
+            mine = left if side == "l" else ~left
+            there[side] = np.stack([offs[side][:, 0] * (1 - k) + k * np.where(mine, raised, -0.5 * legs[:, q]), offs[side][:, 1] * (1 - k) + np.where(mine, high, 0)], axis=1)
+        offs = there
     return {"foot": foot, "floor": floor, "spine": spine, "px": px, "crouch": crouch, "tilt": np.clip(turn - spine, -22, 22), "feet": offs or None, "unit": unit}
 
 

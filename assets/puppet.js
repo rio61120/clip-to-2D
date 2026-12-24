@@ -99,6 +99,18 @@
     return { l: at(m, j[own ? 'hand_right' : 'hand_left']), r: at(m, j[own ? 'hand_left' : 'hand_right']) }
   }
 
+  /** How far a held thing is off the hand as it is drawn, on frame i: retarget only knows about where the wrist goes. drawn(person): hands(). */
+  function held(prop, i, people, drawn) {
+    let c = [0, 0]
+    for (const g of prop.grips || []) {
+      const at = g.frames[i], who = people.find((p) => p.person === g.person)
+      if (!at || !who || !who.frames[i]) continue
+      const { l, r } = drawn(who), hand = g.hand === 'both' ? [0, 1].map((k) => (l[k] + r[k]) / 2) : g.hand === 'left' ? l : r
+      c = c.map((v, k) => v + (hand[k] - at[k] - v) * at[2])
+    }
+    return c
+  }
+
   const FAST = 1.2, SWEEP = 9    // hand widths in one frame: the eye no longer follows; and it was not a movement any more
   /** What a very fast hand leaves behind it for a frame: its own colour swept along the way of its last two frames, narrow where it
    * was and nearly as wide as the hand where it is, with a line down each edge. before (or null), was, now: the hand one frame
@@ -113,5 +125,5 @@
     return `<path d="M${edge(1, 0.1, 0.92, 1).join('L')}L${edge(-1, 0.1, 0.92, 1).reverse().join('L')}Z" fill="${colour}" opacity="${f1(much * 55) / 100}"/>${line(1, 0.25, 0.85)}${line(-1, 0.4, 0.85)}`
   }
 
-  return { frameSvg, overSvg, headSvg, transform, neck, rope, matrix, shadow, propShadow, hands, smear }
+  return { frameSvg, overSvg, headSvg, transform, neck, rope, matrix, shadow, propShadow, hands, held, smear }
 })

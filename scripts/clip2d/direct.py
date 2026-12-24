@@ -249,8 +249,9 @@ def _numbers(count: int, lo: float, hi: float):
     return ok
 
 
-WHOLE = {"hand_left": _numbers(2, -360, 1640), "hand_right": _numbers(2, -360, 1640), "size": _numbers(1, 0.4, 2.5), "shift": _numbers(2, -720, 720), "nod": _numbers(1, 0, 1), "run": _numbers(2, -720, 720), "floor": _numbers(2, -720, 720), "hands": lambda v: v in ("fist", "open", "offer", "relaxed")}
-WHOLE_SAYS = {"hand_left": "'x y' in canvas pixels", "hand_right": "'x y' in canvas pixels", "size": "a factor from 0.4 to 2.5", "shift": "'dx dy' in canvas pixels", "nod": "a number from 0 to 1", "run": "'dx dy' in canvas pixels", "floor": "'dx dy' in canvas pixels", "hands": "fist, open, offer or relaxed"}
+WHOLE = {"hand_left": _numbers(2, -360, 1640), "hand_right": _numbers(2, -360, 1640), "size": _numbers(1, 0.4, 2.5), "shift": _numbers(2, -720, 720), "nod": _numbers(1, 0, 1), "run": _numbers(2, -720, 720), "floor": _numbers(2, -720, 720), "hands": lambda v: v in ("fist", "open", "offer", "relaxed"), "mouth": lambda v: v in ("auto", "a", "e", "i", "o", "u", "sing"),
+         "feet": _numbers(4, -200, 200)}
+WHOLE_SAYS = {"hand_left": "'x y' in canvas pixels", "hand_right": "'x y' in canvas pixels", "size": "a factor from 0.4 to 2.5", "shift": "'dx dy' in canvas pixels", "nod": "a number from 0 to 1", "run": "'dx dy' in canvas pixels", "floor": "'dx dy' in canvas pixels", "hands": "fist, open, offer or relaxed", "mouth": "auto, a, e, i, o, u or sing", "feet": "'dx up dx up' in rig units, screen-left foot first"}
 
 
 def validate(job_dir: Path, r: Result) -> None:
@@ -269,7 +270,7 @@ def validate(job_dir: Path, r: Result) -> None:
             from clip2d.camera import shot_camera, visible_region
 
             track = load(Track, folder / "track.json")
-            cam, _ = shot_camera(track, cast, clip.work.width, clip.work.height)
+            cam, _ = shot_camera(track, cast, clip.work.width, clip.work.height, *((sheet.camera.wide, sheet.camera.aside) if sheet.camera else ()))
             vx, vy, vw, vh = visible_region(cam)
             x0, y0, x1, y1 = vx, vy, vx + vw, vy + vh
             if sheet.camera and (sheet.camera.background or sheet.camera.anchor in people_in_shot(cast, shot.id).values()) and all(_angle(o.value) for o in sheet.overrides if o.field == "lean"):
@@ -321,7 +322,7 @@ def validate(job_dir: Path, r: Result) -> None:
 
             for problem in camera_problems(sheet.camera.moves, frames):
                 r.error(f"{shot.id}: {problem}")
-            if (sheet.camera.anchor or sheet.camera.background) and any(m.start < (sheet.camera.settle or frames) for m in sheet.camera.moves):
+            if (sheet.camera.anchor or sheet.camera.background) and any(m.start < (frames if sheet.camera.settle is None else sheet.camera.settle) for m in sheet.camera.moves):
                 r.error(f"{shot.id}: a camera move on top of the clip's own camera: start it after `settle`")
             for m in sheet.camera.moves:
                 if m.on and m.on not in present:

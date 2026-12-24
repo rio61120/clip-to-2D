@@ -112,6 +112,17 @@ def mouth(m: dict[str, np.ndarray], present: np.ndarray, voice: np.ndarray | Non
     return names, np.array([1.0 if k == "auto" else float(np.clip(t / HEIGHT[k], 0.5, 1.35)) for k, t in zip(names, tall)])
 
 
+def sung(voice: np.ndarray, hold: int = 3) -> tuple[list[str], np.ndarray]:
+    """The same for someone the owner says is singing or talking (a microphone in front of the lips, a turned back): their mouth
+    goes with the clip's sound, whatever the detector read. voice: of those frames only."""
+    low, high = np.percentile(voice, (15, 90))
+    level = gauss(np.clip((voice - low) / max(0.15, high - low), 0, 1), 1.1)
+    slow = gauss(voice, 6)
+    names = steady(["auto" if v < 0.12 else "u" if v < 0.25 else "o" if v < 0.45 else ("a" if s > np.median(slow) else "e") if v < 0.7 else "a" for v, s in zip(level, slow)], hold)
+    tall = LOWEST + (HIGHEST - LOWEST) * level
+    return names, np.array([1.0 if k == "auto" else float(np.clip(t / HEIGHT[k], 0.5, 1.35)) for k, t in zip(names, tall)])
+
+
 def steady(names: list[str], least: int) -> list[str]:
     """No drawing for fewer than `least` frames: a shorter one joins the one before it."""
     out = list(names)

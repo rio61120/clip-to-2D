@@ -228,3 +228,18 @@ def test_camera_moves_follow_the_camera_rules(tmp_path):
                                        ([{"kind": "pan", "start": 0, "end": 20, "dx": 40}], "push in first"), ([{**push, "on": "P9"}], "P9"))):
         code, text = _directed(tmp_path / f"b{k}", camera={"moves": moves})
         assert code == 30 and word in text, text
+
+
+def test_a_wider_picture_keeps_its_middle_and_shows_more():
+    import pytest
+
+    from types import SimpleNamespace
+
+    from clip2d import camera
+
+    track, cast = SimpleNamespace(shot="S01", people=[]), SimpleNamespace(people=[])
+    near, _ = camera.shot_camera(track, cast, 1280, 720)
+    wide, beyond = camera.shot_camera(track, cast, 1280, 720, 1.5)
+    (x, y, w, h), (X, Y, W, H) = camera.visible_region(near), camera.visible_region(wide)
+    assert beyond and W == pytest.approx(1.5 * w) and H == pytest.approx(1.5 * h)
+    assert X + W / 2 == pytest.approx(x + w / 2) and Y + H / 2 == pytest.approx(y + h / 2)

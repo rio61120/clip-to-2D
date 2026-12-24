@@ -29,11 +29,16 @@ def fit_frame(boxes: list[tuple[float, float, float, float]], work_w: int, work_
 
 
 
-def shot_camera(track: Track, cast: Cast, work_w: int, work_h: int) -> tuple[Camera, bool]:
+def shot_camera(track: Track, cast: Cast, work_w: int, work_h: int, wide: float = 1.0, aside: float = 0.0) -> tuple[Camera, bool]:
+    """wide, aside: of the shot sheet's camera; this much more of the set all round, and the picture this many canvas px to the right."""
     owned = {tid for p in cast.people for tid in p.tracklets.get(track.shot, [])}
     boxes = [(t.face.cx[i] * work_w, t.face.cy[i] * work_h, t.face.w[i] * work_w, t.face.h[i] * work_h)
              for t in track.people if t.id in owned for i in range(track.frames) if t.face.state[i] == "measured"]
-    return fit_frame(boxes, work_w, work_h)
+    cam, beyond = fit_frame(boxes, work_w, work_h)
+    if wide == 1 and not aside:
+        return cam, beyond
+    mid = lambda v, size: size / 2 + (v - size / 2) / wide  # noqa: E731
+    return Camera(scale=cam.scale / wide, x=mid(cam.x, CANVAS_W) + aside, y=mid(cam.y, CANVAS_H)), True
 
 
 def visible_region(cam: Camera) -> tuple[float, float, float, float]:

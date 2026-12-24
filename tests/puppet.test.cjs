@@ -181,3 +181,13 @@ test('only a hand too fast to see is swept, and a jump across the picture is not
   const s = Puppet.smear([0, 0], [100, 0], [220, 40], 50, '#fccea8', '#1E1A1C')
   assert.ok(s.includes('#fccea8') && !s.includes('NaN') && !Puppet.smear(null, [0, 0], [120, 0], 50, '#fccea8', '#1E1A1C').includes('NaN'))
 })
+
+test('a held thing goes to the hand as it is drawn', () => {
+  const people = [{ person: 'P1', frames: [{}, {}] }], drawn = () => ({ l: [100, 200], r: [300, 400] })
+  const prop = (hand, ...frames) => ({ grips: [{ person: 'P1', hand, frames }] })
+  assert.deepStrictEqual(Puppet.held(prop('left', [90, 210, 1]), 0, people, drawn), [10, -10])
+  assert.deepStrictEqual(Puppet.held(prop('both', [200, 300, 1]), 0, people, drawn), [0, 0])
+  assert.deepStrictEqual(Puppet.held(prop('right', null, [280, 400, 0.5]), 1, people, drawn), [10, 0])
+  assert.deepStrictEqual(Puppet.held(prop('right', null), 0, people, drawn), [0, 0])
+  assert.deepStrictEqual(Puppet.held({}, 0, people, drawn), [0, 0])
+})

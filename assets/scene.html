@@ -30,7 +30,7 @@ const LIGHT = {{LIGHT}};       // the light of the place (light.py)
 for (const p of P.people) for (const f of p.frames) if (f) {
   if (p.outfit) f.outfit = p.outfit;   // what they wear in this shot
   if (LIGHT) f.light = LIGHT;
-  f.floor = !!P.floor;
+  f.floor = !!P.floor || (LIGHT && f.y + f.s * Toon.skeleton(p.character).floor < 1900);   // their feet are in the picture: a shadow under them
 }
 const FPS = 30, layer = document.getElementById("people"), shotCam = document.getElementById("shot-cam"), setCam = document.getElementById("set-cam");
 // people stand on the floor: when the set further away moves by itself, the floor goes with them
@@ -69,7 +69,8 @@ function draw(t) {
   for (const { p, g } of things) {
     const f = p.frames[i];
     g.setAttribute("display", f ? "inline" : "none");
-    if (f) g.setAttribute("transform", `translate(${f.x} ${f.y}) rotate(${f.rot}) scale(${f.s})`);
+    const [dx, dy] = f ? Puppet.held(p, i, P.people, (q) => Puppet.hands(q.frames[i], t, q.character, P.people.indexOf(q) + 3)) : [0, 0];
+    if (f) g.setAttribute("transform", `translate(${f.x + dx} ${f.y + dy}) rotate(${f.rot}) scale(${f.s})`);
   }
   order.forEach(({ p, k }, j) => {
     const f = p.frames[i], g = groups[j], h = hands[j], e = heads[j];

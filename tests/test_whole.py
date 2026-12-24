@@ -123,6 +123,43 @@ def test_feet_step_and_stay():
     assert lift.max() > 0.9 and lift[:10].max() == 0 and lift[-8:].max() < 0.01
 
 
+def test_a_shuffle_is_lifted_less_than_a_step():
+    lift = {d: whole.steps(np.stack([np.concatenate([np.zeros(20), np.full(30, d)]), np.full(50, 900.0)], axis=1), np.full(50, 30.0))[1].max() for d in (35.0, 100.0)}
+    assert 0.2 < lift[35.0] < 0.5 < lift[100.0]
+
+
+def test_a_kick_is_copied_and_a_foot_that_stands_further_away_is_not_one():
+    n, w = 120, np.full(120, 40.0)
+    stands = np.stack([np.full(n, 100.0), np.full(n, 900.0)], axis=1)
+    kick = np.stack([np.full(n, 140.0), np.full(n, 900.0)], axis=1)
+    kick[50:62] = (40, 815)
+    aside, high = whole.kicks(kick, stands, w, np.full(n, 0.7))
+    assert high[55] > 90 and aside[55] < -60 and high[:44].max() == 0 and high[70:].max() < 1
+    far = stands + (40, -45)
+    assert whole.kicks(far, stands, w, np.full(n, 0.7))[1].max() == 0
+
+
+def test_the_mouth_sings_with_the_sound_and_feet_go_where_they_are_put():
+    from clip2d import face
+
+    loud = np.where((np.arange(60) // 10) % 2, 0.9, 0.05)
+    names, tall = face.sung(loud)
+    assert names[5] == "auto" and names[15] != "auto" and names[25] == "auto" and len(tall) == 60
+    why = {"person": "P1", "reason": "the clip shows it"}
+    f = shot([lambda i: person(360)], overrides=[{**why, "start": 15, "end": 25, "field": "feet", "value": "40 0 20 95"}]).people[0].frames
+    assert f[20].bend.feet["r"] == (20, 95) and f[20].bend.feet["l"] == (40, 0) and not (f[5].bend.feet and f[5].bend.feet["r"][1])
+
+
+def test_a_camera_going_back_does_not_bend_the_knees_and_a_crouch_does():
+    n = 200
+    slow = np.linspace(5.0, 4.0, n)                      # legs look shorter and shorter, the hips stay up
+    assert whole._knees(slow, np.linspace(16, 15, n)).max() < whole.KNEES + 0.03
+    quick = np.where((np.arange(n) > 90) & (np.arange(n) < 120), 3.6, 5.0)
+    assert whole._knees(quick, np.full(n, 16.0))[105] > 0.2
+    low = np.where(np.arange(n) > 60, 3.6, 5.0)          # stays down: the hips tell
+    assert whole._knees(low, 16 + 5.0 - low)[190] > 0.2
+
+
 def test_a_thing_goes_into_the_hand_without_a_jump_and_a_cord_joins_both_hands():
     params = shot([lambda i: person(360)],
                   props=[{"name": "plate", "svg": "p.svg", "x": 0, "y": 0, "keys": [{"at": 0, "x": 330, "y": 1000}, {"at": 20, "x": 0, "y": 90}], "hold": [{"person": "P1", "start": 18, "end": 39}]}],
@@ -134,6 +171,8 @@ def test_a_thing_goes_into_the_hand_without_a_jump_and_a_cord_joins_both_hands()
     move = [math.dist((a.x, a.y), (b.x, b.y)) for a, b in zip(plate, plate[1:])]
     assert max(move) < 0.4 * math.dist((plate[0].x, plate[0].y), (plate[30].x, plate[30].y))
     assert rope[30][2:4] == pytest.approx((plate[30].x, plate[30].y), abs=0.2) and rope[30][:2] == pytest.approx(l, abs=0.2)
+    grip, = params.props[0].grips
+    assert grip.frames[0] is None and grip.frames[30] == pytest.approx(((l[0] + r[0]) / 2, (l[1] + r[1]) / 2, 1), abs=0.2)
     assert who.frames[30].arm_l.hand == "fist" and who.frames[30].arm_l.over == "self"
 
 

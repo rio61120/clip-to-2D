@@ -7,7 +7,7 @@ from collections.abc import Callable
 import numpy as np
 
 from clip2d import posing
-from clip2d.schemas import Camera, Cord, CordPath, Glasses, Prop, PropFrame, PropPath, Puppet, PuppetFrame, Worn
+from clip2d.schemas import Camera, Cord, CordPath, Glasses, Grip, Prop, PropFrame, PropPath, Puppet, PuppetFrame, Worn
 
 JOIN = 6     # frames a thing takes to come into the hand, or to leave it
 Point = tuple[float, float]
@@ -89,6 +89,7 @@ def path(p: Prop, people: dict[str, Puppet], n: int, cam: Camera, hand: Callable
     free, off = [k for k in p.keys if not held(k.at)], [k for k in p.keys if held(k.at)]
     x, y = (o + _along(free, a, n, v) * cam.scale for o, a, v in ((cam.x, "x", p.x), (cam.y, "y", p.y)))
     ox, oy = (_along(off, a, n, 0.0) * cam.scale for a in ("x", "y"))
+    grips = []
     for h in p.hold:
         grip = np.full((n, 2), np.nan)
         for i in range(max(0, h.start - JOIN), min(n, h.end + JOIN + 1)):
@@ -103,9 +104,10 @@ def path(p: Prop, people: dict[str, Puppet], n: int, cam: Camera, hand: Callable
         w = np.array([1.0 if h.start <= i <= h.end or (alone and len(p.hold) == 1) else max(0.0, 1 - (h.start - i if i < h.start else i - h.end) / JOIN) for i in range(n)])
         w = posing.ease(w)
         x, y = x + (gx + ox - x) * w, y + (gy + oy - y) * w
+        grips.append(Grip(person=h.person, hand=h.hand, frames=[(round(float(a), 1), round(float(b), 1), round(float(c), 3)) if c > 0 else None for a, b, c in zip(gx, gy, w)]))
     for i in range(show[0], min(n, show[1] + 1)):
         out[i] = _frame(x[i], y[i], rot[i], cam.scale * scale[i])
-    return PropPath(name=p.name, frames=out, shadow=p.shadow and p.shadow.model_copy(update={"floor": cam.y + p.shadow.floor * cam.scale}))
+    return PropPath(name=p.name, frames=out, grips=grips, shadow=p.shadow and p.shadow.model_copy(update={"floor": cam.y + p.shadow.floor * cam.scale}))
 
 
 def cord(c: Cord, people: dict[str, Puppet], things: list[PropPath], n: int, cam: Camera, hand: Callable[[Puppet, int, str], Point | None]) -> CordPath:

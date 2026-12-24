@@ -52,7 +52,7 @@ BRIDGE = 30                 # a gap this short between one person's tracklets is
 
 WAIST = 2.3                 # a real body, in face widths: shoulders to waist,
 ARM = 4.0                   # ...and shoulder to knuckles
-STARING = ("startle", "panic")   # nobody blinks with their eyes wide open in fright
+STARING = ("startle", "panic", "laugh")   # nobody blinks with their eyes wide open in fright, or squeezed shut with laughter
 FLOOR_EASE = 8              # frames over which someone gets to another place on the floor
 ALIKE = 1.6                 # people cut off at the hips, measured less than this apart: one size
 SHIFT_EASE = 4              # ...and over which a jolt of the whole body does
@@ -685,6 +685,13 @@ def _stand_still(r: dict, a: int, b: int, k: np.ndarray, ox: np.ndarray, oy: np.
         arm["reach"][span] = 0
 
 
+def _settled(path: Path3, by: int) -> Path3:
+    """The camera eased to the widest view by frame `by`, and locked there."""
+    u = np.clip(np.arange(len(path[0])) / by, 0, 1) if by else np.ones(len(path[0]))
+    w = 1 - u * u * (3 - 2 * u)
+    return np.exp(np.log(path[0]) * w), path[1] * w, path[2] * w
+
+
 def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_h: int,
                   baselines: dict[str, dict] | None = None, scenery: Scenery | None = None,
                   voice: np.ndarray | None = None, rise: float | None = None) -> Params:
@@ -692,7 +699,7 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
     owner = people_in_shot(cast, track.shot)
     character = {p.id: p.character for p in cast.people}
     tracklets = [t for t in track.people if t.id in owner]
-    cam, extend = shot_camera(track, cast, work_w, work_h)
+    cam, extend = shot_camera(track, cast, work_w, work_h, *((sheet.camera.wide, sheet.camera.aside) if sheet.camera else ()))
     parts: dict[str, list[dict]] = {}
     for t in tracklets:
         pid = owner[t.id]
@@ -744,6 +751,11 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
             if o.person == pid and o.field == "view":
                 r["view"][o.start:o.end + 1] = [o.value] * len(r["view"][o.start:o.end + 1])
         _stand(r, character[pid], k, ox, oy, bool(seen) or anchor in raw, near)
+        for o in sheet.overrides:
+            if o.person == pid and o.field == "feet":
+                f, spot = np.arange(n), [float(v) for v in o.value.split()]
+                w = posing.ease(1 - np.maximum(np.maximum(o.start - f, f - o.end), 0) / (SHIFT_EASE + 1))[:, None]
+                r["feet"] = {side: (r["feet"][side] if r["feet"] else np.zeros((n, 2))) * (1 - w) + w * spot[q:q + 2] for q, side in ((0, "l"), (2, "r"))}
     for pid in raw:
         _aim(pid, raw, character, order, work_h / work_w)
 
@@ -787,10 +799,12 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
             f = np.arange(n)
             w = posing.ease(1 - np.maximum(np.maximum(o.start - f, f - o.end), 0) / (HAND_EASE + 1))
             placed.setdefault((o.person, o.field[5]), []).append((w, *map(float, o.value.split())))
+    seen_k, seen_x, seen_y = _settled((k, ox, oy), sheet.camera.settle) if sheet.camera and sheet.camera.settle is not None else (k, ox, oy)      # what the viewer sees
     for (pid, side), spots in placed.items():
         r, total = raw[pid], sum(w for w, _, _ in spots)
         for i in np.flatnonzero((total > 0) & np.isfinite(r["s"])):
             X, Y = (sum(q[0][i] * q[k] for q in spots) / total[i] for k in (1, 2))
+            X, Y = (X - seen_x[i]) / seen_k[i] * k[i] + ox[i], (Y - seen_y[i]) / seen_k[i] * k[i] + oy[i]
             contact_w[pid][side][i] = max(contact_w[pid][side][i], min(1.0, total[i]))
             contact_t[pid][side][i] = to_rig_xy(r["x"][i], r["y"][i], r["s"][i], 0, X, Y)
 
@@ -824,6 +838,7 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
         live = live_face.act(e, np.where(r["present"], e["roll"].astype(float), 0))
         shut = posing.lids(np.asarray(e["closed"], bool), turns)
         vowels, wide = live_face.mouth(e, r["present"], voice, MIN_MOUTH)
+        sings = [(o.start, *live_face.sung(voice[o.start:o.end + 1], MIN_MOUTH)) if o.field == "mouth" and o.value == "sing" and voice is not None else None for o in overrides]
         for i in range(n):
             if not r["present"][i] or not np.isfinite(r["s"][i]):
                 frames.append(None)
@@ -831,19 +846,21 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
             view, face, mouth = r["view"][i], auto[i], vowels[i]
             follows = not any(o.field == "face" and o.start <= i <= o.end for o in overrides)
             turning = blend[i] if follows else None
-            hidden = own = False
+            hidden, own, tall = False, False, None
             hands, dips = None, None
             stands = next((o for o in still[pid] if o.start <= i <= o.end), None)
             down = "" if stands else "lr"    # an arm the clip does not show hangs; a still person keeps the drawn pose
             if stands:
                 view, face = usual, "neutral"
                 mouth = mouths[stands.value][i] if stands.value in mouths else mouth if stands.value == "clip" else "auto"
-            for o in overrides:
+            for o, song in zip(overrides, sings):
                 if o.start <= i <= o.end:
                     if o.field == "face":
                         face = o.value
                     elif o.field == "mouth":
-                        mouth, own = o.value, True
+                        mouth, own, tall = o.value, True, None
+                        if o.value == "sing":
+                            mouth, tall = (song[1][i - song[0]], float(song[2][i - song[0]])) if song else ("auto", None)
                     elif o.field == "view":
                         view = o.value
                     elif o.field == "arms_down":
@@ -884,7 +901,7 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
                                  under=bool(aim and reach > 0.3 and arm["over"][i] and arm["below"][i] and not contact_on[pid][side].get(i)))
             frames.append(PuppetFrame(x=round(float(r["wx"][i]), 2), y=round(float(r["wy"][i]), 2), s=round(float(r["ws"][i]), 4),
                                       tilt=round(float(r["tilt"][i]), 2), body=round(float(r["body"][i]), 2), view=view, **({} if turning and not stands else {"face": face}),
-                                      mouth=mouth, open=round(float(wide[i]), 2) if mouth == vowels[i] and not own else 1, live=_live(live, i) if follows and not stands else None, blink=0 if stands or (face in STARING and not follows) else round(float(shut[i]), 2), bend=_body(r, character[pid], i),
+                                      mouth=mouth, open=round(tall, 2) if tall else round(float(wide[i]), 2) if mouth == vowels[i] and not own else 1, live=_live(live, i) if follows and not stands else None, blink=0 if stands or (face in STARING and not follows) else round(float(shut[i]), 2), bend=_body(r, character[pid], i),
                                       **({"face": turning[2], "face2": turning[0], "mix": turning[1]} if turning and not stands else {}),
                                       roll_eyes=0 if stands else round(float(e["roll"][i]), 3), still=bool(stands) and stands.value != "hold", hold=bool(stands) and stands.value == "hold", down=down,
                                       hair=round(float(hair[i]), 2), tail=round(float(tail[i]), 2), move=act.get("move"), glasses=props.worn(sheet.glasses, pid, i, float(r["ws"][i])),
@@ -898,10 +915,8 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
     things = [props.path(p, figures, n, cam, hand_at, lambda f, who: flexed(f, who, drawn_head(f))) for p in sheet.props if props.moving(p)]
     cords = [props.cord(c, figures, things, n, cam, hand_at) for c in sheet.cords]
     moving = bool(seen) or anchor in raw
-    if moving and sheet.camera.settle:
-        u = np.clip(np.arange(n) / sheet.camera.settle, 0, 1)
-        w = u * u * (3 - 2 * u)
-        (k, ox, oy), far = ((np.exp(np.log(a) * (1 - w)), b * (1 - w), c * (1 - w)) for a, b, c in ((k, ox, oy), far))
+    if moving and sheet.camera.settle is not None:
+        (k, ox, oy), far = (_settled(q, sheet.camera.settle) for q in ((k, ox, oy), far))
     if sheet.camera and sheet.camera.moves:
         heads = {pid: (r["wx"] + r["ws"] * HEAD[0], r["wy"] + r["ws"] * HEAD[1]) for pid, r in raw.items()}
         zoom, x, y = camera_moves(sheet.camera.moves, k, ox, oy, heads)

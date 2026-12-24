@@ -324,12 +324,13 @@ class Override(Strict):
     person: str = Field(pattern=PERSON)
     start: int
     end: int
-    field: Literal["face", "mouth", "view", "hidden", "extend", "lean", "still", "arms_down", "stand", "move", "size", "shift", "hands", "nod", "hand_left", "hand_right", "run", "floor"]
+    field: Literal["face", "mouth", "view", "hidden", "extend", "lean", "still", "arms_down", "stand", "move", "size", "shift", "hands", "nod", "hand_left", "hand_right", "run", "floor", "feet"]
     # extend: "start" | "end" | "both"; lean: degrees; still: "hold" | "mumble" | "clip" | "nod" | "hands" | "whisper" (what moves); arms_down: "left" | "right" | "both" (screen sides) | "none" (the drawn pose)
     # size: how much larger than measured (someone seen whole: than a grown-up on that spot of the floor); shift: "dx dy" canvas px; hands: the shape of both hands; nod: 0..1, looking down
     # floor: "dx dy" canvas px, someone seen whole stands or lies elsewhere on the floor, and is as large as one is there
     # run: "dx dy", from how far away (canvas px) someone seen whole comes running, arrived on frame `end`; "0 0": along their own way in the clip
     # hand_left, hand_right: "x y" canvas px, where the hand on that screen side is
+    # feet: "dx up dx up", rig units: where the screen-left and the screen-right foot are, from where the drawing plants them; mouth: a vowel, "auto" (the face's own), "sing" (with the clip's sound)
     # stand: "x floor height" on the canvas, where a still person stands; move: "<name>" or "<name> <x>", a move of the rig library
     value: str
     reason: str = Field(min_length=5)
@@ -393,8 +394,10 @@ class Sfx(Strict):
 class ShotCamera(Strict):
     anchor: str | None = Field(default=None, pattern=PERSON)   # this person stands still: their apparent zoom/pan is the camera
     background: bool | None = None                             # follow the camera measured on the set: None = when there is an anchor; true = also without one; false = the anchor alone
-    settle: int | None = Field(default=None, ge=1)             # the camera eases to the widest view by this frame and stays there
+    settle: int | None = Field(default=None, ge=0)             # the camera eases to the widest view by this frame and stays there; 0: it is there from the start
     moves: list[CameraMove] = []
+    wide: float = Field(default=1.0, ge=1, le=1.6)             # shows this much more of the set all round: big cartoon heads and wide arms need more room than people
+    aside: float = Field(default=0, ge=-540, le=540)           # moves the whole picture this many canvas px to the right (- left)
 
 
 class FloorHint(Strict):
@@ -560,8 +563,17 @@ class PropFrame(Strict):
     s: float = 1
 
 
+class Grip(Strict):
+    """One hold of a prop. frames: where retarget took the hand to be (x, y) and how much the thing is in it (0-1). The scene
+    knows the hand as it is drawn, with its elbow and wrist, and moves the prop there."""
+    person: str
+    hand: Literal["left", "right", "both"]
+    frames: list[tuple[float, float, float] | None]
+
+
 class PropPath(Strict):
     name: str
+    grips: list[Grip] = []                      # one per hold, in the order they are applied
     frames: list[PropFrame | None]
     shadow: OnFloor | None = None               # canvas units at the widest frame
 
