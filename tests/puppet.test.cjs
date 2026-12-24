@@ -126,3 +126,58 @@ test('the head in front of such a rope comes without its neck', () => {
   const svg = Puppet.frameSvg({ view: 'front', face: 'neutral', mouth: 'auto', tilt: 0, blink: 0 }, 0, 'ongcoc', 'k', 3, 'face_only')
   assert.ok(svg.includes('k-head_base"') && !svg.includes('k-neck') && !svg.includes('k-torso'))
 })
+
+// ---------- light, shadows, stretch ----------
+const LIGHT = { dx: 0.62, dy: 0.78, colour: '#3a1838', k: 0.25, tint: [1, 0.95, 0.9] }
+const body = { spine: 0, px: 0, crouch: 0, hem: 0, dangle: 0, waist: [300, 660] }
+
+test('without a light the drawing is the owner\'s, colour for colour; with one every limb, face and chest has its shade', () => {
+  for (const id of Toon.ids) for (const view of Toon.views) {
+    const flat = Toon.render(id, { view }), lit = Toon.render(id, { view, light: LIGHT })
+    assert.ok(!flat.includes('data-shade') && (lit.match(/data-shade/g) || []).length >= 8, `${id} ${view}`)
+    assert.ok(!/NaN|undefined/.test(lit), `${id} ${view}`)
+    // a sleeve that is drawn twice brings its clip twice: both have to be the same
+    const clips = {}
+    for (const [, id2, inner] of lit.matchAll(/<(?:clipPath|mask) id="([^"]+)"[^>]*>(.*?)<\/(?:clipPath|mask)>/g)) (clips[id2] = clips[id2] || new Set()).add(inner)
+    for (const [, ref] of lit.matchAll(/url\(#([^)]+)\)/g)) assert.ok(clips[ref] && clips[ref].size === 1, `${id} ${view}: ${ref}`)
+  }
+})
+
+test('the tint of a place changes colours, never the ink', () => {
+  assert.strictEqual(Toon.tinted('<path fill="#ffffff" stroke="#000000"/><use href="#a"/>', LIGHT.tint), '<path fill="#fff2e6" stroke="#000000"/><use href="#a"/>')
+})
+
+test('squash and stretch: the feet stay, the head moves, a hand on something stays on it', () => {
+  for (const id of Toon.ids) {
+    const arm = { tx: 120, ty: 560, hand: 'fist', over: 'self', exact: true }, still = Toon.joints(id, { arm_l: arm }), tall = Toon.joints(id, { arm_l: arm, flex: 0.08 }), low = Toon.joints(id, { arm_l: arm, flex: -0.08 })
+    for (const q of [tall, low]) {
+      for (const f of ['heel_right', 'heel_left']) assert.ok(Math.hypot(q[f][0] - still[f][0], q[f][1] - still[f][1]) < 1, `${id} ${f}`)
+      assert.ok(Math.hypot(q.wrist_right[0] - still.wrist_right[0], q.wrist_right[1] - still.wrist_right[1]) < 1.5, `${id}: hand`)
+    }
+    assert.ok(tall.head_centre[1] < still.head_centre[1] - 30 && low.head_centre[1] > still.head_centre[1] + 30, id)
+  }
+})
+
+test('matrix() reads the transforms of this page', () => {
+  const m = Puppet.matrix('translate(10 20) scale(2) rotate(90 5 5)')
+  const p = [m[0] * 5 + m[2] * 5 + m[4], m[1] * 5 + m[3] * 5 + m[5]]
+  assert.ok(Math.hypot(p[0] - 20, p[1] - 30) < 1e-9)
+  assert.throws(() => Puppet.matrix('skewX(3)'))
+})
+
+test('a shadow lies under the feet, shrinks under a jump and is not there without a floor or a light', () => {
+  const f = { ...base, y: 100, bend: body, floor: true, light: LIGHT, air: 0 }, rx = (s) => Math.max(...[...s.matchAll(/ rx="([\d.]+)"/g)].map((m) => +m[1])), cy = (s) => +s.match(/ cy="([\d.]+)"/)[1]
+  const on = Puppet.shadow(f, 0, 'teo', 3), up = Puppet.shadow({ ...f, y: 0, air: 100 }, 0, 'teo', 3)
+  assert.ok(Math.abs(cy(on) - 100 - Toon.skeleton('teo').floor) < 2 && Math.abs(cy(up) - cy(on)) < 2, 'the shadow stays on the floor')
+  assert.ok(rx(up) < 0.7 * rx(on))
+  assert.strictEqual(Puppet.shadow({ ...f, floor: false }, 0, 'teo', 3) + Puppet.shadow({ ...f, light: null }, 0, 'teo', 3), '')
+  const plate = { shadow: { wide: 90, floor: 500 }, frames: [{ x: 10, y: 400, s: 1 }, { x: 10, y: 200, s: 1 }, null] }
+  assert.ok(rx(Puppet.propShadow(plate, 1, LIGHT)) < rx(Puppet.propShadow(plate, 0, LIGHT)) && Puppet.propShadow(plate, 2, LIGHT) === '')
+})
+
+test('only a hand too fast to see is swept, and a jump across the picture is not a movement', () => {
+  assert.strictEqual(Puppet.smear([0, 0], [20, 0], [60, 0], 50, '#fccea8', '#1E1A1C'), '')
+  assert.strictEqual(Puppet.smear(null, [0, 0], [900, 0], 50, '#fccea8', '#1E1A1C'), '')
+  const s = Puppet.smear([0, 0], [100, 0], [220, 40], 50, '#fccea8', '#1E1A1C')
+  assert.ok(s.includes('#fccea8') && !s.includes('NaN') && !Puppet.smear(null, [0, 0], [120, 0], 50, '#fccea8', '#1E1A1C').includes('NaN'))
+})

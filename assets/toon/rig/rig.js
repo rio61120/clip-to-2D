@@ -329,7 +329,7 @@
   // ---------- pose ----------
   const LIMB = (o) => ({ hand: 'relaxed', wrist: 0, ...o })
   function normal(c, pose) {
-    const p = { view: 'front', facing: 1, x: 0, y: 0, rot: 0, sx: 1, sy: 1, spine: 0, breath: 0, neck: 0, head: 0, headX: 0, headY: 0, headSy: 1, hair: 0, hem: 0, t: 0, ...pose }
+    const p = { view: 'front', facing: 1, x: 0, y: 0, rot: 0, sx: 1, sy: 1, spine: 0, breath: 0, neck: 0, head: 0, headX: 0, headY: 0, headSy: 1, hair: 0, hem: 0, bow: 0, t: 0, ...pose }
     if (!VIEWS.includes(p.view)) throw new Error(`ToonRig: unknown view "${p.view}"`)
     return p
   }
@@ -366,7 +366,7 @@
       const k = bend(y), belly = Math.exp(-(((y - (j.neck[1] + W[1]) / 2) / 90) ** 2))
       const hemK = smooth(W[1] + 10, v.hemY, y)
       const q = at(R(p.spine * k), [(x - W[0]) * (1 + p.breath * 0.035 * belly), y - W[1]])
-      return [q[0] + W[0] + p.hem * hemK, q[1] + W[1] - p.breath * 4 * k]
+      return [q[0] + W[0] + p.hem * hemK + p.bow * Math.sin(Math.PI * smooth(j.neck[1], v.hemY, y)), q[1] + W[1] - p.breath * 4 * k]
     }
     const chest = chain(pelvis, T(W[0], W[1] - p.breath * 4), R(p.spine), T(-W[0], -W[1]))
     const headM = chain(chest, T(j.neck[0], j.neck[1]), R(p.neck), T(j.head[0] - j.neck[0] + p.headX, j.head[1] - j.neck[1] + p.headY), R(p.head), S(1 / Math.sqrt(p.headSy), p.headSy))
@@ -423,9 +423,28 @@
   }
   const rotAbout = (q, o, a) => { const r = at(R(-a), [q[0] - o[0], q[1] - o[1]]); return [r[0] + o[0], r[1] + o[1]] }
 
+  // ---------- light ----------
+  // light: {dx, dy, colour, k}: the way shadows fall on screen (unit vector), their colour, and how strong they are (0..1).
+  // Flat shapes in one tone, as on a cel: a strip down the far side of every limb, the far side of chest and face, and
+  // what head, hair and arms throw on the parts behind them. A strip grows from nothing at the joint, like the ink.
+  const fall = (light, m) => { const d = m[0] * m[3] - m[1] * m[2], q = [(m[3] * light.dx - m[2] * light.dy) / d, (m[0] * light.dy - m[1] * light.dx) / d], l = Math.hypot(...q) || 1; return q.map((v) => v / l) }   // in the space of m
+  const ALL = 'M-2000 -2000L4000 -2000L4000 4000L-2000 4000Z'     // even-odd with a shape: everything around it
+  /** The far side of a limb or a cuff, inside its own outline d: what a copy pushed toward the light leaves uncovered.
+   * thick: how far it is pushed; from, to: the share of that at the joint and at its end. */
+  function strip(light, m, id, d, len, thick, from, to) {
+    if (!light) return ''
+    const q = fall(light, m), k = (y) => from + (to - from) * clamp(y / len, 0, 1)
+    if (Math.abs(q[0]) * thick < 1.5) return ''
+    const lit = warp(d, (x, y) => { const g = 1.06 - 0.06 * k(y); return [x * g - q[0] * thick * k(y), (y < 0 ? y * g : y) - Math.max(0, q[1]) * thick * 0.35 * k(y)] })   // a little larger where it is not pushed, or the two outlines would show as a hairline
+    return `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})"><path data-shade="1" d="${ALL}${lit}" fill-rule="evenodd" fill="${light.colour}" opacity="${f1(light.k * 100) / 100}"/></g>`
+  }
+  const wideOf = (d) => { const x = d.match(/-?[\d.]+/g).filter((_, i) => i % 2 === 0).map(Number); return Math.max(...x) - Math.min(...x) }
+  /** The part of shape d its own shifted copy does not cover: drawn inside the shape. */
+  const farSide = (d, by) => `<path d="${ALL}${warp(d, (x, y) => [x + by[0], y + by[1]])}" fill-rule="evenodd"/>`
+
   // ---------- parts ----------
   const inked = (id, m, body) => `<g id="${id}_ink" ${tf(m)}>${body}</g>`   // the ink of one part
-  function armParts(c, side, B, info, far, px = '', over = false) {
+  function armParts(c, side, B, info, far, px = '', over = false, light = null) {
     const L = c.limb, skin = c.colors.skin, INK = c.colors.ink, k = info.k, out = {}, bare = c.sleeve.bare
     const [a, b, w0] = L.armW, w = w0 * (1 + 0.6 * (info.grow - 1)), up = tube(f1(L.upper * k), bare ? a : min(a, c.sleeve.r - c.ink - 4), b, L.armMid && L.armMid[0]), fo = tube(f1(L.fore * info.kf), b, w, L.armMid && L.armMid[1])
     const sw = `stroke="${INK}" stroke-width="${f1(2 * c.ink)}"`
@@ -437,8 +456,8 @@
     const shift = `translate(${(c.inkShift || [-0.6, 1.4]).join(' ')})`
     out.ink = (bare ? `<g id="${px}upper_arm_${side}_ink" ${tf(U)}>${path(sl.inkOf(c.ink), INK)}</g>` : inked(`${px}upper_arm_${side}`, U, path(up, INK, sw))) + inked(`${px}forearm_${side}`, FO, path(fo, INK, sw)) + inked(`${px}hand_${side}`, hm, h.ink)
     const yS = c.sleeve.len + 8
-    out.upper = `<g ${tf(U)}>${path(up, skin)}${c.colors.shade && !low && !bare ? path(shadeBand(yS, a, b, L.upper), c.colors.shade) : ''}</g>`
-    out.fore = `<g ${tf(FO)}>${path(fo, skin)}</g>`
+    out.upper = `<g ${tf(U)}>${path(up, skin)}${c.colors.shade && !low && !bare ? path(shadeBand(yS, a, b, L.upper), c.colors.shade) : ''}${strip(light, U, `${px}l_upper_${side}`, up, L.upper * k, b * 0.75, 0, 0.9)}</g>`
+    out.fore = `<g ${tf(FO)}>${path(fo, skin)}${strip(light, FO, `${px}l_fore_${side}`, fo, L.fore * info.kf, b * 0.75, 0.9, 0.7)}</g>`
     if (c.wrist && c.wrist.side === side && !low) {   // a watch
       const y0 = L.fore * info.kf * 0.8, t = 11, q = w + 3, band = `M${f1(-q)} ${f1(y0 - t)}C${f1(-q / 2)} ${f1(y0 - t + 5)} ${f1(q / 2)} ${f1(y0 - t + 5)} ${f1(q)} ${f1(y0 - t)}L${f1(q)} ${f1(y0 + t)}C${f1(q / 2)} ${f1(y0 + t + 5)} ${f1(-q / 2)} ${f1(y0 + t + 5)} ${f1(-q)} ${f1(y0 + t)}Z`
       out.fore += `<g ${tf(FO)}>${path(band, INK, `stroke="${INK}" stroke-width="${f1(c.ink)}"`)}${path(band, c.wrist.colour)}${path(oval(q * 0.55, t * 1.05, 0, y0 + 3), c.wrist.face, `stroke="${INK}" stroke-width="${f1(c.line * 0.7)}"`)}</g>`
@@ -449,8 +468,8 @@
     const sleeveOf = (q) => `<g ${tf(U)}>${cloth(c, 'shirt', q, px)}`
     if (bare) out.opening = out.sleeveInk = out.sleeve = out.cap = ''
     else if (low) {
-      const lowInk = `<g ${tf(FO)}>${path(low.opening, INK, sw)}${path(low.inkOf(c.ink), INK)}</g>`, lowFill = `<g ${tf(U)}><g ${elbow}>${cloth(c, 'shirt', circle(c.sleeveLow.r), px)}</g></g><g ${tf(FO)}>${cloth(c, 'shirt', low.fill, px)}${c.sleeveLowArt ? c.sleeveLowArt(lowQ) : ''}</g>`
-      out.sleeve = `${sleeveOf(sl.fill)}</g>`
+      const lowInk = `<g ${tf(FO)}>${path(low.opening, INK, sw)}${path(low.inkOf(c.ink), INK)}</g>`, lowFill = `<g ${tf(U)}><g ${elbow}>${cloth(c, 'shirt', circle(c.sleeveLow.r), px)}</g></g><g ${tf(FO)}>${cloth(c, 'shirt', low.fill, px)}${c.sleeveLowArt ? c.sleeveLowArt(lowQ) : ''}${strip(light, FO, `${px}l_low_${side}`, low.fill, lowQ.len, lowQ.r * 0.6, 0.3, 0.8)}</g>`
+      out.sleeve = `${sleeveOf(sl.fill)}${strip(light, U, `${px}l_sleeve_${side}`, sl.fill, L.upper * k, c.sleeve.r * 0.6, 0, 0.8)}</g>`
       const j = c.sleeve.joint, k0 = j / (L.upper * k)   // only the top of it joins the chest
       out.cap = `${sleeveOf(cuff({ ...c.sleeve, hw: c.sleeve.r + (c.sleeve.hw - c.sleeve.r) * k0, len: j }).fill)}</g>`
       if (over) {
@@ -458,8 +477,8 @@
         out.over = `<g transform="${shift}">${lowInk}<g ${tf(hm)}>${h.ink}</g></g>${lowFill}`
       } else { out.sleeveInk += lowInk; out.sleeve += lowFill; out.opening = '' }
     } else {
-      out.cap = out.sleeve = `${sleeveOf(sl.fill)}${c.sleeveArt ? c.sleeveArt(c, side) : ''}</g>`
-      if (c.sleeve.band) { const q = c.sleeve, n = q.len - q.band - 6; out.cap = `${sleeveOf(cuff({ ...q, len: n, hw: q.r + (q.hw - q.r) * n / q.len }).fill)}</g>` }   // the binding of a far sleeve stays behind the chest
+      out.cap = out.sleeve = `${sleeveOf(sl.fill)}${c.sleeveArt ? c.sleeveArt(c, side) : ''}${strip(light, U, `${px}l_sleeve_${side}`, sl.fill, c.sleeve.len, c.sleeve.r * 0.6, 0, 0.9)}</g>`
+      if (c.sleeve.band) { const q = c.sleeve, n = q.len - q.band - 6; out.cap = `${sleeveOf(cuff({ ...q, len: n, hw: q.r + (q.hw - q.r) * n / q.len }).fill)}${strip(light, U, `${px}l_sleeve_${side}`, sl.fill, c.sleeve.len, c.sleeve.r * 0.6, 0, 0.9)}</g>` }   // the binding of a far sleeve stays behind the chest
     }
     if (over && !low) {   // a sharply folded arm brings the forearm back over its own sleeve; the band keeps the elbow free of a seam
       const y1 = L.upper * k, y0 = bare ? y1 * 0.4 : Math.max(c.sleeve.len + c.ink, y1 - b - c.ink - 2), wa = (y) => a + (b - a) * y / y1
@@ -475,7 +494,7 @@
   }
   const shadeBand = (y, a, b, len) => { const w = (yy) => a + (b - a) * yy / len; return `M${f1(-w(y))} ${y - 14}L${f1(w(y))} ${y - 14}L${f1(w(y))} ${y + 24}C${f1(w(y) * 0.4)} ${y + 28} ${f1(-w(y) * 0.4)} ${y + 26} ${f1(-w(y))} ${y + 17}Z` }
 
-  function legParts(c, side, B, info, px = '') {
+  function legParts(c, side, B, info, px = '', light = null) {
     const L = c.limb, skin = c.colors.skin, INK = c.colors.ink, k = info.k, out = {}, F = c.foot
     const [a, b, w] = L.legW, th = tube(f1(L.thigh * k), a, b), sh = tube(f1(L.shin * k), b, w, L.calf)
     const sw = `stroke="${INK}" stroke-width="${f1(2 * c.ink)}"`
@@ -487,20 +506,21 @@
     const yS = c.pantsLeg.len + 8, onShin = yS > L.thigh
     const shade = c.colors.shade ? path(shadeBand(onShin ? yS - L.thigh : yS, onShin ? b : a, onShin ? w : b, onShin ? L.shin : L.thigh), c.colors.shade) : ''
     const sock = c.socks ? (() => { const y0 = L.shin * k * 0.55, y1 = L.shin * k, q = w + 2, x = q + (b - w) * 0.45; return path(`M${f1(-x)} ${f1(y0)}C${f1(-x / 2)} ${f1(y0 + 6)} ${f1(x / 2)} ${f1(y0 + 6)} ${f1(x)} ${f1(y0)}L${f1(q)} ${f1(y1)}C${f1(q)} ${f1(y1 + q)} ${f1(-q)} ${f1(y1 + q)} ${f1(-q)} ${f1(y1)}Z`, c.socks) + line(`M${f1(-x)} ${f1(y0)}C${f1(-x / 2)} ${f1(y0 + 6)} ${f1(x / 2)} ${f1(y0 + 6)} ${f1(x)} ${f1(y0)}`, INK, c.line * 0.8) })() : ''
-    out.thigh = `<g ${tf(TH)}>${path(th, skin)}${onShin || c.skirt ? '' : shade}</g>`
-    out.shin = `<g ${tf(SH)}>${path(sh, skin)}${onShin && !c.skirt ? shade : ''}${sock}</g>`
+    const calf = strip(light, SH, `${px}l_shin_${side}`, sh, L.shin * k, b * 0.75, 0.9, 0.9)
+    out.thigh = `<g ${tf(TH)}>${path(th, skin)}${onShin || c.skirt ? '' : shade}${strip(light, TH, `${px}l_thigh_${side}`, th, L.thigh * k, b * 0.75, 0.5, 0.9)}</g>`
+    out.shin = `<g ${tf(SH)}>${path(sh, skin)}${onShin && !c.skirt ? shade : ''}${sock}${calf}</g>`
     out.foot = `<g ${tf(fm)}>${path(tw(F.skin), skin)}${(F.lines || []).map((d) => line(tw(d), INK, c.line)).join('')}</g>`
     out.wear = `<g ${tf(fm)}>${(F.wear || []).map(([d, f]) => path(tw(d), INK, `stroke="${INK}" stroke-width="${f1(2 * c.line)}"`) + path(tw(d), f)).join('')}${(F.wearLines || []).map((d) => line(tw(d), F.wearInk || INK, c.line)).join('')}</g>`
     out.opening = `<g ${tf(TH)}>${path(pants.opening, INK, sw)}</g>`
     out.pantsInk = `<g ${tf(TH)}>${path(pants.inkOf(c.ink), INK)}</g>`
-    out.pants = `<g ${tf(TH)}>${cloth(c, 'pants', pants.fill, px)}${c.pantsArt ? c.pantsArt(c, side) : ''}</g>`
+    out.pants = `<g ${tf(TH)}>${cloth(c, 'pants', pants.fill, px)}${c.pantsArt ? c.pantsArt(c, side) : ''}${strip(light, TH, `${px}l_pants_${side}`, pants.fill, c.pantsLeg.len, c.pantsLeg.r * 0.55, 0, 0.9)}</g>`
     if (c.pantsLow) {   // trousers down the shin: a second cuff on the lower leg, joined at the knee by a full circle
       const low = cuff(c.pantsLow), kn = c.pantsLow.r, at0 = `transform="translate(0 ${f1(L.thigh * k)})"`
       out.opening = `<g ${tf(SH)}>${path(low.opening, INK, sw)}</g>`
       out.pantsInk += `<g ${tf(TH)}><g ${at0}>${path(circle(kn + c.ink), INK)}</g></g><g ${tf(SH)}>${path(low.inkOf(c.ink), INK)}</g>`
-      out.pants += `<g ${tf(TH)}><g ${at0}>${cloth(c, 'pants', circle(kn), px)}</g></g><g ${tf(SH)}>${cloth(c, 'pants', low.fill, px)}${c.pantsLowArt ? c.pantsLowArt(c, side) : ''}</g>`
+      out.pants += `<g ${tf(TH)}><g ${at0}>${cloth(c, 'pants', circle(kn), px)}</g></g><g ${tf(SH)}>${cloth(c, 'pants', low.fill, px)}${c.pantsLowArt ? c.pantsLowArt(c, side) : ''}${strip(light, SH, `${px}l_pantslow_${side}`, low.fill, c.pantsLow.len, c.pantsLow.r * 0.55, 0.15, 0.9)}</g>`
       out.thigh = `<g ${tf(TH)}>${path(th, skin)}</g>`
-      out.shin = `<g ${tf(SH)}>${path(sh, skin)}${c.pantsLow.len + 8 < L.shin ? path(shadeBand(c.pantsLow.len + 8, b, w, L.shin), c.colors.shade) : ''}${sock}</g>`
+      out.shin = `<g ${tf(SH)}>${path(sh, skin)}${c.pantsLow.len + 8 < L.shin ? path(shadeBand(c.pantsLow.len + 8, b, w, L.shin), c.colors.shade) : ''}${sock}${calf}</g>`
     }
     out.cap = `<g ${tf(TH)}>${cloth(c, 'pants', pants.cap, px)}</g>`
     if (c.skirt) out.opening = out.pantsInk = out.pants = out.cap = ''   // clothes.js draws the skirt over both legs
@@ -538,7 +558,7 @@
 
   const swayHair = (h, k) => (d) => (k ? warp(d, (x, y) => [x + k * Math.max(0, (h.box[3] - y) / (h.box[3] - h.box[1])) ** 2, y]) : d)
 
-  function headParts(c, v, sol, face, px) {
+  function headParts(c, v, sol, face, px, light = null) {
     if (face.fx.includes('flush')) c = { ...c, colors: { ...c.colors, skin: c.colors.flush || '#f39a7a', lid: c.colors.flush || '#f39a7a' } }   // the whole head turns red
     const h = v.head, INK = c.colors.ink, skin = c.colors.skin, p = sol.p, j = v.joints
     const sw = `stroke="${INK}" stroke-width="${f1(2 * (c.headInk || c.ink))}"`, HM = tf(chain(sol.bones.head, T(-j.head[0], -j.head[1])))
@@ -567,14 +587,24 @@
     const faceClip = m && m.clip ? `<clipPath id="${px}clip_face"><path d="${m.clip}"/></clipPath>` : ''
     const under = effects(c, v, h.eyes.length ? face.fx.filter((k) => k === 'blush') : [], p.t)
     const over = effects(c, v, h.eyes.length ? face.fx.filter((k) => k !== 'blush' && k !== 'flush') : [], p.t)
+    // the far side of face and hair, and what the hair throws on the face and the head on the neck
+    let onFace = '', onNeck = '', onHair = ''
+    if (light) {
+      const M = chain(sol.bones.head, T(-j.head[0], -j.head[1])), N = chain(sol.bones.neck, T(-j.neck[0], -j.neck[1])), q = fall(light, M), size = (h.box[3] - h.box[1]) / 420
+      const by = (n) => q.map((v) => f1(v * n * size)), hair = (h.hair_front || []).filter((a) => ['hair', 'fade'].includes(a.fill) && wideOf(a.d) > 90 * size).map((a) => ({ ...a, d: hs(a.d) })), dim = `fill="${light.colour}" opacity="${f1(light.k * 100) / 100}"`
+      onFace = `<clipPath id="${px}lit_face"><path d="${h.face}"/></clipPath><g clip-path="url(#${px}lit_face)"><g data-shade="1" ${dim}>${farSide(h.face, by(-34))}${hair.map((a) => `<path d="${a.d}" transform="translate(${by(20).join(' ')})"/>`).join('')}</g></g>`
+      onHair = hair.filter((a) => a.fill === 'hair' && light.shows(c.colors.hair)).map((a, i) => `<clipPath id="${px}lit_hair${i}"><path d="${a.d}"/></clipPath><g clip-path="url(#${px}lit_hair${i})"><g data-shade="1" ${dim}>${farSide(a.d, by(-16))}</g></g>`).join('')
+      const down = chain(inv(N), T(light.dx * 14 * size, Math.max(light.dy, 0.5) * 34 * size), M)
+      onNeck = `<clipPath id="${px}lit_neck"><path d="${v.neck}"/></clipPath><g ${NM}><g clip-path="url(#${px}lit_neck)"><g data-shade="1" ${dim}><path ${tf(down)} d="${h.face}"/></g></g></g>`
+    }
     return {
       back: `<g ${HM}>${tail(g('hair_back', art(h.hair_back || (h.hair_front || []).slice(0, 1), true)))}${h.far_ear ? ear(h.far_ear) : ''}</g>`,
       ink: `<g id="${px}neck_ink" ${NM}>${path(v.neck, INK, sw)}</g><g id="${px}head_base_ink" ${HM}>${path(h.face, INK, sw)}${h.face_extra ? path(h.face_extra, INK, sw) : ''}</g>`,
       ink_face: `<g id="${px}head_base_ink" ${HM}>${path(h.face, INK, sw)}${h.face_extra ? path(h.face_extra, INK, sw) : ''}</g>`,
-      neck: `<g id="${px}neck" ${NM}>${path(v.neck, skin)}</g>`,
-      face: `<g ${HM}>` + g('head_base', path(h.face, skin) + art(h.shade)) +
+      neck: `<g id="${px}neck" ${NM}>${path(v.neck, skin)}</g>${onNeck}`,
+      face: `<g ${HM}>` + g('head_base', path(h.face, skin) + art(h.shade) + onFace) +
         `<g id="${px}face"${p.nod ? ` transform="translate(0 ${f1(p.nod * (h.box[3] - h.box[1]) * 0.05)})"` : ''}>` + (under + (h.nose_under ? g('nose', art(h.nose)) : '') + `<g id="${px}eyes">${eyes}</g><g id="${px}eyebrows">${brows}</g>` + glasses(c, h, p.glasses, px) + faceClip + (faceClip ? `<g clip-path="url(#${px}clip_face)">${mouthSvg}</g>` : mouthSvg) + (h.moustache ? g('moustache', art(h.moustache)) : '') + (h.nose && !h.nose_under ? g('nose', art(h.nose)) : '') + art(h.details)) + '</g>' +
-        g('hair_front', art(h.hair_front, true)) + (c.clothes ? g('headwear', c.clothes.head(h, p.view, px)) : '') + (h.near_ears || []).map(ear).join('') + g('head_accessories', Object.entries(h.accessories || {}).map(([n, a]) => g(n, art(a, n.startsWith('hair')))).join('')) + `<g id="${px}fx">${over}</g></g>`,
+        g('hair_front', art(h.hair_front, true) + onHair) + (c.clothes ? g('headwear', c.clothes.head(h, p.view, px)) : '') + (h.near_ears || []).map(ear).join('') + g('head_accessories', Object.entries(h.accessories || {}).map(([n, a]) => g(n, art(a, n.startsWith('hair')))).join('')) + `<g id="${px}fx">${over}</g></g>`,
     }
   }
 
@@ -606,13 +636,14 @@
     const sol = solve(c, { ...pose, head: (pose.head || 0) + (pose.exprHead === false ? 0 : face.head) })
     const { v, bones: B, info, p } = sol, INK = c.colors.ink
     const sw = `stroke="${INK}" stroke-width="${f1(2 * c.ink)}"`
+    const light = p.light ? { ...p.light, shows: (hex) => parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16) > 90 } : null
     const PM = tf(B.pelvis), j = v.joints
     const g = (name, body, extra = '') => `<g id="${px}${name}"${extra ? ' ' + extra : ''}>${body}</g>`
     const inkG = (name, body) => `<g id="${px}${name}_ink" transform="translate(${(c.inkShift || [-0.6, 1.4]).join(' ')})">${body}</g>`
     const layerOf = (s) => ((p.arms || {})[s] || {}).layer || v.layers['arm_' + s]
     const folded = (s) => !p.view.startsWith('back') && Math.abs(info['arm_' + s].f) > 95
-    const arm = { right: armParts(c, 'right', B, info.arm_right, layerOf('right') === 'back', px, folded('right')), left: armParts(c, 'left', B, info.arm_left, layerOf('left') === 'back', px, folded('left')) }
-    const leg = { right: legParts(c, 'right', B, info.leg_right, px), left: legParts(c, 'left', B, info.leg_left, px) }
+    const arm = { right: armParts(c, 'right', B, info.arm_right, layerOf('right') === 'back', px, folded('right'), light), left: armParts(c, 'left', B, info.arm_left, layerOf('left') === 'back', px, folded('left'), light) }
+    const leg = { right: legParts(c, 'right', B, info.leg_right, px, light), left: legParts(c, 'left', B, info.leg_left, px, light) }
     const props = p.props || {}
     const drawArm = (s) => {
       const a = arm[s], pr = props[s], held = pr && pr.svg ? pr.svg : pr || '', hp = at(B['hand_' + s], [0, 40 * c.hand])
@@ -631,14 +662,24 @@
     const parts = [...balls, tw(v.torso_upper), tw(v.torso_lower)], bare = c.sleeve.bare
     const detail = (list) => (list || []).map((s) => (s.line ? line(tw(s.d), c.colors[s.color] || s.color || INK, s.line) : path(tw(s.d), c.colors[s.fill] || s.fill))).join('')
     const clip = `${px}shirt_front`, onChest = c.clothes ? c.clothes.chest(v, p.view, p.facing, tw, clip) : ''
-    const defs = Object.entries(c.weaves || {}).filter(([, f]) => f).map(([n, f]) => f(`${px}weave_${n}`)).join('') + (onChest ? `<clipPath id="${clip}">${parts.slice(bare ? balls.length : 0).map((d) => `<path d="${turning(d)}"/>`).join('')}</clipPath>` : '')
+    const defs = Object.entries(c.weaves || {}).filter(([, f]) => f).map(([n, f]) => f(`${px}weave_${n}`)).join('') + (onChest || light ? `<clipPath id="${clip}">${parts.slice(bare ? balls.length : 0).map((d) => `<path d="${turning(d)}"/>`).join('')}</clipPath>` : '')
     // the round top of a trouser leg can swing out past the hips: its ink lies under the hips, so it only shows there
     const dome = (s) => { const q = c.pantsLeg.r + c.ink; return `<g ${tf(B['thigh_' + s])}>${path(`M${f1(-q)} 0C${f1(-q)} ${f1(-q * K)} ${f1(q)} ${f1(-q * K)} ${f1(q)} 0Z`, INK)}</g>` }
     const pelvis = g('hip_ink', c.skirt ? '' : dome('right') + dome('left')) + g('pelvis', `<g ${PM}>` + `<g id="${px}pelvis_ink">${path(v.pelvis, INK, sw)}</g>` + cloth(c, 'pants', v.pelvis, px) + (c.skirt ? [] : v.pelvis_art || []).map((s) => (s.line ? line(s.d, c.colors.pantsSeam || INK, s.line) : path(s.d, c.colors[s.fill] || s.fill))).join('') + '</g>')
+    /** On the chest: its own far side, and what the head and the arms in front of it throw on it. One tone, however much overlaps. */
+    function thrown() {
+      if (!light) return ''
+      const M = B.pelvis, q = fall(light, M), size = c.height / 1000, back = inv(M), lit = `translate(${f1(-q[0] * 26 * size)} ${f1(-q[1] * 26 * size)})`
+      const flat = (svg) => svg.replace(/ id="[^"]*"/g, '').split(INK).join(light.colour), move = (x, y) => `transform="translate(${f1(x)} ${f1(y)})"`
+      const arms = ['right', 'left'].filter((s) => layerOf(s) !== 'back').map((s) => `<g ${tf(back)}><g ${move(light.dx * 16 * size, light.dy * 20 * size)}>${flat(arm[s].ink + (arm[s].sleeveInk || ''))}</g></g>`).join('')
+      const HB = chain(back, T(light.dx * 22 * size, Math.max(light.dy, 0.5) * 60 * size), B.head, T(-j.head[0], -j.head[1]))
+      return `<mask id="${px}lit" maskUnits="userSpaceOnUse" x="-2000" y="-2000" width="6000" height="6000"><rect x="-2000" y="-2000" width="6000" height="6000" fill="#fff"/><g transform="${lit}">${parts.map((d) => path(d, '#000')).join('')}</g></mask>` +
+        `<g clip-path="url(#${clip})"><g data-shade="1" opacity="${f1(light.k * 100) / 100}"><rect x="-2000" y="-2000" width="6000" height="6000" fill="${light.colour}" mask="url(#${px}lit)"/>${path(v.head.face, light.colour, tf(HB))}${arms}</g></g>`
+    }
     const torso = g('torso', `<g ${PM}>` + inkG('torso', g('torso_upper_ink', parts.slice(0, -1).map((d) => path(d, INK, sw)).join('')) + g('torso_lower_ink', path(parts[parts.length - 1], INK, sw))) +
-      g('torso_lower', cloth(c, 'shirt', parts[parts.length - 1], px)) + g('torso_upper', parts.slice(0, -1).map((d, i) => (bare && i < balls.length ? path(d, c.colors.skin) : cloth(c, 'shirt', d, px))).join('')) + g('clothing_' + (p.view.startsWith('back') ? 'back' : 'front'), detail(v.torso_art) + onChest) + '</g>')
+      g('torso_lower', cloth(c, 'shirt', parts[parts.length - 1], px)) + g('torso_upper', parts.slice(0, -1).map((d, i) => (bare && i < balls.length ? path(d, c.colors.skin) : cloth(c, 'shirt', d, px))).join('')) + g('clothing_' + (p.view.startsWith('back') ? 'back' : 'front'), detail(v.torso_art) + onChest) + thrown() + '</g>')
     const under = c.clothes ? c.clothes.below(v, p.view, B, (d) => cloth(c, 'pants', d, px)) : ''
-    const head = headParts(c, v, sol, face, px)
+    const head = headParts(c, v, sol, face, px, light)
     // far shoulder: sleeve and chest are one cloth, so the sleeve colour covers the chest line, and that line grows
     // back out of the armpit, thin to full weight
     const caps = (s) => (v.view_side || bare ? '' : g('shoulder_join_' + s, arm[s].cap + crease(s)))

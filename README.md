@@ -2,7 +2,7 @@
 
 Skill cho Claude Code (và các agent đọc được `SKILL.md`): đưa vào một clip ngắn, nhận lại video hoạt hình 2D. Mỗi người trong clip thành một nhân vật vẽ tay (Tèo, Béo Ú, Mi Lém, Bà Tám, Ông Cộc), giữ nguyên nhịp cắt cảnh, cử chỉ, nét mặt và **tiếng của clip gốc**.
 
-Đầu ra: MP4 720×1280, 30 fps. Dò chuyển động và dựng video chạy ngay trên máy bạn, không cần API key riêng cho skill. Agent có xem một số khung hình của clip để vẽ bối cảnh và nhận người.
+Đầu ra: MP4 1080×1920, 30 fps (đổi cỡ được: 720p, 1440p, 4K, xem [render](references/render.md)). Dò chuyển động và dựng video chạy ngay trên máy bạn, không cần API key riêng cho skill. Agent có xem một số khung hình của clip để vẽ bối cảnh và nhận người.
 
 ## Máy chạy được
 

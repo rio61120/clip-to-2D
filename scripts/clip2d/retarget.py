@@ -19,6 +19,7 @@ from clip2d.acting import _drag, gestures, mumble, nods, talk, trail, whispers
 from clip2d.camera import camera_moves, CANVAS_H, CANVAS_W, fit_frame, shot_camera  # noqa: F401  (fit_frame re-exported)
 from clip2d.cast import require_approval
 from clip2d.direct import floor_edge, people_in_shot
+from clip2d.flex import MOST, flex
 from clip2d.jsonio import atomic_write_json
 from clip2d.result import Result
 from clip2d.schemas import Arm, Body, Limbs, Camera, CamKey, Cast, Clip, FloorSeen, Hold, Live, Move, Params, Puppet, PuppetFrame, Scenery, SetCamera, ShotSheet, Track, Tracklet, load
@@ -128,6 +129,15 @@ def drawn_head(f: PuppetFrame) -> tuple[float, float]:
 
 
 head_centre = drawn_head
+
+
+def flexed(f: PuppetFrame, character: str, q: tuple[float, float]) -> tuple[float, float]:
+    """A canvas point of the figure where squash and stretch (flex.py) leave it: toon.js scales the figure about its feet."""
+    if not f.flex:
+        return q
+    rig = rig_points(character)
+    x, y = f.x + f.s * rig["views"][f.view]["ground"], f.y + f.s * rig["floor"]
+    return x + (q[0] - x) / (1 + 0.8 * f.flex), y + (q[1] - y) * (1 + f.flex)
 
 
 def on_screen(params: Params, i: int, pt: tuple[float, float]) -> tuple[float, float]:
@@ -387,7 +397,7 @@ def _stand(r: dict, character: str, k: np.ndarray, ox: np.ndarray, oy: np.ndarra
     """Key poses for the head, then a body standing on the floor that carries it there: x, y, s, tilt, bend, feet.
     shot: the camera as it was, shake and all, to take out of what was measured; k, ox, oy: the one to show it with."""
     rig, n, on = rig_points(character), len(k), np.flatnonzero(r["present"] & np.isfinite(r["s"]))
-    r["bend"], r["feet"], r["hem"], r["dangle"] = [None] * n, None, np.zeros(n), np.zeros(n)
+    r["bend"], r["feet"], r["hem"], r["dangle"], r["air"] = [None] * n, None, np.zeros(n), np.zeros(n), np.zeros(n)
     r["x"], r["y"] = np.full(n, np.nan), np.full(n, np.nan)
     if not len(on):
         return
@@ -468,6 +478,7 @@ def _stand_whole(r: dict, rig: dict, on: np.ndarray, k: np.ndarray, ox: np.ndarr
             going = np.gradient(q["foot"] + dx)[on].sum() if on.any() else 0.0
             g["lean"] = g["lean"] * (1 if going >= 0 else -1)
             q["floor"] = q["floor"] - g["hop"] * s
+            r["air"][span] = g["hop"]
             for side in "lr":          # the hands stay beside the head, clear of the face
                 r["run"]["hand_" + side][span, 0] += 370 * np.sin(np.radians(g["lean"]))
             for i in range(b - a):
@@ -483,7 +494,19 @@ def _stand_whole(r: dict, rig: dict, on: np.ndarray, k: np.ndarray, ox: np.ndarr
         v[0] = 0
         r["hem"][span], r["dangle"][span] = _drag(-v, 1.0, 9), _drag(-v, 1.4, 12)
     r["body"] = np.zeros(n)
+    r["air"][span] += np.maximum(0, -r["shift"]["y"][span] / s)
     r["x"][span], r["y"][span], r["s"][span] = (x + dx) * k[span] + ox[span], (y + dy) * k[span] + oy[span], s * k[span]
+
+
+def _flex(p: Puppet, r: dict, whole_figure: bool) -> None:
+    """Squash and stretch for the frames of one person, span by span. With the feet outside the picture the figure is close: half as much."""
+    rig = rig_points(p.character)
+    free = [f is not None and f.bend is not None and not (f.bend.limbs or f.still or f.hold or f.move) for f in p.frames]
+    for a, b in _spans(np.array(free)):
+        frames = p.frames[a:b]
+        y = np.array([(drawn_head(f)[1] - f.y) / f.s - rig["floor"] - r["air"][i] for i, f in enumerate(frames, a)])
+        for i, (f, v) in enumerate(zip(frames, flex(y, MOST if whole_figure else MOST / 2)), a):
+            f.flex, f.air = round(float(v), 4), round(float(r["air"][i]), 1)
 
 
 def _live(q: dict[str, np.ndarray], i: int) -> Live:
@@ -870,7 +893,9 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
                                       arm_l=arms.get("l"), arm_r=arms.get("r"), z=order.index(pid) if pid in order else 0))
         people.append({"person": pid, "character": character[pid], "frames": frames})
     figures = {p["person"]: Puppet.model_validate(p) for p in people}
-    things = [props.path(p, figures, n, cam, hand_at, drawn_head) for p in sheet.props if props.moving(p)]
+    for p in figures.values():
+        _flex(p, raw[p.person], floor is not None)
+    things = [props.path(p, figures, n, cam, hand_at, lambda f, who: flexed(f, who, drawn_head(f))) for p in sheet.props if props.moving(p)]
     cords = [props.cord(c, figures, things, n, cam, hand_at) for c in sheet.cords]
     moving = bool(seen) or anchor in raw
     if moving and sheet.camera.settle:
@@ -883,7 +908,7 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
         (k, ox, oy), far = ((zoom * a, zoom * b + x, zoom * c + y) for a, b, c in ((k, ox, oy), far))
     keys = lambda path: [CamKey(k=round(float(a), 4), x=round(float(b), 2), y=round(float(c), 2)) for a, b, c in zip(*path)]  # noqa: E731
     path = keys((k, ox, oy)) if moving or (sheet.camera and sheet.camera.moves) else None
-    return Params(shot=track.shot, frames=n, bg_extend=extend, camera=cam, camera_path=path, set_path=keys(far) if seen and anchor in raw else None, people=people, props=things, cords=cords,
+    return Params(shot=track.shot, frames=n, bg_extend=extend, camera=cam, camera_path=path, set_path=keys(far) if seen and anchor in raw else None, people=list(figures.values()), props=things, cords=cords,
                   floor=FloorSeen(horizon=round((floor.horizon - cam.y) / cam.scale, 1), rise=round(floor.rise, 3), deep=round(floor.deep, 3)) if floor else None)
 
 
@@ -956,10 +981,11 @@ def hand_at(p, i: int, side: str) -> tuple[float, float] | None:
         return None
     arm, rig = f.arm_l if side == "l" else f.arm_r, rig_points(p.character)
     if arm is None:
-        return on_body(f, rig["hang"][side])
+        return flexed(f, p.character, on_body(f, rig["hang"][side]))
     joint = rig["shoulder"][side]
     a = math.radians(arm.angle) if arm.angle is not None else math.atan2(arm.tx - joint[0], arm.ty - joint[1])      # else on along the arm
-    return to_canvas(f, (arm.tx + 0.7 * rig["palm"] * math.sin(a), arm.ty + 0.7 * rig["palm"] * math.cos(a)))
+    hand = to_canvas(f, (arm.tx + 0.7 * rig["palm"] * math.sin(a), arm.ty + 0.7 * rig["palm"] * math.cos(a)))
+    return hand if arm.over else flexed(f, p.character, hand)
 
 
 def load_scenery(folder: Path) -> Scenery | None:

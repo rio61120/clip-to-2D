@@ -9,9 +9,10 @@ from collections.abc import Callable
 from html import escape as html_escape
 from pathlib import Path
 
-from clip2d import sound
+from clip2d import light, sound
 from clip2d.props import moving
 from clip2d.cast import require_approval
+from clip2d.config import SIZES, load_config
 from clip2d.direct import viewbox
 from clip2d.ffmpeg import channels, count_frames, run as ff
 from clip2d.machine import browser, clean_env, hyperframes
@@ -49,7 +50,8 @@ def build_scene(job_dir: Path, ws: Workspace, shot: str) -> Path:
     template = ASSETS / "scene.html"
     start = next((s.start for s in load(Clip, job_dir / "clip.json").shots if s.id == shot), 0) / 30
     params = dressed(read_json(folder / "params.json"), wardrobe(job_dir), shot)
-    signature = digest([file_sha(folder / "params.json"), [p.get("outfit") for p in params["people"]], sheet.model_dump(exclude={"sfx"}), file_sha(bg), file_sha(template),
+    lit = light.of_shot(job_dir, shot)
+    signature = digest([lit, load_config(ws.root).output.size, file_sha(folder / "params.json"), [p.get("outfit") for p in params["people"]], sheet.model_dump(exclude={"sfx"}), file_sha(bg), file_sha(template),
                         *(file_sha(p) for p in RUNTIME.values()), *(file_sha(job_dir / p.svg) for p in sheet.props), start])
     if (scene / ".signature").is_file() and (scene / ".signature").read_text() == signature:
         return scene
@@ -69,6 +71,7 @@ def build_scene(job_dir: Path, ws: Workspace, shot: str) -> Path:
     html = (template.read_text(encoding="utf-8")
             .replace("{{PARAMS}}", json.dumps(params, separators=(",", ":"), ensure_ascii=False).replace("<", "\\u003c"))
             .replace("{{AMBIENT}}", json.dumps({"t0": start, "items": [a.model_dump() for a in sheet.ambient or []]}).replace("<", "\\u003c"))
+            .replace("{{LIGHT}}", json.dumps(lit))
             .replace("{{BG}}", world + bg_svg + "</g>")
             .replace("{{PROPS_BACK}}", world + "".join(props[True]) + "</g>")
             .replace("{{MOVERS_BACK}}", "".join(movers["back"])).replace("{{MOVERS_FRONT}}", "".join(movers["front"])).replace("{{MOVERS_TOP}}", "".join(movers["top"]))
@@ -83,7 +86,9 @@ def build_scene(job_dir: Path, ws: Workspace, shot: str) -> Path:
 
 
 def run_hyperframes(scene: Path, out: Path, ws: Workspace) -> None:
-    proc = subprocess.run([*hyperframes(ws.tools), "render", str(scene), "-o", str(out), "--fps", "30", "--workers", "1", "--quality", "looks"],
+    preset = SIZES[load_config(ws.root).output.size][2]
+    proc = subprocess.run([*hyperframes(ws.tools), "render", str(scene), "-o", str(out), "--fps", "30", "--workers", "1", "--quality", "looks",
+                           *(["--resolution", preset] if preset else [])],
                           cwd=scene, env=clean_env(ws.tools, HYPERFRAMES_BROWSER_PATH=browser(ws.tools) or ""), capture_output=True,
                           text=True, encoding="utf-8", errors="replace")
     if proc.returncode != 0:

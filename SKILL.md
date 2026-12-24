@@ -7,7 +7,7 @@ description: Turn a short clip (TikTok, Reels, Shorts link or a video file) into
 
 Reply in the user's language. The clip is the reference for motion and sound: the owner is responsible for the right to post a derivative of it, its music and voices included. Never put source frames, faces or on-screen text of the clip into the output, and never package its footage (only its sound track is kept).
 
-The machine measures (cuts, faces, hands, bodies, expressions); you judge (who is who, backgrounds, contacts, fixes); the owner approves the cast once and watches the compare video. Output: `final.mp4`, 720×1280, 30 fps, the clip's own sound in step with the picture ([sound](references/sound.md)), no outro, same frames and cuts as the clip.
+The machine measures (cuts, faces, hands, bodies, expressions); you judge (who is who, backgrounds, contacts, fixes); the owner approves the cast once and watches the compare video. Output: `final.mp4`, 1080×1920 ([other sizes](references/render.md#size)), 30 fps, the clip's own sound in step with the picture ([sound](references/sound.md)), no outro, same frames and cuts as the clip.
 
 ## Run rules
 

@@ -260,6 +260,12 @@ class PropKey(Strict):
     scale: float = Field(default=1, gt=0)
 
 
+class OnFloor(Strict):
+    """The shadow of a thing that stands or hangs over the floor: half its width there (the drawing's units), and the canvas y of the floor under it."""
+    wide: float = Field(gt=0)
+    floor: float
+
+
 class Prop(Strict):
     name: str
     svg: str
@@ -270,6 +276,7 @@ class Prop(Strict):
     hold: list[Hold] = []               # moves with a hand
     show: tuple[int, int] | None = None # first and last frame it is there
     wear: str | None = Field(default=None, pattern=PERSON)     # sits on this person's head (0, 0 = the middle of the face, 280 wide)
+    shadow: OnFloor | None = None       # only for one that moves (keys, hold, show); a still one has its shadow in its drawing
 
 
 class Glasses(Strict):
@@ -395,6 +402,13 @@ class FloorHint(Strict):
     horizon: float
 
 
+class ShotLight(Strict):
+    """The light of the place, on the people and on the floor under them. What is left out is taken from the clip's own set (light.py)."""
+    side: Literal["left", "right", "above"] | None = None      # where it comes from
+    colour: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")   # the colour everybody takes on a little
+    strength: float = Field(default=1, ge=0, le=2)             # of the shade; 0: flat colours, no shadows
+
+
 class ShotSheet(Strict):
     schema_version: Literal[1] = 1
     shot: str = Field(pattern=SHOT)
@@ -404,6 +418,7 @@ class ShotSheet(Strict):
     cords: list[Cord] = []
     glasses: list[Glasses] = []
     floor: FloorHint | None = None
+    light: ShotLight | None = None
     contacts: list[Contact] = []
     overrides: list[Override] = []
     layer_order: list[str] | None = None
@@ -515,6 +530,8 @@ class PuppetFrame(Strict):
     tail: float = 0       # ponytail, degrees
     move: Move | None = None
     glasses: Worn | None = None
+    flex: float = 0       # squash (below 0) and stretch about the feet, share of the height (flex.py)
+    air: float = 0        # how far the feet are off the floor in a hop, rig units
 
 
 class Camera(Strict):
@@ -546,6 +563,7 @@ class PropFrame(Strict):
 class PropPath(Strict):
     name: str
     frames: list[PropFrame | None]
+    shadow: OnFloor | None = None               # canvas units at the widest frame
 
 
 class CordPath(Strict):

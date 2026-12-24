@@ -12,7 +12,7 @@
     if (pf.still) t = 0   // stands like a post: only what pf itself changes (mouth, nod, lids, swing)
     const face = !pf.face2 && !pf.live && pf.roll_eyes > 0.5 ? 'roll' : pf.face
     return { key, part, view: pf.view, face, face2: pf.face2, mix: pf.mix, open: pf.open === undefined ? 1 : pf.open, live: pf.live, bend: pf.bend, mouth: pf.mouth, tilt: pf.tilt, blink: pf.blink || (alive && Life.blinking(t, seed)), t, arm_l: pf.arm_l, arm_r: pf.arm_r, down: pf.down,
-      nod: pf.nod, lid_l: pf.lid_l, lid_r: pf.lid_r, swing: pf.swing, hair: pf.hair, tail: pf.tail, move: pf.move, glasses: pf.glasses, outfit: pf.outfit,
+      nod: pf.nod, lid_l: pf.lid_l, lid_r: pf.lid_r, swing: pf.swing, hair: pf.hair, tail: pf.tail, move: pf.move, glasses: pf.glasses, outfit: pf.outfit, flex: pf.flex || 0, light: pf.light, tint: pf.light && pf.light.tint,
       gaze: alive ? Life.darts(t, seed, 0.3) : 0 }
   }
   const frameSvg = (pf, t, character, key, seed = 0, part = 'body') => Toon.render(character, options(pf, t, key, seed, part)).replace('width="1200" height="1800"', 'width="600" height="900" overflow="visible"')
@@ -49,5 +49,69 @@
     return d
   }
 
-  return { frameSvg, overSvg, headSvg, transform, neck, rope }
+  // ---------- on the floor, and through the air ----------
+  const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]]
+  /** The matrix of an SVG transform made of translate, scale and rotate, and a point under it. */
+  function matrix(text) {
+    let m = [1, 0, 0, 1, 0, 0]
+    for (const [, kind, args] of text.matchAll(/(\w+)\(([^)]*)\)/g)) {
+      const v = args.split(/[\s,]+/).map(Number)
+      if (kind === 'translate') m = mul(m, [1, 0, 0, 1, v[0], v[1] || 0])
+      else if (kind === 'scale') m = mul(m, [v[0], 0, 0, v[1] === undefined ? v[0] : v[1], 0, 0])
+      else if (kind === 'rotate') { const a = v[0] * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), x = v[1] || 0, y = v[2] || 0; m = mul(m, [c, s, -s, c, x - c * x + s * y, y - s * x - c * y]) }
+      else throw new Error(`Puppet: transform "${kind}"`)
+    }
+    return m
+  }
+  const at = (m, [x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]
+  const f1 = (v) => Math.round(v * 10) / 10
+  const GROUND = '#17101f'   // darker than the shade on people: it lies on floors of any colour
+  const spot = (light, x, y, rx, ry, o) => (rx > 1 ? `<ellipse cx="${f1(x + light.dx * rx * 0.12)}" cy="${f1(y)}" rx="${f1(rx)}" ry="${f1(ry)}" fill="${GROUND}" opacity="${f1(Math.min(0.7, o * light.k) * 100) / 100}"/>` : '')
+
+  /** The shadow of a thing with `shadow` {wide, floor} on frame i: smaller while it is lifted off its lowest place. */
+  function propShadow(p, i, light) {
+    const f = p.frames[i]
+    if (!f || !light || !p.shadow) return ''
+    if (p.low === undefined) p.low = Math.max(...p.frames.filter(Boolean).map((q) => q.y))
+    const rx = p.shadow.wide * f.s / (1 + Math.max(0, p.low - f.y) / 110)
+    return spot(light, f.x, p.shadow.floor, rx * 1.25, rx * 0.3, 0.9) + spot(light, f.x, p.shadow.floor, rx * 0.8, rx * 0.17, 1.2)
+  }
+
+  /** The shadow under this person, in the same space as transform(): a dark spot where each foot (or the lying body) touches the
+   * floor, in a wider soft one. A foot in the air takes its spot with it, someone in the air has a small one. */
+  function shadow(pf, t, character, seed) {
+    if (!pf.light || !(pf.still || pf.hold || pf.move || pf.floor)) return ''
+    const m = matrix(transform(pf, t, seed, character)), sk = Toon.skeleton(character), j = Toon.joints(character, options(pf, t, 's', seed)), light = pf.light
+    const lying = pf.bend && pf.bend.limbs, air = pf.air || 0, small = 1 / (1 + air / 110), foot = [sk.views[pf.view].ground, sk.floor + air], y = at(m, foot)[1], s = pf.s
+    const under = (x, rx, o, ry = Math.min(rx * 0.26, 46 * s), up = 0) => spot(light, x, y - up, rx, ry, o)
+    if (lying) {
+      const xs = ['ankle_right', 'ankle_left', 'knee_right', 'knee_left', 'pelvis', 'neck', 'head_centre', 'elbow_right', 'elbow_left'].map((n) => at(m, j[n])[0]), a = Math.min(...xs), b = Math.max(...xs)
+      return under((a + b) / 2, (b - a) / 2 + 70 * s, 1, 72 * s, 60 * s) + under((a + b) / 2, (b - a) / 2 + 20 * s, 1.2, 50 * s, 60 * s)
+    }
+    const facing = sk.views[pf.view].facing, feet = ['l', 'r'].map((q) => { const side = (q === 'l') === (facing === 1) ? 'right' : 'left', lift = (pf.bend && pf.bend.feet && pf.bend.feet[q][1]) || 0; return { x: (at(m, j['ball_' + side])[0] + at(m, j['heel_' + side])[0]) / 2, k: small / (1 + lift / 45) } })
+    const mid = (feet[0].x + feet[1].x) / 2, wide = Math.abs(feet[0].x - feet[1].x) / 2
+    return under(mid, (wide + 135 * s) * small, 1) + feet.map((q) => under(q.x, 92 * s * q.k, 1.3)).join('')
+  }
+
+  /** Middle of both hands (screen sides) in the same space as transform(). */
+  function hands(pf, t, character, seed) {
+    const m = matrix(transform(pf, t, seed, character)), j = Toon.joints(character, options(pf, t, 's', seed)), own = Toon.skeleton(character).views[pf.view].facing === 1
+    return { l: at(m, j[own ? 'hand_right' : 'hand_left']), r: at(m, j[own ? 'hand_left' : 'hand_right']) }
+  }
+
+  const FAST = 1.2, SWEEP = 9    // hand widths in one frame: the eye no longer follows; and it was not a movement any more
+  /** What a very fast hand leaves behind it for a frame: its own colour swept along the way of its last two frames, narrow where it
+   * was and nearly as wide as the hand where it is, with a line down each edge. before (or null), was, now: the hand one frame
+   * apart; w: its width. '' when it is slow enough to see. */
+  function smear(before, was, now, w, colour, ink) {
+    const d = [now[0] - was[0], now[1] - was[1]], far = Math.hypot(...d), much = Math.min(1, (far / w - FAST) / 0.6)
+    if (!(much > 0) || far > SWEEP * w) return ''
+    const b = before && Math.hypot(was[0] - before[0], was[1] - before[1]) < SWEEP * w ? before : was, U = [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1]
+    const c = [0, 1].map((i) => 2 * was[i] - (b[i] + now[i]) / 2), on = (u) => [0, 1].map((i) => (1 - u) ** 2 * b[i] + 2 * u * (1 - u) * c[i] + u * u * now[i])
+    const edge = (q, from, to, inset) => U.map((v) => { const u = from + (to - from) * v, p = on(u), t = [on(u + 0.02), on(u - 0.02)], g = [t[0][0] - t[1][0], t[0][1] - t[1][1]], l = Math.hypot(...g) || 1, h = q * w * (0.1 + 0.36 * Math.sqrt(u)) * inset; return `${f1(p[0] - g[1] / l * h)} ${f1(p[1] + g[0] / l * h)}` })
+    const line = (q, from, to) => `<path d="M${edge(q, from, to, 1).join('L')}" fill="none" stroke="${ink}" stroke-width="${f1(w * 0.06)}" opacity="${f1(much * 60) / 100}"/>`
+    return `<path d="M${edge(1, 0.1, 0.92, 1).join('L')}L${edge(-1, 0.1, 0.92, 1).reverse().join('L')}Z" fill="${colour}" opacity="${f1(much * 55) / 100}"/>${line(1, 0.25, 0.85)}${line(-1, 0.4, 0.85)}`
+  }
+
+  return { frameSvg, overSvg, headSvg, transform, neck, rope, matrix, shadow, propShadow, hands, smear }
 })

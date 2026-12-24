@@ -13,6 +13,8 @@
  *   limbs {rot, l, r}: on the floor instead: the figure turned by rot, and per screen side [upper arm, elbow, thigh, knee].
  * glasses: {colour, dx, dy, rot} puts glasses on: a lens round each eye. dx dy rot: how far they still are from their place.
  * outfit: {top, bottom, shoes, head, wrist} other clothes than the owner's drawing (rig/clothes.js; keep one object per outfit).
+ * light: {dx, dy, colour, k}: shade everything in one tone, thrown that way on the screen (rig/rig.js). tint: [r, g, b] times every colour: the light of the place.
+ * flex: the figure is that much taller and as much narrower (squash below 0), about its feet; arms laid on someone or something stay there.
  * hair / tail: how far hair and ponytail trail behind the head (units, degrees). gaze: -1..1, eyes to the side.
  * move: {name, t, mix}: a move of rig/anims.js at its own time t; mix 0..1 brings it in from the resting pose and out again.
  * swing: {u, f, wrist, hand, flip} angles for the character's free (left) arm, for gestures played on a fixed body.
@@ -110,7 +112,7 @@
   function bow(id, p, facing, b) {
     if (!b) return p
     const k = FACE_W / WIDTH[id], feet = chr(id).views[p.view].feet
-    Object.assign(p, { spine: (b.spine || 0) * facing, px: (b.px || 0) * facing / k, crouch: (b.crouch || 0) / k, hem: (b.hem || 0) * facing / k })
+    Object.assign(p, { spine: (b.spine || 0) * facing, px: (b.px || 0) * facing / k, crouch: (b.crouch || 0) / k, hem: (b.hem || 0) * facing / k, bow: (b.hem || 0) * BOW * facing / k })
     for (const side of ['right', 'left']) if (b.dangle && !p.arms[side].to) p.arms[side].u = (p.arms[side].u || 0) + b.dangle * facing
     if (b.limbs) {   // on the floor: the figure turns about its hips and rests on whatever hangs lowest
       Object.assign(p, { rot: b.limbs.rot * facing, onGround: true, legs: {} })
@@ -130,6 +132,8 @@
     }
     return p
   }
+
+  const BOW = 1.3    // the trunk curves with the hem: hips and shoulders go first, the belly follows
 
   const memo = {}
   /** Shoulders, resting hands and touchable parts of the front view, in the rig frame (skeleton.json is this). */
@@ -187,7 +191,7 @@
   }
 
   function pose(id, opts) {
-    const o = { view: 'front', face: 'neutral', mouth: 'auto', tilt: 0, blink: false, t: 0, arm_l: null, arm_r: null, down: '', nod: 0, lid_l: 0, lid_r: 0, swing: null, hair: 0, tail: 0, gaze: 0, move: null, face2: null, mix: 0, live: null, open: 1, bend: null, glasses: null, ...opts }
+    const o = { view: 'front', face: 'neutral', mouth: 'auto', tilt: 0, blink: false, t: 0, arm_l: null, arm_r: null, down: '', nod: 0, lid_l: 0, lid_r: 0, swing: null, hair: 0, tail: 0, gaze: 0, move: null, face2: null, mix: 0, live: null, open: 1, bend: null, glasses: null, flex: 0, light: null, tint: null, ...opts }
     known('view', Object.keys(VIEWS), o.view); known('face', Object.keys(FACES), o.face); known('mouth', MOUTHS, o.mouth)
     const c = chr(id), [view, facing] = VIEWS[o.view], F = frame(id, view, facing), back = inv(F.m), v = c.views[view]
     const p = { ...restPose(id, view, facing), ...FACES[o.face], ...(o.face === 'happy' ? HAPPY[id] : {}), exprHead: false, blink: o.blink, t: o.t, breath: 0.4 + 0.4 * Math.sin(o.t * 2.1) }
@@ -213,6 +217,8 @@
     }
     hang(id, p, facing, o.down)
     if (o.bend) bow(id, p, facing, o.bend)
+    if (o.flex) { p.sy = 1 + o.flex; p.sx = 1 / (1 + 0.8 * o.flex) }
+    if (o.light) p.light = o.light
     if (o.swing) {
       if (crossed(id)) p.arms.right = { ...REST.right }
       p.arms.left = { ...o.swing }
@@ -223,7 +229,8 @@
       if (!a) continue
       const side = screenSide(facing, s), other = side === 'right' ? 'left' : 'right', home = front ? front[s] : sk[((o.down || '').includes(s) ? 'hang_' : 'rest_') + s], d = Math.hypot(a.tx - home[0], a.ty - home[1])
       const w = a.over || a.exact ? 0 : clamp(1 - d / sk.bone, 0, 1)   // near the resting hand, start from where it rests in this view
-      const x = a.tx + (rest[s][0] - home[0]) * w, y = a.ty + (rest[s][1] - home[1]) * w
+      const loose = o.flex && !a.over, foot = sk.views[o.view].ground
+      const x0 = a.tx + (rest[s][0] - home[0]) * w, y0 = a.ty + (rest[s][1] - home[1]) * w, x = loose ? foot + (x0 - foot) * p.sx : x0, y = loose ? sk.floor + (y0 - sk.floor) * p.sy : y0
       const held = side === 'right' && !!c.carry
       if (crossed(id) && !o['arm_' + (s === 'l' ? 'r' : 'l')]) p.arms[other] = { ...REST[other] }   // crossed arms come apart together
       p.arms[side] = { to: at(back, [x, y]), space: 'canvas', stretch: 4, grow: a.grow || 1, hand: held ? 'fist' : HAND[a.hand] || a.hand,
@@ -285,11 +292,15 @@
     return Object.fromEntries(Anims.names.map((n) => [n, { dur: Anims.moves[n].dur, loop: Anims.moves[n].loop, speed: f1(Anims.moves[n].speed * stride * FACE_W / WIDTH[id]), ...(carry && !carry.moves.includes(n) ? { drops: true } : {}) }]))
   }
 
+  /** Every colour of a drawing times [r, g, b]. */
+  const tinted = (svg, by) => svg.replace(/="#([0-9a-fA-F]{6})"/g, (_, h) => '="#' + by.map((v, i) => Math.round(Math.min(255, parseInt(h.slice(2 * i, 2 * i + 2), 16) * v)).toString(16).padStart(2, '0')).join('') + '"')
+
   function render(id, opts = {}) {
     const { p, F } = pose(id, opts), drawn = Rig.draw(id, p, (opts.key || id) + '-')
     if (opts.part === 'over' && !drawn.over) return ''
+    const lit = opts.tint ? (svg) => tinted(svg, opts.tint) : (svg) => svg
     return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1800" viewBox="0 0 600 900" data-character="${id}" data-view="${opts.view || 'front'}" data-face="${opts.face || 'neutral'}">` +
-      `<g stroke-linecap="round" stroke-linejoin="round" transform="matrix(${F.m.map((v) => +v.toFixed(4)).join(' ')})">${drawn[opts.part || 'body']}</g></svg>`
+      `<g stroke-linecap="round" stroke-linejoin="round" transform="matrix(${F.m.map((v) => +v.toFixed(4)).join(' ')})">${lit(drawn[opts.part || 'body'])}</g></svg>`
   }
 
   /** Where the joints of a frame end up, in the rig frame (checks and contacts). */
@@ -310,7 +321,7 @@
   const portrait = (id, outfit) => Rig.render(id, { ...chr(id).poses.reference, ...(outfit ? { outfit: clothes(outfit, 1) } : {}) }, { px: id + '-' })
 
   const characters = Object.fromEntries(IDS.map((id) => [id, { name: chr(id).name, skin: chr(id).colors.skin }]))
-  return { render, joints, neck, portrait, ids: IDS, characters, skeleton, faces: Object.keys(FACES), mouths: MOUTHS, views: Object.keys(VIEWS), moves: Anims.names, patterns: Rig.PATTERNS }
+  return { render, joints, neck, tinted, portrait, ids: IDS, characters, skeleton, faces: Object.keys(FACES), mouths: MOUTHS, views: Object.keys(VIEWS), moves: Anims.names, patterns: Rig.PATTERNS }
 })
 
 // node assets/toon/toon.js: writes skeleton.json, which retarget reads

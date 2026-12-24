@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -20,10 +21,12 @@ class ClipCfg(_Strict):
     soft_limit_s: float = 90
 
 
+# HyperFrames draws the same 720x1280 page with more pixels: lines and shapes stay as sharp at every size
+SIZES = {"720p": (720, 1280, None), "1080p": (1080, 1920, "portrait"), "1440p": (1440, 2560, "portrait-1440p"), "4k": (2160, 3840, "portrait-4k")}
+
+
 class OutputCfg(_Strict):
-    width: int = 720
-    height: int = 1280
-    fps: int = 30
+    size: Literal["720p", "1080p", "1440p", "4k"] = "1080p"
 
 
 class Config(_Strict):

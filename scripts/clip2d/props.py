@@ -72,7 +72,7 @@ def _along(keys: list, field: str, n: int, default: float) -> np.ndarray:
     return out
 
 
-def path(p: Prop, people: dict[str, Puppet], n: int, cam: Camera, hand: Callable[[Puppet, int, str], Point | None], head: Callable[[PuppetFrame], Point]) -> PropPath:
+def path(p: Prop, people: dict[str, Puppet], n: int, cam: Camera, hand: Callable[[Puppet, int, str], Point | None], head: Callable[[PuppetFrame, str], Point]) -> PropPath:
     show = p.show or (0, n - 1)
     rot, scale = _along(p.keys, "rot", n, 0.0), _along(p.keys, "scale", n, 1.0)
     out: list[PropFrame | None] = [None] * n
@@ -82,7 +82,7 @@ def path(p: Prop, people: dict[str, Puppet], n: int, cam: Camera, hand: Callable
             f = people[p.wear].frames[i]
             if f:
                 lean = f.tilt + f.body + (f.bend.limbs.rot if f.bend and f.bend.limbs else f.bend.spine if f.bend else 0)
-                a, (x, y) = math.radians(lean), head(f)
+                a, (x, y) = math.radians(lean), head(f, people[p.wear].character)
                 out[i] = _frame(x + f.s * (dx[i] * math.cos(a) - dy[i] * math.sin(a)), y + f.s * (dx[i] * math.sin(a) + dy[i] * math.cos(a)), lean + rot[i], f.s * scale[i])
         return PropPath(name=p.name, frames=out)
     held = lambda i: any(h.start <= i <= h.end for h in p.hold)  # noqa: E731
@@ -105,7 +105,7 @@ def path(p: Prop, people: dict[str, Puppet], n: int, cam: Camera, hand: Callable
         x, y = x + (gx + ox - x) * w, y + (gy + oy - y) * w
     for i in range(show[0], min(n, show[1] + 1)):
         out[i] = _frame(x[i], y[i], rot[i], cam.scale * scale[i])
-    return PropPath(name=p.name, frames=out)
+    return PropPath(name=p.name, frames=out, shadow=p.shadow and p.shadow.model_copy(update={"floor": cam.y + p.shadow.floor * cam.scale}))
 
 
 def cord(c: Cord, people: dict[str, Puppet], things: list[PropPath], n: int, cam: Camera, hand: Callable[[Puppet, int, str], Point | None]) -> CordPath:

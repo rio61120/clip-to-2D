@@ -14,6 +14,7 @@ For every shot:
    - `hold`: `[{"person": "P1", "hand": "left|right|both", "start", "end"}]`: it goes with the hand (`both`: half way between), which closes to a fist. It takes 6 frames to come and go.
    - `wear`: `"P1"`: a hat, a mask (glasses: see below); `x, y` from the middle of the face, drawn for a face 280 wide.
    - `show`: `[first, last]` frame. `z` 0–1: under the hands; 2 and over: above everything.
+   - `shadow`: `{"wide": half its width on the floor, "floor": y of the floor under it}` for a thing that stands on the floor or is lifted off it; the shadow stays down and shrinks. A prop that never moves has its shadow in its own drawing.
 
    **Glasses** someone wears are part of the face, never a prop: `"glasses": [{"person", "start", "end", "colour"}]`. The rig draws a lens round each eye and an arm back to the ear, in every view, tilt and nod. When they are put on in the shot, `"at": [dx, dy, degrees]` is how far from the eyes they start and `"on"` the frame they sit; whoever puts them on follows the rim with `hand_left`/`hand_right`. Bà Tám has her own and gets no second pair.
 
@@ -41,6 +42,7 @@ For every shot:
 
    With everyone placed by `stand`, leave the anchor out so the shot is locked off. Use `still` with `camera.settle` otherwise, or the handheld shake still moves them on screen.
 6. **Ambient**: name one or two gentle motions of the set in `ambient` ([ambient world](../engines/hyperframes/rules/ambient-world.md)); `direct` warns until you decide.
+   **Light** comes by itself ([render](render.md#light-and-shadow)). Only when it is plainly wrong, or the owner asks: `"light": {"side": "left|right|above", "colour": "#RRGGBB", "strength": 0–2}`, any of them; one shot's `light` counts for all shots of its `set_id` that have none. `strength` 0 gives flat colours without shadows. Look which side the lamps and windows are on in `plate.jpg`: the measured colours only know which side is brighter.
 7. **Sound**: nothing to do, the clip's own sound comes along by itself. `sfx` only when the owner asks for effects, after retarget has printed the beats ([sound](sound.md#sound-effects)).
 8. **Layer order** (optional): back-to-front list of the shot's people; default is smaller faces behind.
 

@@ -8,10 +8,12 @@
 <g id="set-cam"><g id="bg">{{BG}}</g></g>
 <g id="shot-cam">
 <g id="floor-cam"></g>
+<g id="shadows"></g>
 <g id="props-back">{{PROPS_BACK}}</g>
 <g id="movers-back">{{MOVERS_BACK}}</g>
 <g id="air-back"></g>
 <g id="people"></g>
+<g id="smears"></g>
 <g id="movers-front">{{MOVERS_FRONT}}</g>
 <g id="cords"></g>
 <g id="tied"></g>
@@ -24,7 +26,12 @@
 </svg></div>
 <script>
 const P = {{PARAMS}};
-for (const p of P.people) if (p.outfit) for (const f of p.frames) if (f) f.outfit = p.outfit;   // what they wear in this shot
+const LIGHT = {{LIGHT}};       // the light of the place (light.py)
+for (const p of P.people) for (const f of p.frames) if (f) {
+  if (p.outfit) f.outfit = p.outfit;   // what they wear in this shot
+  if (LIGHT) f.light = LIGHT;
+  f.floor = !!P.floor;
+}
 const FPS = 30, layer = document.getElementById("people"), shotCam = document.getElementById("shot-cam"), setCam = document.getElementById("set-cam");
 // people stand on the floor: when the set further away moves by itself, the floor goes with them
 const floor = P.set_path && document.querySelector("#bg #floor");
@@ -44,6 +51,14 @@ const cords = (P.cords || []).map((c) => {     // ink, rope, and its twist
   return { c, lines: [add("#1E1A1C", c.width + 7), add(c.colour, c.width), add("#1E1A1C", c.width, `${c.width * 0.28} ${c.width * 0.75}`)] };
 });
 const world = Ambient.setup({{AMBIENT}}, document);
+/** The marks fast hands leave on frame i. A turned head is another drawing: nothing moved there. */
+function swept(p, seed, i) {
+  const f = p.frames[i], a = p.frames[i - 1], b = p.frames[i - 2];
+  if (!f || !a || a.view !== f.view || f.still) return "";
+  const hand = (q, j) => (q && q.view === f.view ? Puppet.hands(q, j / FPS, p.character, seed) : null), now = hand(f, i), was = hand(a, i - 1), before = hand(b, i - 2);
+  const skin = Toon.characters[p.character].skin, w = Toon.skeleton(p.character).palm * 1.25 * f.s;
+  return ["l", "r"].map((s) => Puppet.smear(before && before[s], was[s], now[s], w, LIGHT ? Toon.tinted(`="${skin}"`, LIGHT.tint).slice(2, -1) : skin, "#1E1A1C")).join("");
+}
 function draw(t) {
   world(t);
   const i = Math.min(P.frames - 1, Math.max(0, Math.round(t * FPS)));
@@ -64,6 +79,8 @@ function draw(t) {
     e.innerHTML = Puppet.headSvg(f, t, p.character, `p${k}`, k + 3, p.person, P.people.map((q) => q.frames[i]));
     for (const q of [g, h, e]) q.setAttribute("transform", Puppet.transform(f, t, k + 3, p.character));
   });
+  document.getElementById("shadows").innerHTML = things.map(({ p }) => Puppet.propShadow(p, i, LIGHT)).join("") + order.map(({ p, k }) => (p.frames[i] ? Puppet.shadow(p.frames[i], t, p.character, k + 3) : "")).join("");
+  document.getElementById("smears").innerHTML = order.map(({ p, k }) => swept(p, k + 3, i)).join("");
   for (const g of tied) g.innerHTML = "";
   for (const { c, lines } of cords) {
     const f = c.frames[i], w = f && c.tied ? c.tied[i] : 0, j = w ? order.findIndex(({ p }) => p.person === c.around) : -1, on = j >= 0 && order[j].p.frames[i];

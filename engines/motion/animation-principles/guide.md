@@ -51,7 +51,7 @@ When distance or size doubles, add 30–50% duration.
 - **Anticipation:** 2–4 frames the other way before the action. The chin lifts before a nod, the arm dips before it rises.
 - **Follow-through:** attached parts stop 40–80 ms after the body.
 - **Arcs:** arms turn at their joints, so hands draw curves. Never move a hand in a straight line by hand-written targets.
-- **Squash and stretch:** built into the library moves (`jump`, `land`, `slip`). Never scale one axis of a character anywhere else.
+- **Squash and stretch:** built into the library moves (`jump`, `land`, `slip`) and added to everyone who follows a clip (`flex.py`). Never scale one axis of a character by hand.
 
 ## Diagnosis
 
