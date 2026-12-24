@@ -16,6 +16,7 @@ The owner's five drawings (`src/<id>.svg`, untouched) rebuilt as jointed vector 
 |---|---|
 | `rig/rig.js` | the engine (`ToonRig`): bones, inverse kinematics, hands, eyes, mouths, expressions, drawing order |
 | `rig/chars/<id>.js` | one character: outlines per view, joints, colours, line weights. **Edit these** |
+| `rig/clothes.js` | other clothes on the same bodies (`ToonRig.dress`): tops, trousers, skirts, shoes, headwear, patterns, prints. The clothes in `chars/<id>.js` are only what a character wears when nothing else is said |
 | `rig/anims.js` | 29 moves (`ToonAnims`), written once and fitted to every body. The pipeline plays them through the `move` override ([acting moves](../../engines/hyperframes/rules/acting-moves.md)) |
 | `rig/export.cjs` | writes `characters/<id>/` |
 | `rig/qa.cjs` | checks outline, joints, feet, exported files, palette |
@@ -43,4 +44,4 @@ Then look at `previews/model_sheet.png` next to the drawing and watch `previews/
 - A folded arm (over 95°) draws the forearm again over its own sleeve.
 - Left and right are the character's own sides. `front34` and `side` face screen-right; `facing: -1` mirrors.
 
-Pipeline faces: neutral, happy, roll, doubt, panic, angry, cry, sing, sleepy; mouths a e i o u; blink; `live` moves the neutral face by degrees (eyes, brows, lids, closed mouth), which is what someone who follows the clip gets. The engine has more (20 expressions, 17 eye states, 22 mouths, 17 hands): `rig.render(id, pose)`, examples in each character's README.
+Pipeline faces: neutral, happy, roll, doubt, panic, angry, cry, sing, sleepy, startle, gasp (short of breath, moves with the clock); mouths a e i o u; blink; `live` moves the neutral face by degrees (eyes, brows, lids, closed mouth), which is what someone who follows the clip gets. The engine has more (20 expressions, 17 eye states, 22 mouths, 17 hands): `rig.render(id, pose)`, examples in each character's README.

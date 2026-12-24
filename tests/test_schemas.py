@@ -46,7 +46,7 @@ def test_future_version_names_stage(tmp_path):
 def test_schema_export_writes_files(tmp_path):
     assert main(["schema", "export", str(tmp_path)]) == 0
     assert sorted(p.name for p in tmp_path.glob("*.schema.json")) == [
-        "cast.schema.json", "clip.schema.json", "params.schema.json", "review.schema.json",
+        "cast.schema.json", "clip.schema.json", "outfits.schema.json", "params.schema.json", "review.schema.json",
         "shot.schema.json", "track.schema.json"]
 
 

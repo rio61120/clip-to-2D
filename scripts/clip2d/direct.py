@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import math
+import re
 import statistics
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from pydantic import ValidationError
 
-from clip2d import sound
+from clip2d import props, sound
 from clip2d.jsonio import atomic_write_json
 from clip2d.result import Result
 from clip2d.schemas import Cast, Clip, Contact, ShotSheet, Track, load
@@ -92,6 +93,42 @@ def suggest_camera(track: Track, cast: Cast, shot: str) -> dict | None:
     return {"anchor": best[1], "zoom": round(zoom, 2)}
 
 
+def suggest_floor(track: Track, cast: Cast, shot: str, w: int, h: int) -> dict | None:
+    """Where the floor is, in work pixels, before the set is drawn: its horizon, and how high up and low down people's feet are."""
+    from clip2d.retarget import retarget_shot, standing_on    # retarget imports this module
+
+    if not any(t.body and t.body.hip_l for t in track.people if t.id in people_in_shot(cast, shot)):
+        return None
+    p = retarget_shot(track, ShotSheet(shot=shot, set_id=shot, background={"svg": "", "description": ""}), cast, w, h)
+    if not p.floor:
+        return None
+    at = lambda y: round((y - p.camera.y) / p.camera.scale)  # noqa: E731
+    return {"horizon": round(p.floor.horizon), "feet": {who: [at(min(v)), at(max(v))] for who, v in standing_on(p).items()}}
+
+
+def floor_edge(svg: Path) -> float | None:
+    """The far edge of the drawn floor (the first shape of #floor), in its own units; None when it cannot be read simply."""
+    try:
+        g = next((el for el in ET.parse(svg).getroot().iter() if el.get("id") == "floor"), None)
+    except (OSError, ET.ParseError):
+        return None
+    for el in g.iter() if g is not None else ():
+        tag = el.tag.rsplit("}", 1)[-1]
+        if tag == "rect":
+            return float(el.get("y", 0))
+        if tag == "polygon":
+            return min(float(v) for v in re.findall(r"-?[\d.]+", el.get("points", ""))[1::2])
+        if tag == "path":
+            d, ys = el.get("d", ""), []
+            if re.search(r"[a-y]", d) or re.search(r"[AST]", d):
+                return None
+            for c, args in re.findall(r"([MLHVCQ])([^MLHVCQZz]*)", d):
+                v = [float(q) for q in re.findall(r"-?\d*\.?\d+", args)]
+                ys += v if c == "V" else [] if c == "H" else v[1::2]
+            return min(ys, default=None)
+    return None
+
+
 def scaffold(job_dir: Path) -> None:
     clip, cast = load(Clip, job_dir / "clip.json"), load(Cast, job_dir / "cast.json")
     for shot in clip.shots:
@@ -99,7 +136,7 @@ def scaffold(job_dir: Path) -> None:
         track = load(Track, folder / "track.json")
         atomic_write_json(folder / "suggestions.json",
                           {"contacts": [c.model_dump() for c in suggest_contacts(track, cast, shot.id)],
-                           "camera": suggest_camera(track, cast, shot.id)})
+                           "camera": suggest_camera(track, cast, shot.id), "floor": suggest_floor(track, cast, shot.id, clip.work.width, clip.work.height)})
         if not (folder / "shot.json").is_file():
             sheet = ShotSheet(shot=shot.id, set_id=shot.id, background={"svg": f"shots/{shot.id}/bg.svg", "description": ""},
                               illustration=not track.people)
@@ -202,6 +239,20 @@ def _check_ambient(shot: str, sheet: ShotSheet, job_dir: Path, r: Result) -> Non
         r.error(f"{shot}: over 120 moving particles")
 
 
+def _numbers(count: int, lo: float, hi: float):
+    def ok(value: str) -> bool:
+        try:
+            v = [float(q) for q in value.split()]
+        except ValueError:
+            return False
+        return len(v) == count and all(lo <= q <= hi for q in v)
+    return ok
+
+
+WHOLE = {"hand_left": _numbers(2, -360, 1640), "hand_right": _numbers(2, -360, 1640), "size": _numbers(1, 0.4, 2.5), "shift": _numbers(2, -720, 720), "nod": _numbers(1, 0, 1), "run": _numbers(2, -720, 720), "floor": _numbers(2, -720, 720), "hands": lambda v: v in ("fist", "open", "offer", "relaxed")}
+WHOLE_SAYS = {"hand_left": "'x y' in canvas pixels", "hand_right": "'x y' in canvas pixels", "size": "a factor from 0.4 to 2.5", "shift": "'dx dy' in canvas pixels", "nod": "a number from 0 to 1", "run": "'dx dy' in canvas pixels", "floor": "'dx dy' in canvas pixels", "hands": "fist, open, offer or relaxed"}
+
+
 def validate(job_dir: Path, r: Result) -> None:
     clip, cast = load(Clip, job_dir / "clip.json"), load(Cast, job_dir / "cast.json")
     for shot in clip.shots:
@@ -255,6 +306,8 @@ def validate(job_dir: Path, r: Result) -> None:
                 r.error(f"{shot.id}: stand for {item.person} needs a still override too")
             if getattr(item, "field", None) == "stand" and standing(item.value) is None:
                 r.error(f"{shot.id}: stand for {item.person} must be 'x floor height' in canvas pixels, height 200-1280")
+            if getattr(item, "field", None) in WHOLE and not WHOLE[item.field](item.value):
+                r.error(f"{shot.id}: {item.field} for {item.person}: {item.value!r} is not {WHOLE_SAYS[item.field]}")
             if getattr(item, "field", None) == "move":
                 _check_move(shot.id, item, sheet, cast, _skeletons(), move_spec, r)
             if getattr(item, "field", None) == "arms_down" and item.value not in ("left", "right", "both", "none"):
@@ -278,6 +331,8 @@ def validate(job_dir: Path, r: Result) -> None:
             r.error(f"{shot.id}: {problem}")
         if sheet.layer_order is not None and set(sheet.layer_order) != present:
             r.error(f"{shot.id}: layer_order must list exactly {sorted(present)}")
+        for problem in props.problems(sheet.props, sheet.cords, present, frames) + props.glasses_problems(sheet.glasses, present, frames):
+            r.error(f"{shot.id}: {problem}")
         for prop in sheet.props:
             problem = _check_svg(job_dir / prop.svg)
             if problem:

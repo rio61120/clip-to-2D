@@ -25,6 +25,7 @@ The machine measures (cuts, faces, hands, bodies, expressions); you judge (who i
 | 1 | Intake: download, work copy, shots | [intake](references/intake.md) | `$C2D new <url-or-file>` | shots look right on the keyframes |
 | 2 | Track people per shot | [track](references/track.md) | `$C2D track JOB` | coverage read; empty shots noted |
 | 3 | Cast: who is who, which character | [cast](references/cast.md) | `$C2D cast JOB` | cast.png checked by you |
+| 3b | Dress them: everyone wears what the clip's person wears | [cast](references/cast.md#clothes) | complete `outfits.json`, `$C2D dress JOB` | cast.png beside the clip: same clothes, same colours |
 | 4 | Owner approval | [cast](references/cast.md#approval) | show cast.png + shot list, then `$C2D approve JOB` | owner said yes |
 | 5 | Direct each shot | [direct](references/direct.md), then every guide it lists: [composition](engines/motion/shot-composition/guide.md), [colour](engines/motion/color-motion/guide.md), [set drawing](engines/motion/set-drawing/guide.md), [ambient](engines/hyperframes/rules/ambient-world.md); with added acting also [motion](engines/motion/animation-principles/guide.md), [holds](engines/hyperframes/rules/moving-holds.md), [moves](engines/hyperframes/rules/acting-moves.md) | write `bg.svg` + `shot.json`, `$C2D direct JOB` | PASS or a warning you accept (REVIEW only for illustration shots) |
 | 6 | Retarget onto the characters | [retarget](references/retarget.md) | `$C2D retarget JOB` | PASS |
@@ -49,7 +50,7 @@ Flat 2D, editable SVG; sets redrawn from the clip's own set without its people: 
 
 ## Cast
 
-The owner's own drawings: the most present person becomes **Tèo** (main character). The others follow by presence as **Béo Ú** (chubby friend), **Mi Lém** (girl), **Bà Tám** (old lady), **Ông Cộc** (grumpy old man). The owner can change any person's `character` in `cast.json` before approving; see [cast](references/cast.md). They are jointed vector rigs: at rest each stands the way the owner drew them (Bà Tám's crossed arms, Ông Cộc's cane...), and an arm bends at the elbow to follow the clip's hand when it moves. Only `assets/toon/rig/` is edited; `assets/toon/characters/<id>/` is the generated asset folder (model sheet, parts, expressions, moves, `character.json`) for any other animation work. How it is built and checked: `assets/toon/CHARACTERS.md`.
+The owner's own drawings: the most present person becomes **Tèo** (main character). The others follow by presence as **Béo Ú** (chubby friend), **Mi Lém** (girl), **Bà Tám** (old lady), **Ông Cộc** (grumpy old man). The owner can change any person's `character` in `cast.json` before approving; see [cast](references/cast.md). Who they are is the owner's drawing (head, hair, body); **what they wear is the clip's** (`outfits.json`, [clothes](references/cast.md#clothes)). They are jointed vector rigs: at rest each stands the way the owner drew them (Bà Tám's crossed arms, Ông Cộc's cane...), and an arm bends at the elbow to follow the clip's hand when it moves. Only `assets/toon/rig/` is edited; `assets/toon/characters/<id>/` is the generated asset folder (model sheet, parts, expressions, moves, `character.json`) for any other animation work. How it is built and checked: `assets/toon/CHARACTERS.md`.
 
 ## Sound
 

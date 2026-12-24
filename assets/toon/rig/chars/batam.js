@@ -85,6 +85,7 @@
     id: 'batam', name: 'Bà Tám', height: 960, ground: [262, 972],
     ink: 7.6, headInk: 7.6, line: 4, eyeLine: 4.4, inkShift: [-0.5, 1], hand: 1, finger: 1.06, mouthW: 62, lips: 13,
     colors: { ink: '#090807', skin: '#fdc797', shade: '#eeb07e', hair: '#b1a8a3', gold: '#fbc447', white: '#fbf7f4', shirt: '#934c97', flower: '#dba3d7', pants: '#542440', sole: '#da4d48', lip: '#dd504d', mouth: '#4a1720', tongue: '#e57976', blush: '#f0866f', water: '#9bd3f0' },
+    collar: { front34: COLLAR },   // folded collar, also on other shirts (clothes.js)
     limb: { upper: 100, fore: 98, thigh: 64, shin: 58, armW: [42, 42, 28], armMid: [46, 42], legW: [42, 38, 32] },
     sleeve: { r: 48, hw: 54, len: 60, skew: -3, bulge: 5 }, sleeveArt: (c) => '<path d="' + petals + '" fill="' + c.colors.flower + '"/>',
     pantsLeg: { r: 97, hw: 72, len: 104, skew: 2, bulge: 12, open: 6 }, pantsArt: () => '<path d="M-34 -4C-34 30 -24 58 -2 78" fill="none" stroke="#090807" stroke-width="4"/>',

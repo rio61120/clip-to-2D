@@ -53,6 +53,7 @@ Hoặc đưa đường dẫn một file video. Agent sẽ:
 Vài câu hay dùng:
 
 - "Đổi người bên trái thành Bà Tám."
+- "Cho Tèo mặc áo khoác đỏ, đội mũ lưỡi trai." (bình thường nhân vật mặc y như người trong clip)
 - "Cho ông Cộc đứng yên, chỉ lẩm bẩm."
 - "Bỏ tiếng clip gốc đi."
 - "Thêm hiệu ứng âm thanh vui vào mấy chỗ gật đầu."

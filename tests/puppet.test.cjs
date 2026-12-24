@@ -104,3 +104,25 @@ test('a head is drawn again only above an arm that lies on that body', () => {
   assert.strictEqual(head({ ...base, arm_l: arm }), '')
   assert.strictEqual(head({ ...base, arm_l: { ...arm, over: 'P2', under: true } }), '')
 })
+
+test('a rope round a neck goes under the chin of every character and view, from hand to hand, and comes off without a jump', () => {
+  const nums = (d) => d.match(/-?[\d.]+/g).map(Number), hands = [100, 100, 300, 500, 500, 100]
+  for (const id of Toon.ids) for (const view of Toon.views) for (const tilt of [0, 40]) {
+    const pf = { view, face: 'neutral', mouth: 'auto', tilt, blink: 0 }, [l, m, r] = Puppet.neck(pf, 0, id, 3, 14), j = Toon.joints(id, { view, tilt })
+    assert.ok(l[0] < r[0], `${id} ${view}: left of right`)
+    const down = [j.pelvis[0] - j.head_centre[0], j.pelvis[1] - j.head_centre[1]], along = (q) => ((q[0] - j.head_centre[0]) * down[0] + (q[1] - j.head_centre[1]) * down[1]) / Math.hypot(...down)
+    assert.ok(along(m) > 60 && along(m) < Math.hypot(...down), `${id} ${view} ${tilt}: ${along(m)} is not between chin and hips`)
+    const on = nums(Puppet.rope(hands, 1, [l, m, r]))
+    assert.deepStrictEqual([...on.slice(0, 2), ...on.slice(-2)], [100, 100, 500, 100])
+    assert.ok(Puppet.rope(hands, 1, [l, m, r]).includes(`${m[0]} ${m[1]}`))
+  }
+  const half = (w) => nums(Puppet.rope(hands, w, [[250, 300], [300, 330], [350, 300]])).slice(12, 14)     // the middle of the rope
+  const near = half(0.02), free = [300, 500]
+  assert.ok(Math.hypot(near[0] - free[0], near[1] - free[1]) < 8, 'nearly off is nearly the free rope')
+  assert.ok(Puppet.rope(hands).includes('Q') && Puppet.rope(hands, 1, null).includes('Q'))
+})
+
+test('the head in front of such a rope comes without its neck', () => {
+  const svg = Puppet.frameSvg({ view: 'front', face: 'neutral', mouth: 'auto', tilt: 0, blink: 0 }, 0, 'ongcoc', 'k', 3, 'face_only')
+  assert.ok(svg.includes('k-head_base"') && !svg.includes('k-neck') && !svg.includes('k-torso'))
+})

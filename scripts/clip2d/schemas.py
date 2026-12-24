@@ -92,6 +92,10 @@ class HandSeries(Strict):
 class BodySeries(Strict):
     sh_l: list[Point]; sh_r: list[Point]; el_l: list[Point]; el_r: list[Point]
     wr_l: list[Point]; wr_r: list[Point]; nose: list[Point]; ear_l: list[Point]; ear_r: list[Point]
+    # people measured from head to feet (closer.py); None for the others
+    hip_l: list[Point] | None = None; hip_r: list[Point] | None = None
+    kn_l: list[Point] | None = None; kn_r: list[Point] | None = None
+    an_l: list[Point] | None = None; an_r: list[Point] | None = None
     state: list[State]
 
 
@@ -146,11 +150,114 @@ class Cast(Strict):
     people: list[Person]
 
 
+# ---------- outfits.json ----------
+
+HEX = r"^#[0-9A-Fa-f]{6}$"
+
+
+class Pattern(Strict):
+    kind: Literal["stripes", "pinstripes", "check", "dots", "leopard", "flowers", "camo", "swirls"]
+    colour: str = Field(pattern=HEX)
+    colour2: str | None = Field(default=None, pattern=HEX)
+    scale: float = Field(default=1, gt=0.2, le=5)
+
+
+class Print(Strict):
+    """badge: a plain shield over the heart; text: short lettering (A-Z, 0-9, a new line with \\n); band: one broad stripe
+    across the chest; patch: a big picture, only hinted at. at: how far down the shirt, 0 neck .. 1 hem."""
+    kind: Literal["badge", "text", "band", "patch"]
+    colour: str = Field(pattern=HEX)
+    colour2: str | None = Field(default=None, pattern=HEX)
+    text: str | None = Field(default=None, pattern=r"^[A-Za-z0-9 \n]{1,24}$")
+    at: float | None = Field(default=None, ge=0, le=1)
+    size: float = Field(default=1, gt=0.2, le=2)
+
+    @model_validator(mode="after")
+    def _words(self):
+        if (self.kind == "text") != (self.text is not None):
+            raise ValueError("`text` goes with kind text, and only with it")
+        return self
+
+
+class Top(Strict):
+    colour: str = Field(pattern=HEX)
+    sleeve: Literal["none", "short", "long"] = "short"
+    collar: Literal["round", "v", "polo", "shirt", "stand", "hood"] = "round"
+    closure: Literal["none", "half", "buttons", "zip", "open"] = "none"     # half: two buttons under the collar; open: worn open over `inner`
+    trim: str | None = Field(default=None, pattern=HEX)      # collar, neckline and sleeve ends, when of another colour
+    inner: str | None = Field(default=None, pattern=HEX)
+    pattern: Pattern | None = None
+    prints: list[Print] = []
+
+
+class Bottom(Strict):
+    kind: Literal["trousers", "shorts", "skirt"]
+    colour: str = Field(pattern=HEX)
+    cut: Literal["straight", "wide", "gathered"] = "straight"   # gathered: at the ankles, like joggers; a wide skirt flares
+    length: Literal["short", "knee", "long"] = "knee"           # of a skirt
+    trim: str | None = Field(default=None, pattern=HEX)
+    stripe: str | None = Field(default=None, pattern=HEX)       # down the outer side
+    string: str | None = Field(default=None, pattern=HEX)       # tied at the waist
+    pattern: Pattern | None = None
+
+
+class Shoes(Strict):
+    kind: Literal["sneakers", "shoes", "sandals", "barefoot"]
+    colour: str | None = Field(default=None, pattern=HEX)
+    sole: str | None = Field(default=None, pattern=HEX)
+    socks: str | None = Field(default=None, pattern=HEX)
+
+
+class HeadWear(Strict):
+    kind: Literal["headband", "cap", "beanie"]
+    colour: str = Field(pattern=HEX)
+    trim: str | None = Field(default=None, pattern=HEX)
+    pattern: Pattern | None = None
+
+
+class WristWatch(Strict):
+    side: Literal["left", "right"]       # of the screen
+    colour: str = Field(pattern=HEX)
+
+
+class Outfit(Strict):
+    """What a person of the clip wears; a part that is left out keeps the character's own."""
+    top: Top | None = None
+    bottom: Bottom | None = None
+    shoes: Shoes | None = None
+    head: HeadWear | None = None
+    wrist: WristWatch | None = None
+
+
+class Wardrobe(Strict):
+    """people: person id -> outfit. shots: shot id -> person id -> the parts that are different in that shot."""
+    schema_version: Literal[1] = 1
+    people: dict[str, Outfit] = {}
+    shots: dict[str, dict[str, Outfit]] = {}
+
+
 # ---------- shots/Sxx/shot.json ----------
 
 class Background(Strict):
     svg: str
     description: str
+
+
+class Hold(Strict):
+    """A thing in someone's hand from frame `start` to `end` of the shot: its own point (0, 0) is the hand."""
+    person: str = Field(pattern=PERSON)
+    hand: Literal["left", "right", "both"] = "both"      # screen sides; both: half way between them
+    start: int = Field(ge=0)
+    end: int
+
+
+class PropKey(Strict):
+    """Where a prop is on a frame of the shot; it moves smoothly from key to key. While held, x and y count from the hand."""
+    at: int = Field(ge=0)
+    x: float = 0
+    y: float = 0
+    rot: float = 0
+    scale: float = Field(default=1, gt=0)
 
 
 class Prop(Strict):
@@ -159,6 +266,42 @@ class Prop(Strict):
     x: float
     y: float
     z: int = 0
+    keys: list[PropKey] = []            # moves by itself
+    hold: list[Hold] = []               # moves with a hand
+    show: tuple[int, int] | None = None # first and last frame it is there
+    wear: str | None = Field(default=None, pattern=PERSON)     # sits on this person's head (0, 0 = the middle of the face, 280 wide)
+
+
+class Glasses(Strict):
+    """Glasses someone wears from frame `start` to `end`: drawn into the face, a lens round each eye. `at`: how far from the eyes
+    they are at `start` (canvas px, x + = screen-right, and degrees); they are in place from frame `on`."""
+    person: str = Field(pattern=PERSON)
+    start: int = Field(ge=0)
+    end: int
+    colour: str = Field(default="#1E1A1C", pattern=r"^#[0-9A-Fa-f]{6}$")
+    at: tuple[float, float, float] | None = None
+    on: int | None = None
+
+
+class CordKey(Strict):
+    """Where a cord's middle hangs from frame `at` on: on: "work" = x, y in the clip's own pixels; "hands" = x, y from half way
+    between the hands; "neck P3" = round that person's neck, under the chin
+    and behind the head (x, y unused); or the name of a prop that moves = x, y from its own point."""
+    at: int = Field(ge=0)
+    x: float = 0
+    y: float = 0
+    on: str = "work"
+
+
+class Cord(Strict):
+    """A rope, a leash, a towel: from one hand through its middle to the other hand."""
+    name: str
+    person: str = Field(pattern=PERSON)
+    start: int = Field(ge=0)
+    end: int
+    middle: list[CordKey] = Field(min_length=1)
+    width: float = 14
+    colour: str = Field(default="#9A6A45", pattern=r"^#[0-9A-Fa-f]{6}$")
 
 
 class Contact(Strict):
@@ -174,8 +317,12 @@ class Override(Strict):
     person: str = Field(pattern=PERSON)
     start: int
     end: int
-    field: Literal["face", "mouth", "view", "hidden", "extend", "lean", "still", "arms_down", "stand", "move"]
+    field: Literal["face", "mouth", "view", "hidden", "extend", "lean", "still", "arms_down", "stand", "move", "size", "shift", "hands", "nod", "hand_left", "hand_right", "run", "floor"]
     # extend: "start" | "end" | "both"; lean: degrees; still: "hold" | "mumble" | "clip" | "nod" | "hands" | "whisper" (what moves); arms_down: "left" | "right" | "both" (screen sides) | "none" (the drawn pose)
+    # size: how much larger than measured (someone seen whole: than a grown-up on that spot of the floor); shift: "dx dy" canvas px; hands: the shape of both hands; nod: 0..1, looking down
+    # floor: "dx dy" canvas px, someone seen whole stands or lies elsewhere on the floor, and is as large as one is there
+    # run: "dx dy", from how far away (canvas px) someone seen whole comes running, arrived on frame `end`; "0 0": along their own way in the clip
+    # hand_left, hand_right: "x y" canvas px, where the hand on that screen side is
     # stand: "x floor height" on the canvas, where a still person stands; move: "<name>" or "<name> <x>", a move of the rig library
     value: str
     reason: str = Field(min_length=5)
@@ -243,12 +390,20 @@ class ShotCamera(Strict):
     moves: list[CameraMove] = []
 
 
+class FloorHint(Strict):
+    """Read off the picture when the measured floor is wrong: where the floor's parallel lines meet, in work pixels."""
+    horizon: float
+
+
 class ShotSheet(Strict):
     schema_version: Literal[1] = 1
     shot: str = Field(pattern=SHOT)
     set_id: str
     background: Background
     props: list[Prop] = []
+    cords: list[Cord] = []
+    glasses: list[Glasses] = []
+    floor: FloorHint | None = None
     contacts: list[Contact] = []
     overrides: list[Override] = []
     layer_order: list[str] | None = None
@@ -274,6 +429,7 @@ class Arm(Strict):
     turn: float = 1.0            # 0..1 how far the hand has turned to that angle, while the arm arrives or leaves
     over: str | None = None      # the person this hand is in front of: the arm is drawn over them
     under: bool = False          # ...but behind their head: the hand is on their body
+    exact: bool = False          # the arm of someone measured from head to feet: the wrist goes exactly there
     grow: float = 1.0            # how much larger the hand is drawn: it is near the lens
 
 
@@ -293,6 +449,14 @@ class Move(Strict):
     mix: float = Field(default=1, ge=0, le=1)
 
 
+class Limbs(Strict):
+    """A figure lying or sitting on the floor: how far the body is turned (+ = head toward screen-right), and per screen side
+    the angles of upper arm, elbow, thigh and knee against the bone before them."""
+    rot: float
+    l: tuple[float, float, float, float]
+    r: tuple[float, float, float, float]
+
+
 class Body(Strict):
     """The figure stands on its feet and bends so that the head is where the clip has it (rig units, degrees)."""
     spine: float = 0
@@ -302,6 +466,7 @@ class Body(Strict):
     dangle: float = 0            # swing of the arms that hang
     feet: dict[Literal["l", "r"], tuple[float, float]] | None = None   # while stepping: sideways, up
     waist: tuple[float, float]   # where it bends, in this view
+    limbs: Limbs | None = None   # on the floor instead of on its feet
 
 
 class Live(Strict):
@@ -311,6 +476,13 @@ class Live(Strict):
     up: float = 0      # share of the eye under the upper lid, and under the lower one
     lo: float = 0
     curve: float = 0   # the closed mouth: -1 corners down .. 1 up
+
+
+class Worn(Strict):
+    colour: str
+    dx: float = 0         # rig units from the eyes, not yet in place
+    dy: float = 0
+    rot: float = 0
 
 
 class PuppetFrame(Strict):
@@ -342,6 +514,7 @@ class PuppetFrame(Strict):
     hair: float = 0       # hair trails behind the head (rig units, + = screen-right)
     tail: float = 0       # ponytail, degrees
     move: Move | None = None
+    glasses: Worn | None = None
 
 
 class Camera(Strict):
@@ -363,6 +536,35 @@ class Puppet(Strict):
     frames: list[PuppetFrame | None]
 
 
+class PropFrame(Strict):
+    x: float
+    y: float
+    rot: float = 0
+    s: float = 1
+
+
+class PropPath(Strict):
+    name: str
+    frames: list[PropFrame | None]
+
+
+class CordPath(Strict):
+    name: str
+    width: float
+    colour: str
+    frames: list[tuple[float, float, float, float, float, float] | None]    # hand, middle, hand
+    around: str | None = None           # the person whose neck it is round, and per frame how far (0..1)
+    tied: list[float] | None = None
+
+
+class FloorSeen(Strict):
+    """The floor of the shot (ground.py). horizon: work pixels; rise: height of a person over how far their feet are below it;
+    deep: how far apart in depth people were seen, share of their height."""
+    horizon: float
+    rise: float
+    deep: float
+
+
 class Params(Strict):
     schema_version: Literal[1] = 1
     shot: str = Field(pattern=SHOT)
@@ -373,6 +575,9 @@ class Params(Strict):
     camera_path: list[CamKey] | None = None     # over the people, the props and the floor
     set_path: list[CamKey] | None = None        # over the rest of the set, further away; None: the same as camera_path
     people: list[Puppet]
+    cords: list[CordPath] = []
+    floor: FloorSeen | None = None
+    props: list[PropPath] = []                  # the ones that move, canvas units at the widest frame
 
     @model_validator(mode="after")
     def _lengths(self):
@@ -407,7 +612,7 @@ class Review(Strict):
 
 
 SCHEMAS: dict[str, tuple[type[BaseModel], str]] = {
-    "clip": (Clip, "intake"), "track": (Track, "track"), "cast": (Cast, "cast"),
+    "clip": (Clip, "intake"), "track": (Track, "track"), "cast": (Cast, "cast"), "outfits": (Wardrobe, "dress"),
     "shot": (ShotSheet, "direct"), "params": (Params, "retarget"), "review": (Review, "review"),
 }
 M = TypeVar("M", bound=BaseModel)

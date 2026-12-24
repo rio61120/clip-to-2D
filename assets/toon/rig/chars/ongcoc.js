@@ -68,6 +68,7 @@
     id: 'ongcoc', name: 'Ông Cộc', height: 975, ground: [190, 992],
     ink: 7.6, headInk: 7.6, line: 4, eyeLine: 4.6, inkShift: [-0.5, 1], hand: 1.06, mouthW: 56,
     colors: { ink: '#090807', skin: '#fdc796', shade: '#eeb07e', hair: '#e5e0dc', brow: '#cfcccb', white: '#fdf8f4', shirt: '#9eb8cb', pants: '#6e4b32', cane: '#ae6a36', sole: '#17110e', mouth: '#4a1c1a', tongue: '#a8604a', blush: '#f0866f', water: '#9bd3f0' },
+    collar: { front: COLLAR_F, front34: COLLAR34 },   // folded collar, also on other shirts (clothes.js)
     limb: { upper: 140, fore: 124, thigh: 124, shin: 143, armW: [18, 17, 14], legW: [24, 20, 15] },
     sleeve: { r: 30, hw: 34, len: 92, skew: -3 }, pantsLeg: { r: 42, hw: 38, len: 118, skew: 0 }, pantsLow: { r: 37, hw: 37, len: 92, skew: 0 },
     foot: { soleFill: '#17110e', ball: [76, 50], contact: [[-40, 72], [76, 72], [114, 68, 1]],

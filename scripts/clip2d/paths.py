@@ -6,4 +6,4 @@ ASSETS = SKILL / "assets"
 TOON = ASSETS / "toon"
 # the jointed toon rig, in load order; everything that decides how a character looks
 TOON_RUNTIME = (TOON / "rig" / "rig.js", *(TOON / "rig" / "chars" / f"{c}.js" for c in ("teo", "beou", "milem", "batam", "ongcoc")),
-                TOON / "rig" / "anims.js", TOON / "toon.js")
+                TOON / "rig" / "clothes.js", TOON / "rig" / "anims.js", TOON / "toon.js")

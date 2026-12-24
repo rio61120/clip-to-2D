@@ -188,11 +188,14 @@ def test_anchor_stays_still_while_camera_zooms_out():
     heads = [head_centre(f) for f in p.people[0].frames[10:]]
     assert max(h[0] for h in heads) - min(h[0] for h in heads) < 3 and max(h[1] for h in heads) - min(h[1] for h in heads) < 3
     assert max(f.s for f in p.people[0].frames[10:]) - min(f.s for f in p.people[0].frames[10:]) < 0.02
-    for i in (20, 60, 100):   # on screen everything still lands on the tracked faces
+    lower = []
+    for i in (20, 60, 100):   # on screen everything still lands on the tracked faces, but for what puts both on one floor
         x, y = on_screen(p, i, head_centre(p.people[0].frames[i]))
-        assert abs(x - t.people[0].face.cx[i] * 720) <= 4 and abs(y - t.people[0].face.cy[i] * 1280) <= 4, i
+        assert abs(x - t.people[0].face.cx[i] * 720) <= 4, i
+        lower.append((y - t.people[0].face.cy[i] * 1280) / path[i].k)
         bx, by = on_screen(p, i, head_centre(p.people[1].frames[i]))
         assert abs(bx - t.people[1].face.cx[i] * 720) <= 6, i
+    assert max(lower) - min(lower) <= 4 and max(map(abs, lower)) < 60
 
 
 def test_no_camera_means_no_path():

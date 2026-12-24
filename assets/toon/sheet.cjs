@@ -1,5 +1,5 @@
 /* Pictures of the toon cast: node sheet.cjs <node_modules with sharp> <out.png> [--one <id>] [--ids a,b]
- * --one: that character in the pose of the owner's drawing (the cast sheet). Otherwise every pipeline face, view, arms. */
+ * --one <id> [outfit json]: that character in the pose of the owner's drawing, or standing in other clothes (the cast sheet). Otherwise every pipeline face, view, arms. */
 const path = require('path')
 const Toon = require('./toon.js')
 const args = process.argv.slice(2)
@@ -11,7 +11,9 @@ const at = (svg, x, y, w, h, vb) => svg.replace(/^<svg ([^>]*)>/, (_, a) => `<sv
 
 async function main() {
   if (opt('--one')) {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="470" height="560"><rect width="100%" height="100%" fill="#fff"/>${at(Toon.portrait(opt('--one')), 0, 0, 470, 560, '130 50 940 1120')}</svg>`
+    const outfit = JSON.parse(args[args.indexOf('--one') + 2] || 'null')
+    const pic = outfit ? at(Toon.render(opt('--one'), { t: 0.3, down: 'lr', outfit }), 0, 0, 470, 560, '-300 -20 1200 1430') : at(Toon.portrait(opt('--one')), 0, 0, 470, 560, '130 50 940 1120')
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="470" height="560"><rect width="100%" height="100%" fill="#fff"/>${pic}</svg>`
     return sharp(Buffer.from(svg)).png().toFile(out)
   }
   const ids = opt('--ids') ? opt('--ids').split(',') : Toon.ids

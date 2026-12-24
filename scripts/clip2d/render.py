@@ -6,13 +6,16 @@ import re
 import shutil
 import subprocess
 from collections.abc import Callable
+from html import escape as html_escape
 from pathlib import Path
 
 from clip2d import sound
+from clip2d.props import moving
 from clip2d.cast import require_approval
 from clip2d.direct import viewbox
 from clip2d.ffmpeg import channels, count_frames, run as ff
 from clip2d.machine import browser, clean_env, hyperframes
+from clip2d.outfit import dressed, wardrobe
 from clip2d.jsonio import atomic_write_json, digest, file_sha, read_json
 from clip2d.paths import ASSETS, TOON_RUNTIME
 from clip2d.result import Result
@@ -34,6 +37,10 @@ def _embed(svg_text: str, width: int | None = None, height: int | None = None) -
                   + f' x="0" y="0" width="{width}" height="{height}" preserveAspectRatio="xMidYMid slice">', svg, count=1)
 
 
+def _inside(svg_text: str) -> str:
+    return re.sub(r"^.*?<svg\b[^>]*>|</svg>\s*$", "", svg_text, flags=re.S)
+
+
 def build_scene(job_dir: Path, ws: Workspace, shot: str) -> Path:
     folder = job_dir / "shots" / shot
     scene = folder / "scene"
@@ -41,26 +48,30 @@ def build_scene(job_dir: Path, ws: Workspace, shot: str) -> Path:
     bg = job_dir / sheet.background.svg
     template = ASSETS / "scene.html"
     start = next((s.start for s in load(Clip, job_dir / "clip.json").shots if s.id == shot), 0) / 30
-    signature = digest([file_sha(folder / "params.json"), sheet.model_dump(exclude={"sfx"}), file_sha(bg), file_sha(template),
+    params = dressed(read_json(folder / "params.json"), wardrobe(job_dir), shot)
+    signature = digest([file_sha(folder / "params.json"), [p.get("outfit") for p in params["people"]], sheet.model_dump(exclude={"sfx"}), file_sha(bg), file_sha(template),
                         *(file_sha(p) for p in RUNTIME.values()), *(file_sha(job_dir / p.svg) for p in sheet.props), start])
     if (scene / ".signature").is_file() and (scene / ".signature").read_text() == signature:
         return scene
     scene.mkdir(parents=True, exist_ok=True)
-    params = read_json(folder / "params.json")
-    props = {True: [], False: []}
+    props, movers = {True: [], False: []}, {"back": [], "front": [], "top": []}
     for p in sorted(sheet.props, key=lambda p: p.z):
-        props[p.z < 0].append(f'<g transform="translate({p.x} {p.y})">{_embed((job_dir / p.svg).read_text())}</g>')
+        if moving(p):       # drawn about its own (0, 0), placed frame by frame
+            movers["back" if p.z < 0 else "top" if p.z > 1 else "front"].append(f'<g data-prop="{html_escape(p.name)}">{_inside((job_dir / p.svg).read_text(encoding="utf-8"))}</g>')
+            continue
+        props[p.z < 0].append(f'<g transform="translate({p.x} {p.y})">{_embed((job_dir / p.svg).read_text(encoding="utf-8"))}</g>')
     cam = params["camera"]
     vx, vy, vw, vh = viewbox(bg)
     world = f'<g transform="translate({cam["x"]:g} {cam["y"]:g}) scale({cam["scale"]:g})">'
     bg_svg = re.sub(r"<svg\b([^>]*)>", lambda m: "<svg" + re.sub(r'\s(width|height|x|y|preserveAspectRatio)="[^"]*"', "", m.group(1))
                     + f' x="{vx:g}" y="{vy:g}" width="{vw:g}" height="{vh:g}" preserveAspectRatio="none">',
-                    _embed(bg.read_text()), count=1)
-    html = (template.read_text()
+                    _embed(bg.read_text(encoding="utf-8")), count=1)
+    html = (template.read_text(encoding="utf-8")
             .replace("{{PARAMS}}", json.dumps(params, separators=(",", ":"), ensure_ascii=False).replace("<", "\\u003c"))
             .replace("{{AMBIENT}}", json.dumps({"t0": start, "items": [a.model_dump() for a in sheet.ambient or []]}).replace("<", "\\u003c"))
             .replace("{{BG}}", world + bg_svg + "</g>")
             .replace("{{PROPS_BACK}}", world + "".join(props[True]) + "</g>")
+            .replace("{{MOVERS_BACK}}", "".join(movers["back"])).replace("{{MOVERS_FRONT}}", "".join(movers["front"])).replace("{{MOVERS_TOP}}", "".join(movers["top"]))
             .replace("{{PROPS_FRONT}}", world + "".join(props[False]) + "</g>")
             .replace("{{DURATION}}", str(params["frames"] / 30)))
     (scene / "index.html").write_text(html, encoding="utf-8")

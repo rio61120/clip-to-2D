@@ -7,6 +7,8 @@
 - Hands are linked over frames and owned by the person their forearm points back to, so a fist on someone else's chest stays with the puncher.
 - Up to `track.max_people` (4) people per shot, the largest kept; extras are reported.
 
+**People seen whole.** When over 70% of a shot's frames have no face (full-length shots, small or dark faces, profiles), a second look (`closer.py`, cached in `closer.json`) searches enlarged parts of the frame and follows each person in a crop of their own, from head to feet. It takes about 0.3 s per frame. These people carry hips, knees and ankles in `track.json`, and stand, bend, step and lie by them ([retarget](retarget.md)). Check on the keyframes that nobody is missing.
+
 Read the coverage table in the output. A shot with no people returns REVIEW: it will be drawn as an illustration in step 5.
 
 **The set.** The same command cuts the people out of every frame and measures what is left:

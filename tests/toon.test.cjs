@@ -53,6 +53,29 @@ test('blink closes open eyes; a mouth overrides the face default; angry differs 
   assert.notStrictEqual(Toon.render('teo', { face: 'angry' }), Toon.render('teo', { face: 'happy' }))
 })
 
+test('gasp breathes with the clock: the same second gives the same drawing, another one a different one', () => {
+  const at = (t) => Toon.render('ongcoc', { face: 'gasp', t })
+  assert.strictEqual(at(1), at(1))
+  assert.notStrictEqual(at(1), at(1.3))
+})
+
+test('glasses sit round the eyes of every view, and a character who has a pair gets no second one', () => {
+  const box = (d) => { const n = d.match(/-?\d+(\.\d+)?/g).map(Number), x = n.filter((_, i) => i % 2 === 0), y = n.filter((_, i) => i % 2); return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)] }
+  for (const id of Toon.ids) for (const view of Toon.views) for (const face of ['neutral', 'startle']) {
+    const svg = Toon.render(id, { view, face, glasses: { colour: '#E23A2E' } }), part = svg.split('id="' + id + '-glasses"')[1]
+    assert.deepStrictEqual(svgProblems(svg), [], `${id} ${view}`)
+    if (id === 'batam') { assert.ok(!svg.includes('#E23A2E')); continue }
+    const lenses = [...part.matchAll(/<path d="([^"]+)"[^>]*#A9DDF2/g)].map((m) => box(m[1])).sort((a, b) => a[0] - b[0])
+    const eyes = [...svg.matchAll(/eyeline_\w+"><path d="([^"]+)"/g)].map((m) => box(m[1])).sort((a, b) => a[0] - b[0])
+    assert.strictEqual(lenses.length, eyes.length)
+    eyes.forEach((e, i) => {
+      const l = lenses[i], size = e[2] - e[0]
+      assert.ok(close([(e[0] + e[2]) / 2, (e[1] + e[3]) / 2], [(l[0] + l[2]) / 2, (l[1] + l[3]) / 2], size * 0.04), `${id} ${view}: lens ${i} is off its eye`)
+      assert.ok((l[2] - l[0]) / size > 0.97 && (l[2] - l[0]) / size < 1.3, `${id} ${view} ${face}: lens ${i} ${(l[2] - l[0]) / size}`)
+    })
+  }
+})
+
 test('skeleton.json is the rig (node assets/toon/toon.js rewrites it)', () => {
   const file = JSON.parse(fs.readFileSync(path.join(TOON, 'skeleton.json'), 'utf8'))
   for (const id of Toon.ids) {

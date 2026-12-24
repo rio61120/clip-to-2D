@@ -14,14 +14,14 @@ import numpy as np
 
 from clip2d import sound
 from clip2d.paths import ASSETS
-from clip2d import face as live_face, posing
+from clip2d import face as live_face, ground, posing, props, whole
 from clip2d.acting import _drag, gestures, mumble, nods, talk, trail, whispers
 from clip2d.camera import camera_moves, CANVAS_H, CANVAS_W, fit_frame, shot_camera  # noqa: F401  (fit_frame re-exported)
 from clip2d.cast import require_approval
-from clip2d.direct import people_in_shot
+from clip2d.direct import floor_edge, people_in_shot
 from clip2d.jsonio import atomic_write_json
 from clip2d.result import Result
-from clip2d.schemas import Arm, Body, Camera, CamKey, Cast, Clip, Live, Move, Params, PuppetFrame, Scenery, SetCamera, ShotSheet, Track, Tracklet, load
+from clip2d.schemas import Arm, Body, Limbs, Camera, CamKey, Cast, Clip, FloorSeen, Hold, Live, Move, Params, Puppet, PuppetFrame, Scenery, SetCamera, ShotSheet, Track, Tracklet, load
 from clip2d.signals import baselines, expressions, one_euro
 from clip2d.tracklets import MIN_HAND, TORSO, over_body
 from clip2d.workspace import Workspace
@@ -51,6 +51,10 @@ BRIDGE = 30                 # a gap this short between one person's tracklets is
 
 WAIST = 2.3                 # a real body, in face widths: shoulders to waist,
 ARM = 4.0                   # ...and shoulder to knuckles
+STARING = ("startle", "panic")   # nobody blinks with their eyes wide open in fright
+FLOOR_EASE = 8              # frames over which someone gets to another place on the floor
+ALIKE = 1.6                 # people cut off at the hips, measured less than this apart: one size
+SHIFT_EASE = 4              # ...and over which a jolt of the whole body does
 HAND_EASE = 9               # frames over which a hand arrives and leaves
 
 NECK = (300.0, 403.0)        # the rig tilts its head group about this point
@@ -66,10 +70,10 @@ def rig_points(character: str) -> dict:
     """Where a character's shoulders, hanging hands and touchable parts are, in its own rig units."""
     sk = _skeletons()[character]
     top = tuple(sk["head_top"])
-    return {"shoulder": {"l": tuple(sk["shoulder_l"]), "r": tuple(sk["shoulder_r"])},
+    return {"tall": sk["tall"], "shoulder": {"l": tuple(sk["shoulder_l"]), "r": tuple(sk["shoulder_r"])},
             "rest": {"l": tuple(sk["rest_l"]), "r": tuple(sk["rest_r"])},
             "hang": {"l": tuple(sk["hang_l"]), "r": tuple(sk["hang_r"])}, "palm": sk["palm"],
-            "floor": sk["floor"], "views": {v: {"ground": q["ground"], "waist": tuple(q["waist"])} for v, q in sk["views"].items()},
+            "floor": sk["floor"], "views": {v: {**q, "waist": tuple(q["waist"])} for v, q in sk["views"].items()},
             "anchors": {"head": (top[0], top[1] + 0.35 * (HEAD[1] - top[1])), "shoulder_left": tuple(sk["shoulder_l"]),
                         "shoulder_right": tuple(sk["shoulder_r"]), "chest": tuple(sk["chest"]), "belly": tuple(sk["belly"])},
             "reach": 2 * sk["bone"]}
@@ -282,8 +286,11 @@ def _puppet(t: Tracklet, cam: Camera, work_w: int, work_h: int, n: int, baseline
         else:
             continue
         if np.isfinite(hx).any():
-            arms[side] = {"hx": hx, "hy": hy, "dx": dx * work_w, "dy": dy * work_h, "curl": curl, "size": size}
-    return {"hx": X, "hy": Y, "s": s, "tilt": np.clip(roll - body, -18, 18), "body": body, "has_sh": has_sh,
+            arms[side] = {"cx": cam.x + hx * work_w * cam.scale, "cy": cam.y + hy * work_h * cam.scale, "hx": hx, "hy": hy, "dx": dx * work_w, "dy": dy * work_h, "curl": curl, "size": size}
+    joints = whole.joints(t.body, t.first, t.last, n, lambda x, y: (cam.x + x * work_w * cam.scale, cam.y + y * work_h * cam.scale))
+    if joints:
+        body[:], has_sh[:] = 0, True
+    return {"joint": joints, "roll": np.clip(roll, -60, 60), "hx": X, "hy": Y, "s": s, "tilt": np.clip(roll - body, -18, 18), "body": body, "has_sh": has_sh,
             "yaw": yaw, "e": e, "present": present, "arms": arms,
             "cx": cx, "cy": cy, "w": w, "h": h, "sy": shoulder_y}
 
@@ -301,14 +308,28 @@ def _aim(pid: str, raw: dict[str, dict], character: dict[str, str], order: list[
                     if o["present"][i] and np.isfinite([o[k][i] for k in ("cx", "cy", "w", "h", "sy", "x", "s")]).all()}
             if pid not in face:
                 continue
-            on = [q for q in face if q != pid and over_body(arm["hx"][i], arm["hy"][i], face[q], face[pid])]
+            on = [q for q in face if q != pid and not raw[q].get("limbs") and over_body(arm["hx"][i], arm["hy"][i], face[q], face[pid])]
             who = min(on, key=lambda q: abs(arm["hx"][i] - face[q]["cx"]) / face[q]["w"], default=pid)
             f, o = face[who], raw[who]
             p = body_point(rig_points(character[who]), (arm["hx"][i] - f["cx"]) / f["w"], (arm["hy"][i] - f["cy"]) * aspect / f["w"],
                            max(0.6, (o["sy"][i] - f["cy"]) * aspect / f["w"]))
+            if r["joint"] and (who == pid or arm["hy"][i] > f["cy"] + 0.8 * f["h"]):     # an arm of its own: as the person holds it
+                over[i], below[i] = None, True
+                continue
             spot[i] = to_rig_xy(r["x"][i], r["y"][i], r["s"][i], 0, *to_canvas_xy(o["x"][i], o["y"][i], o["s"][i], 0, _bent(o, character[who], i, p, moved=True)))
             over[i] = who if who != pid else None
             below[i] = arm["hy"][i] > f["cy"] + 0.5 * f["h"]
+        if r["joint"]:
+            own = np.array([_bent(r, character[pid], i, rig["shoulder"][side], moved=True) if r["bend"][i] else (np.nan, np.nan) for i in range(n)])
+            hand = np.stack([arm["cx"], arm["cy"]], axis=1)
+            free = seen & (over == None)  # noqa: E711
+            other = np.array([_bent(r, character[pid], i, rig["shoulder"]["r" if side == "l" else "l"], moved=True) if r["bend"][i] else (np.nan, np.nan) for i in range(n)])
+            sh = r["joint"]["sh_l"], r["joint"]["sh_r"]
+            own = whole.origin(sh, own, (own + other) / 2, r["wide"])
+            arm_way = (own + whole.reach(hand, r["joint"]["sh_r" if side == "l" else "sh_l"], r["hy"], r["wide"], rig["reach"] + rig["palm"], rig["shoulder"][side][1] - HEAD[1]))
+            by_head, k = whole.beside_head(hand, np.stack([r["hx"], r["hy"]], axis=1), r["wide"])
+            at = np.array([_bent(r, character[pid], i, HEAD, moved=True) if r["bend"][i] else (np.nan, np.nan) for i in range(n)])
+            spot[free] = (arm_way * (1 - k[:, None]) + (at + by_head) * k[:, None])[free]
         for a, b in _spans(seen & ~np.isfinite(arm["dx"])):   # only the pose model's wrist: on someone else it is a mix-up
             if any(over[a:b]):
                 spot[a:b], over[a:b] = np.nan, None
@@ -370,6 +391,9 @@ def _stand(r: dict, character: str, k: np.ndarray, ox: np.ndarray, oy: np.ndarra
     r["x"], r["y"] = np.full(n, np.nan), np.full(n, np.nan)
     if not len(on):
         return
+    if r["joint"]:
+        _stand_whole(r, rig, on, k, ox, oy, shot)
+        return
     a, b = on[0], on[-1] + 1
     seen = r["seen"] & np.isfinite(r["s"])
     world = [_hold(np.where(seen, v, np.nan), r["present"]) for v in ((r["hx"] - shot[1]) / shot[0], (r["hy"] - shot[2]) / shot[0], r["s"] / shot[0])]
@@ -408,6 +432,60 @@ def _stand(r: dict, character: str, k: np.ndarray, ox: np.ndarray, oy: np.ndarra
     r["x"], r["y"], r["s"] = r["x"] * k + ox, r["y"] * k + oy, r["s"] * k
 
 
+def _stand_whole(r: dict, rig: dict, on: np.ndarray, k: np.ndarray, ox: np.ndarray, oy: np.ndarray, shot: Path3) -> None:
+    """Someone measured from head to feet, by their own joints (whole.py)."""
+    a, b = on[0], on[-1] + 1
+    span, n = slice(a, b), len(k)
+    move = lambda v: (v - np.stack([shot[1], shot[2]], axis=1)) / shot[0][:, None]  # noqa: E731
+    j = {q: move(v)[span] for q, v in r["joint"].items()}
+    hx, hy = (_fill_nearest((r[q] - shot[c]) / shot[0])[span] for q, c in (("hx", 1), ("hy", 2)))
+    s, w = _fill_nearest(r["s"] / shot[0])[span], _fill_nearest(r["wide"] / shot[0])[span]
+    under = r["feet_y"][span] if r["feet_y"] is not None else None
+    if under is not None:          # the floor says how large they are there
+        w = posing.gauss(w, 10)
+    else:
+        s, w = (np.full(b - a, float(np.median(v))) if np.percentile(v, 95) / np.percentile(v, 5) < 1.4 else posing.gauss(v, 10) for v in (s, w))
+    roll = posing.gauss(whole.median(_hold(np.where(r["seen"], r["roll"], np.nan), r["present"])[span]), 3)
+    views = [rig["views"][v] for v in r["view"][span]]
+    plumb, dx, dy = posing.gauss(np.array([v["ground"] for v in views]), 3), (r["shift"]["x"] + r["away"]["x"])[span], r["shift"]["y"][span]
+    if under is None:
+        dy = dy + r["away"]["y"][span]
+    if whole.on_the_floor(j, w):
+        q = whole.lie(j, w, roll)
+        r["limbs"] = [None] * n
+        for i in range(b - a):
+            r["limbs"][a + i] = Limbs(rot=round(float(q["rot"][i]), 2), **{side: tuple(round(float(v), 1) for v in q["limbs"][side][i]) for side in "lr"})
+            r["bend"][a + i] = posing.STRAIGHT
+        x, y = q["hip"] - s * np.array([v["waist"][0] for v in views]), (np.full(b - a, q["ground"]) if under is None else under) - s * rig["floor"]
+        r["tilt"][span] = q["tilt"]
+    else:
+        q = whole.stand(j, w, roll, (hx, hy), s, rig, views, under)
+        for i in range(b - a):
+            r["bend"][a + i] = posing.Bend(float(q["spine"][i] + r["shift"]["back"][a + i]), float(q["px"][i]), float(q["crouch"][i]))
+        if r["run"]:
+            g = {key: v[span] for key, v in r["run"].items()}
+            on = g["on"] > 0.5
+            going = np.gradient(q["foot"] + dx)[on].sum() if on.any() else 0.0
+            g["lean"] = g["lean"] * (1 if going >= 0 else -1)
+            q["floor"] = q["floor"] - g["hop"] * s
+            for side in "lr":          # the hands stay beside the head, clear of the face
+                r["run"]["hand_" + side][span, 0] += 370 * np.sin(np.radians(g["lean"]))
+            for i in range(b - a):
+                e, was = g["on"][i], r["bend"][a + i]
+                r["bend"][a + i] = posing.Bend(was.spine * (1 - e) + g["lean"][i], was.px * (1 - e), was.crouch * (1 - e) + 10 * e)
+            still = np.zeros((b - a, 2))
+            q["feet"] = {side: (q["feet"][side] if q["feet"] else still) * (1 - g["on"][:, None]) + g["foot_" + side] for side in "lr"}
+        x, y = q["foot"] - s * plumb, q["floor"] - s * rig["floor"]
+        r["tilt"][span] = q["tilt"]
+        if q["feet"]:
+            r["feet"] = {side: np.concatenate([np.zeros((a, 2)), v, np.zeros((n - b, 2))]) for side, v in q["feet"].items()}
+        v = np.diff(q["foot"] / s + q["px"] + 180 * np.sin(np.radians(q["spine"])), prepend=np.nan)
+        v[0] = 0
+        r["hem"][span], r["dangle"][span] = _drag(-v, 1.0, 9), _drag(-v, 1.4, 12)
+    r["body"] = np.zeros(n)
+    r["x"][span], r["y"][span], r["s"][span] = (x + dx) * k[span] + ox[span], (y + dy) * k[span] + oy[span], s * k[span]
+
+
 def _live(q: dict[str, np.ndarray], i: int) -> Live:
     v = {k: round(float(q[k][i]), 2) for k in ("look_x", "look_y", "lift", "knit", "upper", "lower", "curve")}
     return Live(look=(v["look_x"] if q["sideways"][i] else None, v["look_y"]), brow=(v["lift"], v["knit"]), up=v["upper"], lo=v["lower"], curve=v["curve"])
@@ -431,7 +509,8 @@ def _merge(parts: list[dict]) -> dict:
     out = parts[0]
     for part in parts[1:]:
         m = part["present"]
-        for k in ("hx", "hy", "s", "tilt", "body", "has_sh", "yaw", "cx", "cy", "w", "h", "sy"):
+        out["joint"] = {k: np.where(m[:, None], v, out["joint"][k]) for k, v in part["joint"].items()} if part["joint"] and out["joint"] else None
+        for k in ("hx", "hy", "s", "tilt", "roll", "body", "has_sh", "yaw", "cx", "cy", "w", "h", "sy"):
             out[k] = np.where(m, part[k], out[k])
         for k in out["e"]:
             out["e"][k] = np.where(m, part["e"][k], out["e"][k])
@@ -450,7 +529,7 @@ def _body(r: dict, character: str, i: int) -> Body | None:
     feet = {s: (round(float(v[i][0]), 1), round(float(v[i][1]), 1)) for s, v in r["feet"].items()} if r["feet"] else None
     return Body(spine=round(q.spine, 2), px=round(q.px, 1), crouch=round(q.crouch, 1), hem=round(float(r["hem"][i]), 1),
                 dangle=round(float(r["dangle"][i]), 1), waist=rig_points(character)["views"][r["view"][i]]["waist"],
-                feet=feet if feet and any(abs(v) > 0.4 for f in feet.values() for v in f) else None)
+                feet=feet if feet and any(abs(v) > 0.4 for f in feet.values() for v in f) else None, limbs=r["limbs"][i] if r.get("limbs") else None)
 
 
 def _hold(values: np.ndarray, present: np.ndarray) -> np.ndarray:
@@ -585,7 +664,7 @@ def _stand_still(r: dict, a: int, b: int, k: np.ndarray, ox: np.ndarray, oy: np.
 
 def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_h: int,
                   baselines: dict[str, dict] | None = None, scenery: Scenery | None = None,
-                  voice: np.ndarray | None = None) -> Params:
+                  voice: np.ndarray | None = None, rise: float | None = None) -> Params:
     n = track.frames
     owner = people_in_shot(cast, track.shot)
     character = {p.id: p.character for p in cast.people}
@@ -634,9 +713,13 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
         (k, ox, oy), far = _smooth(near), _smooth(far)
     else:
         near = far = k, ox, oy = _camera_path(raw[anchor]) if anchor in raw else (np.ones(n), np.zeros(n), np.zeros(n))
+    floor = _size(raw, character, sheet, near, cam, float(CANVAS_H), rise)
     order = sheet.layer_order or sorted(raw, key=lambda pid: float(np.nanmean(raw[pid]["s"])))
     for pid, r in raw.items():
         r["view"] = _views(r["yaw"], r["present"])
+        for o in sheet.overrides:
+            if o.person == pid and o.field == "view":
+                r["view"][o.start:o.end + 1] = [o.value] * len(r["view"][o.start:o.end + 1])
         _stand(r, character[pid], k, ox, oy, bool(seen) or anchor in raw, near)
     for pid in raw:
         _aim(pid, raw, character, order, work_h / work_w)
@@ -675,9 +758,29 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
             contact_on[c.actor][side][i] = c.target
             contact_t[c.actor][side][i] = to_rig_xy(a["x"][i], a["y"][i], a["s"][i], 0, X, Y)
 
+    placed: dict[tuple[str, str], list] = {}      # two placings close together share the frames between them
+    for o in sheet.overrides:
+        if o.field in ("hand_left", "hand_right") and o.person in raw:
+            f = np.arange(n)
+            w = posing.ease(1 - np.maximum(np.maximum(o.start - f, f - o.end), 0) / (HAND_EASE + 1))
+            placed.setdefault((o.person, o.field[5]), []).append((w, *map(float, o.value.split())))
+    for (pid, side), spots in placed.items():
+        r, total = raw[pid], sum(w for w, _, _ in spots)
+        for i in np.flatnonzero((total > 0) & np.isfinite(r["s"])):
+            X, Y = (sum(q[0][i] * q[k] for q in spots) / total[i] for k in (1, 2))
+            contact_w[pid][side][i] = max(contact_w[pid][side][i], min(1.0, total[i]))
+            contact_t[pid][side][i] = to_rig_xy(r["x"][i], r["y"][i], r["s"][i], 0, X, Y)
+
+    for pid, r in raw.items():       # who runs in a panic throws the arms about, unless a hand is placed
+        for side in "lr" if r["run"] else "":
+            free = np.clip(r["run"]["arms"] - contact_w[pid][side], 0, 1)
+            contact_t[pid][side] = contact_t[pid][side] * (1 - free)[:, None] + r["run"]["hand_" + side] * free[:, None]
+            contact_w[pid][side] = np.maximum(contact_w[pid][side], free)
+
     for pid, r in raw.items():  # world placement; with a moving camera, undetected frames hold the world position
         r["wx"], r["wy"], r["ws"] = (r["x"] - ox) / k, (r["y"] - oy) / k, r["s"] / k
     people = []
+    holds = [h for p in sheet.props for h in p.hold] + [Hold(person=c.person, start=c.start, end=c.end) for c in sheet.cords]
     for pid, r in raw.items():
         e, frames, view = r["e"], [], "front"
         overrides = [o for o in sheet.overrides if o.person == pid]
@@ -706,6 +809,7 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
             follows = not any(o.field == "face" and o.start <= i <= o.end for o in overrides)
             turning = blend[i] if follows else None
             hidden = own = False
+            hands, dips = None, None
             stands = next((o for o in still[pid] if o.start <= i <= o.end), None)
             down = "" if stands else "lr"    # an arm the clip does not show hangs; a still person keeps the drawn pose
             if stands:
@@ -721,6 +825,10 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
                         view = o.value
                     elif o.field == "arms_down":
                         down = {"left": "l", "right": "r", "none": ""}.get(o.value, "lr")
+                    elif o.field == "hands":
+                        hands = o.value
+                    elif o.field == "nod":
+                        dips = float(o.value) * min(1.0, (i - o.start + 1) / 6, (o.end - i + 1) / 6)
                     elif o.field == "hidden":
                         hidden = o.value.lower() in ("1", "true", "yes")
             if hidden:
@@ -730,34 +838,40 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
             view = act.get("view", view)
             arms = {}
             rp = rig_points(character[pid])
-            for side in ("l", "r"):
+            grips = {q for h in holds if h.person == pid and h.start <= i <= h.end for q in ("l", "r") if h.hand == "both" or h.hand[0] == q}
+            for side in () if r.get("limbs") else ("l", "r"):
                 arm = r["arms"].get(side)
                 w = contact_w[pid][side][i]
                 reach = max(w, arm["reach"][i] if arm else 0.0)
                 if reach <= 0.01:
                     continue
                 idle, shoulder = (_bent(r, character[pid], i, p) for p in (_rot(rp["hang"][side], rp["shoulder"][side], -r["dangle"][i]) if side in down else rp["rest"][side], rp["shoulder"][side]))
+                put = (pid, side) in placed and sum(q[0][i] for q in placed[pid, side]) > 0.02
                 aim, spot = arm and arm["reach"][i] > 0.01 and np.isfinite(arm["tx"][i]), contact_t[pid][side][i]
                 tx, ty = (arm["tx"][i], arm["ty"][i]) if aim else idle
                 tx, ty = tx + (spot[0] - tx) * w, ty + (spot[1] - ty) * w
                 tx, ty = posing.swing(idle, (tx, ty), shoulder, reach)
                 angle = float(arm["angle"][i]) if aim and w < 0.5 else math.nan
-                arms[side] = Arm(tx=round(float(tx), 2), ty=round(float(ty), 2), hand=_shape(float(arm["curl"][i]), angle) if aim else "fist",
+                shape = "fist" if side in grips else hands or (_shape(float(arm["curl"][i]), angle) if aim else "fist")
+                arms[side] = Arm(tx=round(float(tx), 2), ty=round(float(ty), 2), hand=shape, exact=bool(r["joint"]),
                                  stretch=round(max(1.0, math.dist((tx, ty), shoulder) / rp["reach"]), 3),
                                  grow=round(1 + (float(arm["grow"][i]) - 1) * min(1.0, float(reach)), 3) if aim else 1,
                                  angle=round(angle, 1) if math.isfinite(angle) else None, turn=round(float(reach), 3),
-                                 over=contact_on[pid][side].get(i) or (arm["over"][i] if aim and reach > 0.3 else None),
+                                 over=contact_on[pid][side].get(i) or (arm["over"][i] if aim and reach > 0.3 and not put else None) or ("self" if side in grips else None),
                                  under=bool(aim and reach > 0.3 and arm["over"][i] and arm["below"][i] and not contact_on[pid][side].get(i)))
             frames.append(PuppetFrame(x=round(float(r["wx"][i]), 2), y=round(float(r["wy"][i]), 2), s=round(float(r["ws"][i]), 4),
                                       tilt=round(float(r["tilt"][i]), 2), body=round(float(r["body"][i]), 2), view=view, **({} if turning and not stands else {"face": face}),
-                                      mouth=mouth, open=round(float(wide[i]), 2) if mouth == vowels[i] and not own else 1, live=_live(live, i) if follows and not stands else None, blink=0 if stands else round(float(shut[i]), 2), bend=_body(r, character[pid], i),
+                                      mouth=mouth, open=round(float(wide[i]), 2) if mouth == vowels[i] and not own else 1, live=_live(live, i) if follows and not stands else None, blink=0 if stands or (face in STARING and not follows) else round(float(shut[i]), 2), bend=_body(r, character[pid], i),
                                       **({"face": turning[2], "face2": turning[0], "mix": turning[1]} if turning and not stands else {}),
                                       roll_eyes=0 if stands else round(float(e["roll"][i]), 3), still=bool(stands) and stands.value != "hold", hold=bool(stands) and stands.value == "hold", down=down,
-                                      hair=round(float(hair[i]), 2), tail=round(float(tail[i]), 2), move=act.get("move"),
-                                      **(nod[i] if stands and stands.value == "nod" else {}),
+                                      hair=round(float(hair[i]), 2), tail=round(float(tail[i]), 2), move=act.get("move"), glasses=props.worn(sheet.glasses, pid, i, float(r["ws"][i])),
+                                      **(nod[i] if stands and stands.value == "nod" else {"nod": round(dips, 3)} if dips is not None else {}),
                                       swing=swings[stands.value][i] if stands and stands.value in swings else None,
                                       arm_l=arms.get("l"), arm_r=arms.get("r"), z=order.index(pid) if pid in order else 0))
         people.append({"person": pid, "character": character[pid], "frames": frames})
+    figures = {p["person"]: Puppet.model_validate(p) for p in people}
+    things = [props.path(p, figures, n, cam, hand_at, drawn_head) for p in sheet.props if props.moving(p)]
+    cords = [props.cord(c, figures, things, n, cam, hand_at) for c in sheet.cords]
     moving = bool(seen) or anchor in raw
     if moving and sheet.camera.settle:
         u = np.clip(np.arange(n) / sheet.camera.settle, 0, 1)
@@ -769,11 +883,108 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
         (k, ox, oy), far = ((zoom * a, zoom * b + x, zoom * c + y) for a, b, c in ((k, ox, oy), far))
     keys = lambda path: [CamKey(k=round(float(a), 4), x=round(float(b), 2), y=round(float(c), 2)) for a, b, c in zip(*path)]  # noqa: E731
     path = keys((k, ox, oy)) if moving or (sheet.camera and sheet.camera.moves) else None
-    return Params(shot=track.shot, frames=n, bg_extend=extend, camera=cam, camera_path=path, set_path=keys(far) if seen and anchor in raw else None, people=people)
+    return Params(shot=track.shot, frames=n, bg_extend=extend, camera=cam, camera_path=path, set_path=keys(far) if seen and anchor in raw else None, people=people, props=things, cords=cords,
+                  floor=FloorSeen(horizon=round((floor.horizon - cam.y) / cam.scale, 1), rise=round(floor.rise, 3), deep=round(floor.deep, 3)) if floor else None)
+
+
+def _size(raw: dict[str, dict], character: dict[str, str], sheet: ShotSheet, near: Path3, cam: Camera, bottom: float, rise: float | None) -> ground.Floor | None:
+    """Everybody's size and the place of their feet, on the one floor of the shot (ground.py). People measured from head to feet
+    are as tall as they are in the clip, less what their big heads need."""
+    k = near[0]
+    for pid, r in raw.items():
+        f = np.arange(len(r["s"]))
+        push = {q: np.zeros(len(f)) for q in ("x", "y", "back")}      # a jolt comes and goes in SHIFT_EASE frames
+        away = {q: np.zeros(len(f)) for q in ("x", "y")}              # elsewhere on the floor
+        for o in sheet.overrides:
+            if o.person != pid or not (o.field in ("shift", "floor") or (o.field == "lean" and r["joint"])):
+                continue
+            w = posing.ease(1 - np.maximum(np.maximum(o.start - f, f - o.end), 0) / (FLOOR_EASE if o.field == "floor" else SHIFT_EASE))
+            for q, v in zip(("back",) if o.field == "lean" else ("x", "y"), map(float, o.value.split())):
+                (away if o.field == "floor" else push)[q] += w * v
+        r["shift"] = push
+        r["run"] = next((whole.run(o.start, o.end, *map(float, o.value.split()), len(f)) for o in sheet.overrides if o.person == pid and o.field == "run"), None) if r["joint"] else None
+        if r["run"]:
+            away = {q: away[q] + r["run"][q] for q in away}
+        r["away"], r["wide"], r["feet_y"] = away, r["s"] * RIG_FACE_W, None
+        r["size"] = float(next((o.value for o in sheet.overrides if o.person == pid and o.field == "size"), 1))
+
+    faces = {pid: r for pid, r in raw.items() if not r["joint"] and np.isfinite(r["s"]).any()}
+    if not any(o.field == "stand" for o in sheet.overrides):
+        at = [{"s": float(np.nanmedian(r["s"] / k)), "face": float(np.nanmedian((r["hy"] - near[2]) / k)), "tall": rig_points(character[pid])["tall"],
+               "legs": rig_points(character[pid])["floor"] - HEAD[1]} for pid, r in faces.items()]
+        for r, (grow, down) in zip(faces.values(), ground.level(at, bottom) or []):
+            r["s"], r["hy"] = r["s"] * grow, r["hy"] + down * k
+    for r in faces.values():
+        r["s"] = r["s"] * r["size"]
+
+    all_ = {pid: r for pid, r in raw.items() if r["joint"]}
+    if not all_:
+        return None
+    up, down, own = {}, {}, {}
+    for pid, r in all_.items():
+        j = {q: (v - np.stack([near[1], near[2]], axis=1)) / k[:, None] for q, v in r["joint"].items()}
+        w = _fill_nearest(r["wide"] / k)
+        if whole.on_the_floor(j, w):
+            down[pid] = whole.lowest(j, w)
+        else:
+            up[pid] = ground.measure(j, w)
+        own[pid] = ground.measure(j, w)["height"] if pid in up else ground.TALL_W * np.full(len(w), float(np.median(w)))
+    floor = ground.fit(list(up.values()), sheet.floor.horizon * cam.scale + cam.y if sheet.floor else None, rise)
+    if floor:
+        small = {pid: ground.ratio(m, floor) for pid, m in up.items()}
+        feet = dict(zip(up, ground.places(list(up.values()), floor))) | {pid: np.full(len(k), y) for pid, y in down.items()}
+        for pid, r in all_.items():
+            r["feet_y"] = feet[pid] + r["away"]["y"]
+            own[pid] = floor.height(r["feet_y"]) * small.get(pid, 1.0)
+    else:           # nobody's feet are in the picture: people of about one size are of one size
+        mids = {pid: float(np.median(h)) for pid, h in own.items()}
+        if max(mids.values()) / min(mids.values()) < ALIKE:
+            one = float(np.exp(np.mean(np.log(list(mids.values())))))
+            own = {pid: np.full(len(k), one) for pid in own}
+    for pid, r in all_.items():
+        r["s"] = np.where(np.isfinite(r["s"]), ground.BIG * own[pid] * r["size"] / rig_points(character[pid])["tall"] * k, np.nan)
+    share = whole.shared_size([{"s": all_[p]["s"], "hx": all_[p]["hx"] + all_[p]["away"]["x"] * k, "hy": all_[p]["hy"], "tall": own[p]} for p in up])
+    for r in all_.values():
+        r["s"] = r["s"] * share
+    return floor
+
+
+def hand_at(p, i: int, side: str) -> tuple[float, float] | None:
+    """The middle of a hand on the canvas, in the world of the widest frame."""
+    f = p.frames[i]
+    if f is None:
+        return None
+    arm, rig = f.arm_l if side == "l" else f.arm_r, rig_points(p.character)
+    if arm is None:
+        return on_body(f, rig["hang"][side])
+    joint = rig["shoulder"][side]
+    a = math.radians(arm.angle) if arm.angle is not None else math.atan2(arm.tx - joint[0], arm.ty - joint[1])      # else on along the arm
+    return to_canvas(f, (arm.tx + 0.7 * rig["palm"] * math.sin(a), arm.ty + 0.7 * rig["palm"] * math.cos(a)))
 
 
 def load_scenery(folder: Path) -> Scenery | None:
     return load(Scenery, folder / "scenery.json") if (folder / "scenery.json").is_file() else None    # jobs of older versions have none
+
+
+def standing_on(params: Params) -> dict[str, list[float]]:
+    """Per person, the canvas height of the floor under them, frame by frame."""
+    return {p.person: [f.y + f.s * rig_points(p.character)["floor"] for f in p.frames if f] for p in params.people if any(p.frames)}
+
+
+def off_the_floor(params: Params, sheet: ShotSheet) -> list[str]:
+    """What the shot sheet asks for that the floor does not allow."""
+    out = []
+    sizes = {o.person: float(o.value) for o in sheet.overrides if o.field == "size"}
+    whole_ = [p.person for p in params.people if any(f and f.bend and (f.bend.limbs or f.bend.feet is not None or f.bend.crouch) for f in p.frames)]
+    all_ = {p: sizes.get(p, 1.0) for p in whole_}
+    if len(all_) > 1 and max(all_.values()) / min(all_.values()) > 1.1:
+        out.append("size " + ", ".join(f"{p} {v:g}" for p, v in all_.items()) + ": on one floor they are not equally tall any more; to move someone nearer or away use the floor override")
+    feet = {p: float(np.median(v)) for p, v in standing_on(params).items()}
+    order = [p for p in sheet.layer_order or [] if p in feet]
+    for a, b in zip(order, order[1:]):
+        if feet[a] > feet[b] + 40:
+            out.append(f"layer_order: {a} stands nearer than {b} (feet {feet[a] - feet[b]:.0f} px lower) but is drawn behind")
+    return out
 
 
 def run(job_dir: Path, ws: Workspace, r: Result) -> None:
@@ -788,11 +999,31 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
             if t.id in owner:
                 faces.setdefault(owner[t.id], []).append(t.face.model_dump())
     rest = {pid: baselines(fs) for pid, fs in faces.items()}   # each person's resting face over the whole clip
+    sheets = {shot.id: load(ShotSheet, job_dir / "shots" / shot.id / "shot.json") for shot in clip.shots}
+
+    def act(shot, rise: float | None = None) -> Params:
+        return retarget_shot(tracks[shot.id], sheets[shot.id], cast, clip.work.width, clip.work.height, rest, load_scenery(job_dir / "shots" / shot.id),
+                             sound.voice(job_dir, shot.start, tracks[shot.id].frames), rise)
+
+    done = {shot.id: act(shot) for shot in clip.shots}
+    for shot in clip.shots:       # one place, one camera height: the shot in which people walk furthest toward the lens tells it
+        same = [p.floor for q, p in done.items() if p.floor and sheets[q].set_id == sheets[shot.id].set_id]
+        best = max(same, key=lambda f: f.deep, default=None)
+        mine = done[shot.id].floor
+        if mine and best and best.deep > ground.DEEP and mine.deep < best.deep / 2:
+            done[shot.id] = act(shot, best.rise)
     for shot in clip.shots:
         folder = job_dir / "shots" / shot.id
-        sheet = load(ShotSheet, folder / "shot.json")
-        params = retarget_shot(tracks[shot.id], sheet, cast,
-                               clip.work.width, clip.work.height, rest, load_scenery(folder), sound.voice(job_dir, shot.start, tracks[shot.id].frames))
+        sheet, params = sheets[shot.id], done[shot.id]
+        if params.floor:
+            stand = standing_on(params)
+            r.outputs[f"{shot.id} floor"] = {"horizon": params.floor.horizon, "rise": params.floor.rise, "feet": {p: [round(min(v)), round(max(v))] for p, v in stand.items()}}
+            edge = floor_edge(job_dir / sheet.background.svg)
+            for person, v in stand.items():
+                if edge is not None and min(v) < edge * params.camera.scale + params.camera.y - 6:
+                    r.warn(f"{shot.id}: {person} stands on the wall: feet at y {(min(v) - params.camera.y) / params.camera.scale:.0f}, the floor is drawn from {edge:.0f} down")
+            for problem in off_the_floor(params, sheet):
+                r.warn(f"{shot.id}: {problem}")
         atomic_write_json(folder / "params.json", params.model_dump())
         r.outputs[shot.id] = {p.person: sum(f is not None for f in p.frames) for p in params.people}
         r.outputs[f"{shot.id} beats"] = sound.beats(params, sheet)

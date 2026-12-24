@@ -1,6 +1,7 @@
 """Stage 3: who is who across shots, which toon character each person becomes, and the sheet the owner approves."""
 from __future__ import annotations
 
+import json
 import math
 import subprocess
 from pathlib import Path
@@ -105,8 +106,8 @@ def sheet_font(size: int):
     return ImageFont.truetype(str(ASSETS / "fonts" / "Sriracha-Regular.ttf"), size)
 
 
-def _portrait(ws: Workspace, cid: str) -> Path | None:
-    look = digest([file_sha(p) for p in TOON_RUNTIME])[:12]
+def _portrait(ws: Workspace, cid: str, outfit: dict | None = None) -> Path | None:
+    look = digest([*(file_sha(p) for p in TOON_RUNTIME), outfit])[:12]
     out = ws.tools / "cache" / "toon" / f"{cid}-{look}.png"   # a new look never reuses an old portrait
     if out.is_file():
         return out
@@ -114,29 +115,31 @@ def _portrait(ws: Workspace, cid: str) -> Path | None:
     if not ((modules / "sharp").is_dir() and machine.node(ws.tools).is_file()):
         return None
     out.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run([str(machine.node(ws.tools)), str(ASSETS / "toon" / "sheet.cjs"), str(modules), str(out), "--one", cid], capture_output=True, check=False)
+    subprocess.run([str(machine.node(ws.tools)), str(ASSETS / "toon" / "sheet.cjs"), str(modules), str(out), "--one", cid, json.dumps(outfit)], capture_output=True, check=False)
     return out if out.is_file() else None
 
 
-def _sheet(job_dir: Path, cast: Cast, images: dict) -> None:
+def draw_sheet(job_dir: Path, ws: Workspace, cast: Cast, outfits: dict[str, dict]) -> None:
+    """cast.png: each person of the clip beside their character, in the clothes of outfits.json."""
     from PIL import Image, ImageDraw
 
     font = sheet_font(24)
-    row, width = 220, 900
+    row, width = 340, 1100
     sheet = Image.new("RGB", (width, 20 + row * len(cast.people)), "white")
     draw = ImageDraw.Draw(sheet)
     for k, p in enumerate(cast.people):
         y = 10 + k * row
-        crop = Image.open(job_dir / p.crop).convert("RGB")
-        crop.thumbnail((200, 200))
+        whole = job_dir / "cast" / f"{p.id}-clothes.jpg"
+        crop = Image.open(whole if whole.is_file() else job_dir / p.crop).convert("RGB")
+        crop.thumbnail((320, 320))
         sheet.paste(crop, (10, y))
-        pic = images.get(p.character)
+        pic = _portrait(ws, p.character, outfits.get(p.id))
         if pic and pic.is_file():
             im = Image.open(pic).convert("RGBA")
-            im.thumbnail((200, 200))
-            sheet.paste(im, (230, y), im)
-        draw.text((450, y + 40), f"{p.id}  ·  {CHARACTER_NAMES[p.character]}", fill="black", font=font)
-        draw.text((450, y + 80), "shots: " + ", ".join(sorted(p.tracklets)), fill="black", font=font)
+            im.thumbnail((320, 320))
+            sheet.paste(im, (350, y), im)
+        draw.text((680, y + 90), f"{p.id}  ·  {CHARACTER_NAMES[p.character]}", fill="black", font=font)
+        draw.text((680, y + 130), "shots: " + ", ".join(sorted(p.tracklets)), fill="black", font=font)
     sheet.save(job_dir / "cast.png")
 
 
@@ -203,7 +206,9 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
                        "tracklets": tracklets, "crop": f"cast/{pid}.jpg"})
     cast = Cast.model_validate({"schema_version": 1, "people": people})
     atomic_write_json(job_dir / "cast.json", cast.model_dump())
-    _sheet(job_dir, cast, {p.character: _portrait(ws, p.character) for p in cast.people})
+    from clip2d import outfit
+
+    outfit.run(job_dir, ws, r)
     r.outputs.update(people={p.id: {"character": p.character, "shots": sorted(p.tracklets)} for p in cast.people},
                      sheet=str(job_dir / "cast.png"))
     r.info("show cast.png and the shot list to the owner, then run approve")

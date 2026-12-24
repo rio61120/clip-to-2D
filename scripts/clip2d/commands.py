@@ -136,6 +136,16 @@ def cast_cmd(args: argparse.Namespace) -> int:
     return r.emit(args.json)
 
 
+@command("dress", _job_arg)
+def dress_cmd(args: argparse.Namespace) -> int:
+    from clip2d import outfit
+
+    ws, r, d = _job(args, "dress")
+    if d:
+        outfit.run(d, ws, r)
+    return r.emit(args.json)
+
+
 @command("direct", _job_arg)
 def direct_cmd(args: argparse.Namespace) -> int:
     from clip2d import direct

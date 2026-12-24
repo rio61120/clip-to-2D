@@ -140,6 +140,104 @@ def _landmark(b: dict, key: str, foreign_wrists: list) -> list | None:
     return pt
 
 
+LEGS = ("hip_l", "hip_r", "kn_l", "kn_r", "an_l", "an_r")
+WHOLE_FACE = 0.30    # width of a face over the length of a torso
+HAND_NEAR = 0.05     # a hand the hand model saw this close to a wrist is that wrist's
+
+
+def _mid(a, b) -> list[float]:
+    return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+
+
+def _whole(tid: str, person: dict[int, dict], frames: list[dict], n: int, aspect: float) -> dict:
+    """One tracklet of someone measured from head to feet (closer.py). Their size comes from the whole body, evenly over
+    time: a face this small, or turned, is no measure."""
+    first, last = min(person), max(person)
+    long = lambda a, b: math.hypot(a[0] - b[0], (a[1] - b[1]) * aspect)  # noqa: E731
+    sizes = [None] * n
+    for i, q in person.items():
+        v, seen = q["points"], q["vis"]
+        by = [q["face"]["w"]] if q["face"] else []
+        if min(seen["hip_l"], seen["hip_r"]) > VIS_MIN and max(v["hip_l"][1], v["hip_r"][1]) < 0.98:
+            by.append(WHOLE_FACE * long(_mid(v["sh_l"], v["sh_r"]), _mid(v["hip_l"], v["hip_r"])))
+        sizes[i] = max(by, default=None)
+    known = [i for i in range(n) if sizes[i]]
+    width = [None] * n
+    for i in range(first, last + 1):      # bent over or turned, a body looks shorter than it is: the longer readings are right
+        near = sorted(sizes[j] for j in known if abs(j - i) <= 20) or sorted(sizes[j] for j in known)
+        width[i] = near[int(0.8 * (len(near) - 1))] if near else 0.1
+    face = [None] * n
+    wrists: dict[str, list] = {"l": [None] * n, "r": [None] * n}
+    for i, q in person.items():
+        v = q["points"]
+        ear, w = _mid(v["ear_l"], v["ear_r"]), width[i]
+        eyes = math.degrees(math.atan2((v["eye_l"][1] - v["eye_r"][1]) * aspect, v["eye_l"][0] - v["eye_r"][0]))
+        turn = 1.6 * (v["nose"][0] - ear[0]) / w
+        face[i] = {**{k: None for k in FACE_KEYS}, **(q["face"] or {}), "cx": (v["nose"][0] + ear[0]) / 2, "cy": (v["nose"][1] + ear[1]) / 2,
+                   "w": w, "h": 1.3 * w / aspect, "yaw": turn, "roll": eyes if abs(eyes) < 60 and abs(turn) < 0.8 else 0.0}
+        for s in "lr":
+            if q["vis"][f"wr_{s}"] < VIS_MIN or not (0 <= v[f"wr_{s}"][0] <= 1 and 0 <= v[f"wr_{s}"][1] <= 1):
+                continue
+            at, tip = v[f"wr_{s}"], v[f"ix_{s}"]
+            hand = min(frames[i]["hands"], key=lambda h: _dist(h["wrist"], at), default=None)
+            if hand and _dist(hand["wrist"], at) < HAND_NEAR:
+                wrists[s][i] = {**hand, "cx": hand["mid"][0], "cy": hand["mid"][1]}
+            else:
+                wrists[s][i] = {"cx": tip[0], "cy": tip[1], "wrist": at, "mid": tip, "curl": None, "palm_up": None, "size": None}
+    # which arm is on screen-left: by the shoulders, or for someone side-on by where the hands are
+    vote = sum((v["sh_r"][0] - v["sh_l"][0]) * 2 + (v["el_r"][0] - v["el_l"][0]) + (v["wr_r"][0] - v["wr_l"][0]) for v in (q["points"] for q in person.values()))
+    sides = {"left": "r", "right": "l"} if vote < 0 else {"left": "l", "right": "r"}
+    middle = lambda v: sorted(v)[len(v) // 2]  # noqa: E731
+    turn = middle([f["yaw"] for f in face if f])
+    if abs(turn) > 0.3 and middle([abs(q["points"]["sh_l"][0] - q["points"]["sh_r"][0]) / width[i] for i, q in person.items()]) < 0.9:
+        # side-on, both shoulders in one place: the arm that reaches out is the one on the side they face
+        out = {s: sum((w["cx"] - f["cx"]) * (1 if turn > 0 else -1) for w, f in zip(wrists[s], face) if w and f) for s in "lr"}
+        front = max("lr", key=out.get)
+        sides = {("right" if turn > 0 else "left"): front, ("left" if turn > 0 else "right"): "r" if front == "l" else "l"}
+    present = [f is not None for f in face]
+    series, state = {}, None
+    for key in FACE_KEYS:
+        series[key], state = _fill([f.get(key) if f else None for f in face], present, first, last)
+    state = ["body" if person.get(i) and not person[i]["face"] else s for i, s in enumerate(state)]
+    hands = {}
+    for side, s in sides.items():
+        obs, seen = wrists[s], [o is not None for o in wrists[s]]
+        if sum(seen) < MIN_HAND:
+            hands[side] = None
+            continue
+        a, b = seen.index(True), n - 1 - seen[::-1].index(True)
+        if a - first <= MAX_GAP:           # there from the start, found a moment later; the same at the end
+            obs[first:a], seen[first:a] = [obs[a]] * (a - first), [True] * (a - first)
+            a = first
+        if last - b <= MAX_GAP:
+            obs[b + 1:last + 1], seen[b + 1:last + 1] = [obs[b]] * (last - b), [True] * (last - b)
+            b = last
+        out = {}
+        for key in ("cx", "cy", "curl", "size"):
+            out[key], hstate = _fill([o[key] if o else None for o in obs], seen, a, b)
+        for key, axis in (("dx", 0), ("dy", 1)):
+            out[key], _ = _fill([o["mid"][axis] - o["wrist"][axis] if o else None for o in obs], seen, a, b)
+        out["palm_up"], _ = _fill([o["palm_up"] if o else None for o in obs], seen, a, b, numeric=False)
+        hands[side] = {**out, "state": hstate}
+    sure = lambda q, k: q["points"][k] if q["vis"][k] >= VIS_MIN and (k not in LEGS or q["points"][k][1] <= 1) else None  # noqa: E731
+    body = {k: [sure(person[i], k) if i in person else None for i in range(n)] for k in (*BODY_KEYS, *LEGS)}
+    if sides["left"] == "l":              # `l` is the arm on screen-right everywhere else
+        body = {(k[:-1] + {"l": "r", "r": "l"}[k[-1]] if k != "nose" else k): v for k, v in body.items()}
+    body["state"] = ["measured" if i in person else "missing" for i in range(n)]
+    share = lambda k: round(sum(k) / n, 3)  # noqa: E731
+    return {"id": tid, "first": first, "last": last, "face": {**series, "state": state}, "hands": hands, "body": body,
+            "coverage": {"face": share(present), "hands": share([bool(wrists["l"][i] or wrists["r"][i]) for i in range(n)]), "body": share(present)}}
+
+
+def whole_track(shot: str, frames: list[dict], people: list[dict[int, dict]], aspect: float, max_people: int = 4, stats: dict | None = None) -> Track:
+    n = len(frames)
+    ranked = sorted(people, key=len, reverse=True)
+    if stats is not None:
+        stats["dropped"] = max(0, len(ranked) - max_people)
+    kept = sorted(ranked[:max_people], key=min)
+    return Track.model_validate({"schema_version": 1, "shot": shot, "frames": n, "people": [_whole(f"T{k}", p, frames, n, aspect) for k, p in enumerate(kept, 1)]})
+
+
 def build_track(shot: str, frames: list[dict[str, list[dict[str, Any]]]], max_people: int = 4, max_jump: float = 0.12,
                 stats: dict | None = None) -> Track:
     n = len(frames)
@@ -169,7 +267,7 @@ def build_track(shot: str, frames: list[dict[str, list[dict[str, Any]]]], max_pe
                 if _dist(best["nose"], pos) < p.reach(i, max_jump):
                     last = p.face[p.seen[-1]]
                     ears = best.get("ear_l"), best.get("ear_r")
-                    w = 1.6 * _dist(*ears) if all(ears) else last["w"]
+                    w = max(1.6 * _dist(*ears), last["w"]) if all(ears) else last["w"]     # ears close together: turned, not far away
                     p.face[i] = {**{k: None for k in FACE_KEYS}, "cx": best["nose"][0], "cy": best["nose"][1], "w": w,
                                  "h": w * last["h"] / max(1e-6, last["w"])}
                     p.kind[i], p.body[i] = "body", best

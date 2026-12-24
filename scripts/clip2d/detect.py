@@ -7,6 +7,7 @@ formulas, which were checked on a real handheld clip.
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -152,8 +153,8 @@ class MediaPipeDetector:
         return {"faces": faces, "hands": hands, "bodies": bodies}
 
 
-def run_shot(work: Path, shot: ShotRef, detector: Detector) -> list[FrameDetections]:
-    """Stream exactly frames shot.start..shot.end-1 of the 30 fps work copy, one frame in memory at a time."""
+def frames_of(work: Path, shot: ShotRef) -> Iterator[np.ndarray]:
+    """Exactly frames shot.start..shot.end-1 of the 30 fps work copy, one after the other."""
     import subprocess
 
     p = probe(work)
@@ -163,15 +164,17 @@ def run_shot(work: Path, shot: ShotRef, detector: Detector) -> list[FrameDetecti
     proc = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{seek:.6f}", "-i", str(work),
                              "-frames:v", str(shot.end - shot.start), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    detector.reset()
-    out = []
     try:
-        for k in range(shot.end - shot.start):
+        for _ in range(shot.end - shot.start):
             buf = proc.stdout.read(size)
             if len(buf) < size:
                 break
-            out.append(detector(np.frombuffer(buf, np.uint8).reshape(h, w, 3), round((shot.start + k) * 1000 / 30)))
+            yield np.frombuffer(buf, np.uint8).reshape(h, w, 3)
     finally:
         proc.stdout.close()
         proc.wait()
-    return out
+
+
+def run_shot(work: Path, shot: ShotRef, detector: Detector) -> list[FrameDetections]:
+    detector.reset()
+    return [detector(rgb, round((shot.start + k) * 1000 / 30)) for k, rgb in enumerate(frames_of(work, shot))]
