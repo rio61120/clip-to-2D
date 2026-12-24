@@ -30,6 +30,8 @@ def problems(props: list[Prop], cords: list[Cord], people: set[str], frames: int
             out.append(f"cord {c.name}: round one neck at a time")
     for p in props:
         for h in p.hold:
+            if h.grip == "wrap" and h.wide is None:
+                out.append(f"prop {p.name}: grip wrap closes round it: give `wide`, how wide it is where it is held, in its own drawing's units")
             if h.person not in people:
                 out.append(f"prop {p.name}: held by {h.person}, who is not in the shot")
             if not h.start <= h.end < frames:

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Literal, TypeVar
+from typing import Literal, TypeVar, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -81,11 +81,15 @@ class FaceSeries(Strict):
     state: list[State]
 
 
+Sign = Literal["fist", "open", "relaxed", "point", "peace", "ok", "thumbs_up", "thumbs_down"]
+
+
 class HandSeries(Strict):
     cx: list[Num]; cy: list[Num]; curl: list[Num]; palm_up: list[bool | None]
     dx: list[Num] | None = None   # wrist -> knuckles, same units as cx, cy; older tracks lack it
     dy: list[Num] | None = None
     size: list[Num] | None = None  # of the palm, against the work frame's width
+    sign: list[Sign | None] | None = None  # what the fingers do (detect.hand_sign); None: in between, or not seen
     state: list[State]
 
 
@@ -249,6 +253,8 @@ class Hold(Strict):
     hand: Literal["left", "right", "both"] = "both"      # screen sides; both: half way between them
     start: int = Field(ge=0)
     end: int
+    grip: Literal["fist", "wrap", "pinch", "carry", "offer"] = "fist"    # how the hand is round it
+    wide: float | None = Field(default=None, gt=0)      # wrap: how wide the thing is where it is held, in its own drawing's units
 
 
 class PropKey(Strict):
@@ -326,7 +332,7 @@ class Override(Strict):
     end: int
     field: Literal["face", "mouth", "view", "hidden", "extend", "lean", "still", "arms_down", "stand", "move", "size", "shift", "hands", "nod", "hand_left", "hand_right", "run", "floor", "feet"]
     # extend: "start" | "end" | "both"; lean: degrees; still: "hold" | "mumble" | "clip" | "nod" | "hands" | "whisper" (what moves); arms_down: "left" | "right" | "both" (screen sides) | "none" (the drawn pose)
-    # size: how much larger than measured (someone seen whole: than a grown-up on that spot of the floor); shift: "dx dy" canvas px; hands: the shape of both hands; nod: 0..1, looking down
+    # size: how much larger than measured (someone seen whole: than a grown-up on that spot of the floor); shift: "dx dy" canvas px; hands: the shape of both hands, or "left right" (screen sides; auto = as measured); nod: 0..1, looking down
     # floor: "dx dy" canvas px, someone seen whole stands or lies elsewhere on the floor, and is as large as one is there
     # run: "dx dy", from how far away (canvas px) someone seen whole comes running, arrived on frame `end`; "0 0": along their own way in the clip
     # hand_left, hand_right: "x y" canvas px, where the hand on that screen side is
@@ -438,10 +444,17 @@ class ShotSheet(Strict):
 
 # ---------- shots/Sxx/params.json ----------
 
+# every hand the pipeline can draw (rig.js HANDS; toon.js HAND and THUMB translate). wrap: fingers and thumb round a thing, the palm behind it
+HandShape = Literal["fist", "open", "offer", "relaxed", "point", "peace", "ok", "thumbs_up", "thumbs_down", "stop", "wave", "crossed", "grab",
+                    "pinch", "wrap", "carry"]
+HAND_SHAPES = get_args(HandShape)
+
+
 class Arm(Strict):
     tx: float
     ty: float
-    hand: Literal["fist", "open", "offer", "relaxed"]
+    hand: HandShape
+    wide: float | None = None    # wrap: the width of what it holds, in the hand's own units
     stretch: float = 1.0
     angle: float | None = None   # where the hand points, degrees in the rig frame: 0 down, + toward screen-right
     turn: float = 1.0            # 0..1 how far the hand has turned to that angle, while the arm arrives or leaves
@@ -639,6 +652,7 @@ class Review(Strict):
     audio_peak: float | None = None
     final_sha: str = ""          # finish exports only the video that was reviewed
     illustration_shots: list[str]
+    sight: list[str] = []        # faces hidden or outside the picture, people of the wrong size (sight.py)
 
 
 SCHEMAS: dict[str, tuple[type[BaseModel], str]] = {

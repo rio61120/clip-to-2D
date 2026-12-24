@@ -83,6 +83,10 @@
      445.2,
      843.1
     ],
+    "grip_right": [
+     445.2,
+     843.1
+    ],
     "hip_right": [
      502,
      924
@@ -116,6 +120,10 @@
      793.2
     ],
     "hand_left": [
+     754.8,
+     843.1
+    ],
+    "grip_left": [
      754.8,
      843.1
     ],
@@ -491,6 +499,10 @@
      491.8,
      833.2
     ],
+    "grip_right": [
+     491.8,
+     833.2
+    ],
     "hip_right": [
      498,
      924
@@ -524,6 +536,10 @@
      785.9
     ],
     "hand_left": [
+     815.9,
+     835.5
+    ],
+    "grip_left": [
      815.9,
      835.5
     ],
@@ -898,6 +914,10 @@
      630.3,
      840.2
     ],
+    "grip_right": [
+     630.3,
+     840.2
+    ],
     "hip_right": [
      588,
      924
@@ -931,6 +951,10 @@
      785.3
     ],
     "hand_left": [
+     709,
+     831
+    ],
+    "grip_left": [
      709,
      831
     ],
@@ -1265,6 +1289,10 @@
      770,
      838.6
     ],
+    "grip_right": [
+     770,
+     838.6
+    ],
     "hip_right": [
      702,
      924
@@ -1298,6 +1326,10 @@
      787.2
     ],
     "hand_left": [
+     447.2,
+     837.1
+    ],
+    "grip_left": [
      447.2,
      837.1
     ],
@@ -1591,6 +1623,10 @@
      754.8,
      843.1
     ],
+    "grip_right": [
+     754.8,
+     843.1
+    ],
     "hip_right": [
      698,
      924
@@ -1624,6 +1660,10 @@
      793.2
     ],
     "hand_left": [
+     445.2,
+     843.1
+    ],
+    "grip_left": [
      445.2,
      843.1
     ],
@@ -3166,7 +3206,8 @@
    "ok": "hands/right/ok.svg",
    "crossed": "hands/right/crossed.svg",
    "thumbs_up_high": "hands/right/thumbs_up_high.svg",
-   "offer": "hands/right/offer.svg"
+   "offer": "hands/right/offer.svg",
+   "wrap": "hands/right/wrap.svg"
   },
   "left": {
    "relaxed": "hands/left/relaxed.svg",
@@ -3185,7 +3226,8 @@
    "ok": "hands/left/ok.svg",
    "crossed": "hands/left/crossed.svg",
    "thumbs_up_high": "hands/left/thumbs_up_high.svg",
-   "offer": "hands/left/offer.svg"
+   "offer": "hands/left/offer.svg",
+   "wrap": "hands/left/wrap.svg"
   }
  },
  "feet": {
@@ -3643,5 +3685,5 @@
    "plant feet with legs.{x,lift,pitch}; angles only for airborne or seated legs"
   ]
  },
- "files": 495
+ "files": 497
 }

@@ -44,4 +44,6 @@ Then look at `previews/model_sheet.png` next to the drawing and watch `previews/
 - A folded arm (over 95°) draws the forearm again over its own sleeve.
 - Left and right are the character's own sides. `front34` and `side` face screen-right; `facing: -1` mirrors.
 
-Pipeline faces: neutral, happy, laugh (eyes squeezed shut), roll, doubt, panic, angry, cry, sing, sleepy, startle, gasp (short of breath, moves with the clock); mouths a e i o u; blink; `live` moves the neutral face by degrees (eyes, brows, lids, closed mouth), which is what someone who follows the clip gets. The engine has more (20 expressions, 17 eye states, 22 mouths, 17 hands): `rig.render(id, pose)`, examples in each character's README.
+Pipeline hands: fist, open, offer, relaxed, point, peace, ok, thumbs_up, thumbs_down, stop, wave, crossed, grab; round a thing: wrap (palm behind it, fingers in front, on a layer of their own), pinch, carry. The place in the hand where the thing sits is `grip_left` / `grip_right` of `joints()`.
+
+Pipeline faces: neutral, happy, laugh (eyes squeezed shut), roll, doubt, panic, angry, cry, sing, sleepy, startle, gasp (short of breath, moves with the clock); mouths a e i o u; blink; `live` moves the neutral face by degrees (eyes, brows, lids, closed mouth), which is what someone who follows the clip gets. The engine has more (20 expressions, 17 eye states, 22 mouths, 18 hands): `rig.render(id, pose)`, examples in each character's README.

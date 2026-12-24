@@ -218,6 +218,7 @@ def _whole(tid: str, person: dict[int, dict], frames: list[dict], n: int, aspect
         for key, axis in (("dx", 0), ("dy", 1)):
             out[key], _ = _fill([o["mid"][axis] - o["wrist"][axis] if o else None for o in obs], seen, a, b)
         out["palm_up"], _ = _fill([o["palm_up"] if o else None for o in obs], seen, a, b, numeric=False)
+        out["sign"], _ = _fill([o.get("sign") if o else None for o in obs], seen, a, b, numeric=False)
         hands[side] = {**out, "state": hstate}
     sure = lambda q, k: q["points"][k] if q["vis"][k] >= VIS_MIN and (k not in LEGS or q["points"][k][1] <= 1) else None  # noqa: E731
     body = {k: [sure(person[i], k) if i in person else None for i in range(n)] for k in (*BODY_KEYS, *LEGS)}
@@ -338,6 +339,7 @@ def build_track(shot: str, frames: list[dict[str, list[dict[str, Any]]]], max_pe
             if any(o and o.get("size") for o in obs):
                 series["size"], _ = _fill([o.get("size") if o else None for o in obs], seen, a, b)
             series["palm_up"], _ = _fill([o["palm_up"] if o else None for o in obs], seen, a, b, numeric=False)
+            series["sign"], _ = _fill([o.get("sign") if o else None for o in obs], seen, a, b, numeric=False)
             hands[side] = {**series, "state": hstate}
         has_body = [b is not None for b in p.body]
         body = None

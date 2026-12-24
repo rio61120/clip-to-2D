@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from clip2d import props, sound
 from clip2d.jsonio import atomic_write_json
 from clip2d.result import Result
-from clip2d.schemas import Cast, Clip, Contact, ShotSheet, Track, load
+from clip2d.schemas import HAND_SHAPES, Cast, Clip, Contact, ShotSheet, Track, load
 
 MIN_CONTACT_FRAMES = 4
 
@@ -249,9 +249,9 @@ def _numbers(count: int, lo: float, hi: float):
     return ok
 
 
-WHOLE = {"hand_left": _numbers(2, -360, 1640), "hand_right": _numbers(2, -360, 1640), "size": _numbers(1, 0.4, 2.5), "shift": _numbers(2, -720, 720), "nod": _numbers(1, 0, 1), "run": _numbers(2, -720, 720), "floor": _numbers(2, -720, 720), "hands": lambda v: v in ("fist", "open", "offer", "relaxed"), "mouth": lambda v: v in ("auto", "a", "e", "i", "o", "u", "sing"),
+WHOLE = {"hand_left": _numbers(2, -360, 1640), "hand_right": _numbers(2, -360, 1640), "size": _numbers(1, 0.4, 2.5), "shift": _numbers(2, -720, 720), "nod": _numbers(1, 0, 1), "run": _numbers(2, -720, 720), "floor": _numbers(2, -720, 720), "hands": lambda v: 1 <= len(v.split()) <= 2 and set(v.split()) <= {*HAND_SHAPES, "auto"} - {"wrap"}, "mouth": lambda v: v in ("auto", "a", "e", "i", "o", "u", "sing"),
          "feet": _numbers(4, -200, 200)}
-WHOLE_SAYS = {"hand_left": "'x y' in canvas pixels", "hand_right": "'x y' in canvas pixels", "size": "a factor from 0.4 to 2.5", "shift": "'dx dy' in canvas pixels", "nod": "a number from 0 to 1", "run": "'dx dy' in canvas pixels", "floor": "'dx dy' in canvas pixels", "hands": "fist, open, offer or relaxed", "mouth": "auto, a, e, i, o, u or sing", "feet": "'dx up dx up' in rig units, screen-left foot first"}
+WHOLE_SAYS = {"hand_left": "'x y' in canvas pixels", "hand_right": "'x y' in canvas pixels", "size": "a factor from 0.4 to 2.5", "shift": "'dx dy' in canvas pixels", "nod": "a number from 0 to 1", "run": "'dx dy' in canvas pixels", "floor": "'dx dy' in canvas pixels", "hands": "one of " + ", ".join(s for s in HAND_SHAPES if s != "wrap") + " for both hands, or two for the screen-left and the right one (auto = as measured)", "mouth": "auto, a, e, i, o, u or sing", "feet": "'dx up dx up' in rig units, screen-left foot first"}
 
 
 def validate(job_dir: Path, r: Result) -> None:

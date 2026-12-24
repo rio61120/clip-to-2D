@@ -26,7 +26,8 @@
   const I = [1, 0, 0, 1, 0, 0]
   const WRIST = 65   // degrees a hand bends against its forearm
   /** The bend for a wanted angle: up to WRIST; an angle further round eases back to straight, so that it never flips over. */
-  const wristFor = (d) => { d = ((d + 180) % 360 + 360) % 360 - 180; return Math.abs(d) <= WRIST ? d : Math.sign(d) * WRIST * (180 - Math.abs(d)) / (180 - WRIST) }
+  const wrap180 = (d) => ((d + 180) % 360 + 360) % 360 - 180
+  const wristFor = (d) => { d = wrap180(d); return Math.abs(d) <= WRIST ? d : Math.sign(d) * WRIST * (180 - Math.abs(d)) / (180 - WRIST) }
   const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
     m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]]
   const T = (x, y) => [1, 0, 0, 1, x, y]
@@ -115,13 +116,13 @@
     open_palm: { palm: PALM, m: [[[[-20, 40], [-40, 64], [-50, 84]], 19], [[[-9, 48], [-17, 80], [-22, 102]], 20], [[[8, 48], [10, 82], [11, 108]], 20], [[[21, 42], [33, 72], [40, 92]], 20], [[[16, 16], [42, 26], [62, 40]], 21]], l: ['M-14 40C-4 50 10 48 18 34'] },
     fist: { palm: 'M-20 -6C-28 6 -36 24 -34 42C-32 62 -16 70 2 70C20 70 34 62 34 42C34 26 26 8 20 -6Z', l: ['M-19 70C-21 60 -20 50 -16 42', 'M0 71C-2 61 -1 51 2 44', 'M19 67C17 58 18 50 21 44'], o: [[[[22, 12], [33, 24], [28, 42]], 19]], pad: [17, 20, 9] },
     point: { palm: PALM, m: [[[[14, 44], [19, 80], [24, 116]], 23], [[[20, 14], [44, 26], [56, 46]], 21]], o: [[[[-21, 58], [-21, 34]], 18], [[[-3, 60], [-3, 33]], 18]] },
-    thumbs_up: { palm: 'M-20 -6C-28 6 -34 22 -33 40C-32 60 -14 68 4 68C22 68 34 58 34 40C34 24 26 8 20 -6Z', m: [[[[14, 14], [40, 12], [68, 6]], 24]], o: [[[[-12, 23], [25, 24]], 17], [[[-12, 40], [28, 40]], 17], [[[-12, 56], [23, 55]], 15]] },
+    thumbs_up: { palm: 'M-20 -6C-28 6 -34 22 -33 40C-32 60 -14 68 4 68C22 68 34 58 34 40C34 24 26 8 20 -6Z', m: [[[[14, 24], [44, 26], [80, 20]], 24]], o: [[[[-12, 23], [25, 24]], 17], [[[-12, 40], [28, 40]], 17], [[[-12, 56], [23, 55]], 15]] },
     peace: { palm: PALM, m: [[[[-4, 46], [-14, 82], [-20, 112]], 21], [[[14, 46], [25, 80], [35, 108]], 21]], o: [[[[-22, 58], [-22, 36]], 18], [[[20, 14], [24, 32], [-8, 38]], 18]], pad: [13, 21, 9] },
     wave: { palm: PALM, m: [[[[-20, 40], [-36, 68], [-38, 90]], 19], [[[-9, 48], [-14, 82], [-10, 106]], 20], [[[8, 48], [12, 82], [20, 106]], 20], [[[21, 42], [34, 70], [46, 86]], 20], [[[16, 16], [44, 22], [62, 30]], 21]], l: ['M-14 40C-4 50 10 48 18 34'] },
-    grab: { palm: PALM, m: [[[[-20, 42], [-34, 66], [-22, 86]], 20], [[[-6, 48], [-14, 80], [2, 98]], 21], [[[10, 48], [12, 78], [28, 90]], 21], [[[20, 14], [50, 26], [54, 54]], 22]], l: [] },
+    grab: { palm: PALM, m: [[[[-20, 40], [-42, 60], [-42, 84]], 19], [[[-8, 48], [-19, 82], [-12, 104]], 20], [[[8, 48], [13, 84], [23, 102]], 20], [[[21, 42], [40, 68], [51, 78]], 19], [[[18, 14], [52, 18], [66, 42]], 21]], l: ['M-14 40C-4 50 10 48 18 34'] },
     hold_small: { palm: PALM, m: [[[[12, 46], [22, 66], [40, 72]], 21], [[[20, 14], [42, 28], [46, 54]], 21]], o: [[[[-22, 58], [-22, 36]], 18], [[[-4, 60], [-4, 36]], 18]] },
-    hold_large: { palm: PALM, m: [[[[-20, 42], [-22, 70], [-8, 90]], 20], [[[-5, 48], [-3, 80], [14, 98]], 21], [[[11, 46], [20, 76], [38, 88]], 21], [[[18, 14], [48, 16], [72, 28]], 22]], l: [] },
-    pinch: { palm: PALM, m: [[[[14, 46], [34, 70], [48, 72]], 20], [[[20, 14], [48, 34], [50, 66]], 20], [[[-4, 48], [6, 78], [22, 92]], 20], [[[-19, 44], [-16, 74], [-4, 90]], 19]], l: ['M6 60C9 68 14 74 20 80', 'M-12 58C-11 68 -8 76 -3 82'] },
+    hold_large: { palm: PALM, m: [[[[-20, 42], [-26, 68], [-18, 88]], 20], [[[-7, 48], [-9, 80], [0, 102]], 20], [[[8, 48], [10, 82], [20, 104]], 20], [[[21, 42], [28, 72], [38, 92]], 20], [[[16, 14], [48, 14], [70, 28]], 22]], l: ['M-14 58C-17 70 -14 82 -9 92', 'M1 62C0 76 4 90 11 99', 'M16 60C17 72 22 84 29 93'] },
+    pinch: { palm: PALM, m: [[[[14, 44], [30, 76], [18, 102]], 20], [[[18, 14], [52, 40], [30, 98]], 20]], o: [[[[-22, 58], [-22, 36]], 18], [[[-4, 61], [-4, 36]], 18]], at: [22, 104] },
     stop: { palm: PALM, m: [[[[-20, 44], [-23, 72], [-24, 92]], 19], [[[-7, 48], [-8, 82], [-8, 106]], 20], [[[8, 48], [9, 84], [10, 110]], 20], [[[22, 44], [25, 76], [27, 98]], 19], [[[18, 14], [42, 24], [52, 44]], 21]], l: ['M-15 64C-16 74 -16 82 -16 90', 'M1 66C1 78 1 88 1 98', 'M16 64C17 76 18 84 19 92', 'M-14 40C-4 50 10 48 18 34'] },
     ok: { palm: PALM, m: [[[[-19, 42], [-32, 72], [-40, 92]], 19], [[[-6, 48], [-11, 82], [-14, 106]], 20], [[[8, 48], [14, 80], [20, 102]], 20]], ring: [[[20, 40], [42, 56], [58, 42], [48, 22], [20, 14]], 18] },
     crossed: { palm: PALM, m: [[[[12, 46], [6, 82], [-6, 112]], 21], [[[-4, 46], [6, 80], [20, 112]], 21]], o: [[[[-22, 58], [-22, 36]], 18], [[[20, 14], [24, 32], [-8, 38]], 18]], pad: [13, 21, 9], top: 1 },
@@ -131,11 +132,18 @@
   // flat hand carrying nothing, seen from its edge: 'what can you do'
   HANDS.offer = { palm: PALM, m: [[[[-19, 42], [-20, 70], [-16, 92]], 19], [[[-6, 48], [-5, 84], [0, 110]], 20], [[[9, 46], [10, 86], [14, 116]], 20], [[[18, 16], [42, 18], [54, 38]], 22]], l: ['M-10 62C-11 76 -9 88 -6 98', 'M6 60C5 78 6 92 9 104', 'M10 40C16 34 18 28 18 22'] }
   HANDS.thumbs_down = { ...HANDS.thumbs_up, flip: true }
-  const HAND_IDS = ['relaxed', 'open_palm', 'fist', 'point', 'thumbs_up', 'thumbs_down', 'peace', 'wave', 'grab', 'hold_small', 'hold_large', 'pinch', 'stop', 'ok', 'crossed', 'thumbs_up_high', 'offer']
+  /** Round a thing `wide` across (hand units): the palm lies behind it; the fingertips and the thumb come round its edges, on a layer in front of it. */
+  const wrap = (wide) => {
+    const h = clamp(wide, 34, 110) / 2, e = f1(h + 4)
+    return { palm: `M-20 -6C-26 8 -${e} 12 -${e} 34L-${e} 92C-${f1(h)} 106 ${f1(h - 14)} 98 ${f1(h)} 62C${f1(h + 8)} 42 ${f1(h + 4)} 14 20 -6Z`,
+      front: [...[92, 74, 56, 38].map((y) => [[[-h - 4, y], [-h + 8, y - 1], [-h + 16, y + 1]], 19]), [[[15, 6], [h + 11, 36], [h - 9, 68]], 21, 1]], at: [0, 62] }   // the 1: the thumb grows out of the palm
+  }
+  HANDS.wrap = wrap(60)
+  const HAND_IDS = ['relaxed', 'open_palm', 'fist', 'point', 'thumbs_up', 'thumbs_down', 'peace', 'wave', 'grab', 'hold_small', 'hold_large', 'pinch', 'stop', 'ok', 'crossed', 'thumbs_up_high', 'offer', 'wrap']
 
   /** ink = silhouette pass, fill = colour pass; both in wrist space of a RIGHT hand. */
-  function hand(kind, c) {
-    const h = HANDS[kind]
+  function hand(kind, c, wide) {
+    const h = kind === 'wrap' && wide ? wrap(wide) : HANDS[kind]
     if (!h) throw new Error(`ToonRig: unknown hand "${kind}"`)
     const k = c.hand, ink = c.ink / k, thin = c.line / k, fw = c.finger || 1, skin = c.colors.skin, INK = c.colors.ink
     const tubes = [...(h.m || []), ...(h.o || []), ...(h.ring ? [h.ring] : [])]
@@ -154,7 +162,8 @@
     if (h.ring) fill += line(through(h.ring[0]), skin, h.ring[1] * fw)
     fill += (h.l || []).map((d) => line(d, INK, thin)).join('')
     fill += (h.o || []).map(over).join('')
-    return { ink: inkSvg, fill, flip: !!h.flip }
+    const front = (h.front || []).map(([p, w, grown]) => line(through(grown ? off(p) : p), INK, w * fw + 2 * thin) + line(through(p), skin, w * fw)).join('')
+    return { ink: inkSvg, fill, flip: !!h.flip, front }
   }
 
   // ---------- eyes ----------
@@ -390,9 +399,15 @@
         u = s.u; f = s.f; k = s.k; kf = s.kf
         if (a.handAngle !== undefined) wrist = wristFor(a.handAngle - u - f) * (a.turn === undefined ? 1 : a.turn)   // hand keeps this angle relative to the chest, as far as a wrist bends
       }
+      let kind = a.hand, turned = a.flip
+      if (a.thumb !== undefined) {   // a thumb that has to point that way: of the drawings that can, the one that bends the wrist least
+        const sgn = side === 'right' ? 1 : -1, bent = (h) => Math.abs(wrap180(h - u - f))
+        const ways = [['thumbs_up', false, a.thumb - 90 * sgn], ['thumbs_up', true, a.thumb + 90 * sgn], ['thumbs_up_high', false, a.thumb]].sort((x, y) => bent(x[2]) - bent(y[2]))
+        ;[kind, turned] = ways[0]; wrist = wristFor(ways[0][2] - u - f) * (a.turn === undefined ? 1 : a.turn)
+      }
       const up = chain(M, R(-u)), fo = chain(up, T(0, L.upper * k), R(-f)), ha = chain(fo, T(0, L.fore * kf), R(-wrist))
       bones['upper_arm_' + side] = up; bones['forearm_' + side] = fo; bones['hand_' + side] = ha
-      info['arm_' + side] = { k, kf, u, f, wrist, hand: a.hand, flip: a.flip, grow: a.grow || 1 }
+      info['arm_' + side] = { k, kf, u, f, wrist, hand: kind, flip: turned, grow: a.grow || 1, wide: a.wide }
     }
     for (const side of ['right', 'left']) {
       const g = { ...((p.legs || {})[side]) }, hip = j['hip_' + side], rest = v.feet[side]
@@ -448,7 +463,7 @@
     const L = c.limb, skin = c.colors.skin, INK = c.colors.ink, k = info.k, out = {}, bare = c.sleeve.bare
     const [a, b, w0] = L.armW, w = w0 * (1 + 0.6 * (info.grow - 1)), up = tube(f1(L.upper * k), bare ? a : min(a, c.sleeve.r - c.ink - 4), b, L.armMid && L.armMid[0]), fo = tube(f1(L.fore * info.kf), b, w, L.armMid && L.armMid[1])
     const sw = `stroke="${INK}" stroke-width="${f1(2 * c.ink)}"`
-    const h = hand(info.hand, c), sgn = (side === 'right' ? 1 : -1) * (info.flip ? -1 : 1) * (h.flip ? -1 : 1)
+    const h = hand(info.hand, c, info.wide), sgn = (side === 'right' ? 1 : -1) * (info.flip ? -1 : 1) * (h.flip ? -1 : 1)
     const hm = chain(B['hand_' + side], S(sgn * c.hand * info.grow, c.hand * info.grow))
     // a long sleeve goes on down the forearm: a second cuff, joined at the elbow by a full circle
     const lowQ = c.sleeveLow && { ...c.sleeveLow, hw: c.sleeveLow.hw + w - w0, len: c.sleeveLow.len * info.kf }, low = lowQ && cuff(lowQ)
@@ -463,6 +478,7 @@
       out.fore += `<g ${tf(FO)}>${path(band, INK, `stroke="${INK}" stroke-width="${f1(c.ink)}"`)}${path(band, c.wrist.colour)}${path(oval(q * 0.55, t * 1.05, 0, y0 + 3), c.wrist.face, `stroke="${INK}" stroke-width="${f1(c.line * 0.7)}"`)}</g>`
     }
     out.hand = `<g ${tf(hm)}>${h.fill}</g>`
+    out.round = h.front && `<g ${tf(hm)}>${h.front}</g>`   // fingers in front of the thing they hold
     out.opening = `<g ${tf(low ? FO : U)}>${path((low || sl).opening, INK, sw)}</g>`
     out.sleeveInk = `<g ${tf(U)}>${path(sl.inkOf(c.ink), INK)}${far ? path(circle(c.sleeve.r + c.ink), INK) : ''}${low ? `<g ${elbow}>${path(circle(c.sleeveLow.r + c.ink), INK)}</g>` : ''}</g>`
     const sleeveOf = (q) => `<g ${tf(U)}>${cloth(c, 'shirt', q, px)}`
@@ -708,7 +724,7 @@
     // face_only: the head without its neck, for in front of something tied round that neck
     // over: arms that belong in front of someone else; head: the head again (with a hand held to it), for in front of such an arm
     const other = (q) => (q ? worn + q : '')
-    return { body, over: other(A('over').map(drawArm).join('')), head: worn + HM + A('top').map(drawArm).join(''),
+    return { body, over: other(A('over').map(drawArm).join('') + ['right', 'left'].map((s) => arm[s].round || '').join('')), head: worn + HM + A('top').map(drawArm).join(''),
       face_only: worn + g('head', head.back + inkG('head', head.ink_face) + head.face), sol, face }
   }
 
@@ -724,7 +740,10 @@
     for (const s of ['right', 'left']) {
       const k = info['arm_' + s].k, q = info['leg_' + s].k
       out['shoulder_' + s] = at(B['upper_arm_' + s], [0, 0]); out['elbow_' + s] = at(B['upper_arm_' + s], [0, L.upper * k]); out['wrist_' + s] = at(B['hand_' + s], [0, 0])
-      out['hand_' + s] = at(B['hand_' + s], [0, 50 * c.hand]); out['hip_' + s] = at(B['thigh_' + s], [0, 0]); out['knee_' + s] = at(B['thigh_' + s], [0, L.thigh * q])
+      out['hand_' + s] = at(B['hand_' + s], [0, 50 * c.hand]);
+      const h = info['arm_' + s], shape = HANDS[h.hand] || {}, [gx, gy] = shape.at || [0, 50]      // where a thing in this hand is
+      out['grip_' + s] = at(B['hand_' + s], [gx * (s === 'right' ? 1 : -1) * (h.flip ? -1 : 1) * (shape.flip ? -1 : 1) * c.hand * h.grow, gy * c.hand * (shape.at ? h.grow : 1)])
+      out['hip_' + s] = at(B['thigh_' + s], [0, 0]); out['knee_' + s] = at(B['thigh_' + s], [0, L.thigh * q])
       out['ankle_' + s] = at(B['foot_' + s], [0, 0]); out['heel_' + s] = at(B['foot_' + s], c.foot.contact[0]); out['ball_' + s] = at(B['foot_' + s], [c.foot.ball[0], c.foot.contact[0][1]])
     }
     out.neck = at(B.neck, [0, 0]); out.head = at(B.head, [0, 0])

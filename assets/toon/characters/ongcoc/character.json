@@ -82,6 +82,10 @@
      488.2,
      807
     ],
+    "grip_right": [
+     488.2,
+     807
+    ],
     "hip_right": [
      560,
      780
@@ -115,6 +119,10 @@
      754.1
     ],
     "hand_left": [
+     711.8,
+     807
+    ],
+    "grip_left": [
      711.8,
      807
     ],
@@ -492,6 +500,10 @@
      505.2,
      791.2
     ],
+    "grip_right": [
+     505.2,
+     791.2
+    ],
     "hip_right": [
      522,
      780
@@ -525,6 +537,10 @@
      770.3
     ],
     "hand_left": [
+     681.8,
+     822.9
+    ],
+    "grip_left": [
      681.8,
      822.9
     ],
@@ -902,6 +918,10 @@
      623.7,
      800.1
     ],
+    "grip_right": [
+     623.7,
+     800.1
+    ],
     "hip_right": [
      560,
      780
@@ -935,6 +955,10 @@
      746.2
     ],
     "hand_left": [
+     693.1,
+     794.6
+    ],
+    "grip_left": [
      693.1,
      794.6
     ],
@@ -1272,6 +1296,10 @@
      684,
      816.4
     ],
+    "grip_right": [
+     684,
+     816.4
+    ],
     "hip_right": [
      610,
      780
@@ -1305,6 +1333,10 @@
      748.1
     ],
     "hand_left": [
+     464.2,
+     801
+    ],
+    "grip_left": [
      464.2,
      801
     ],
@@ -1597,6 +1629,10 @@
      711.8,
      807
     ],
+    "grip_right": [
+     711.8,
+     807
+    ],
     "hip_right": [
      640,
      780
@@ -1630,6 +1666,10 @@
      754.1
     ],
     "hand_left": [
+     488.2,
+     807
+    ],
+    "grip_left": [
      488.2,
      807
     ],
@@ -3173,7 +3213,8 @@
    "ok": "hands/right/ok.svg",
    "crossed": "hands/right/crossed.svg",
    "thumbs_up_high": "hands/right/thumbs_up_high.svg",
-   "offer": "hands/right/offer.svg"
+   "offer": "hands/right/offer.svg",
+   "wrap": "hands/right/wrap.svg"
   },
   "left": {
    "relaxed": "hands/left/relaxed.svg",
@@ -3192,7 +3233,8 @@
    "ok": "hands/left/ok.svg",
    "crossed": "hands/left/crossed.svg",
    "thumbs_up_high": "hands/left/thumbs_up_high.svg",
-   "offer": "hands/left/offer.svg"
+   "offer": "hands/left/offer.svg",
+   "wrap": "hands/left/wrap.svg"
   }
  },
  "feet": {
@@ -3638,5 +3680,5 @@
    "the cane stays in the right hand"
   ]
  },
- "files": 485
+ "files": 487
 }

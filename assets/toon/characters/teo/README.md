@@ -10,7 +10,7 @@ Thư mục này được sinh ra bằng `node assets/toon/rig/export.cjs`. Muố
 | `rig/` | nhân vật lắp sẵn cho từng góc; mỗi nhóm có `data-parent`, `data-pivot` |
 | `body-parts/<góc>/` | từng bộ phận một file, vẽ đủ cả phần bị che, đúng vị trí trên canvas |
 | `expressions/` `eyes/` `mouths/` | 20 biểu cảm, 17 trạng thái mắt, 22 khẩu hình; cùng canvas và cùng neo nên thay file là khớp |
-| `hands/` `feet/` | 17 kiểu tay × 2 bên (cổ tay ở 0,0), 7 trạng thái chân × 2 bên (cổ chân ở 0,0) |
+| `hands/` `feet/` | 18 kiểu tay × 2 bên (cổ tay ở 0,0), 7 trạng thái chân × 2 bên (cổ chân ở 0,0) |
 | `accessories/` | `footwear_left`, `footwear_right`, `prop_ball`, `prop_box`, `prop_stool`, `prop_banana` |
 | `animations/` | 29 chuyển động, từng khung hình là một pose |
 | `previews/` | ảnh và video xem nhanh |

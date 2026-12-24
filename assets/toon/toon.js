@@ -62,7 +62,9 @@
   }
   const HAPPY = { beou: { expr: 'big_laugh' }, batam: { expr: 'big_laugh' } }   // the grin of the owner's drawing
   const MOUTHS = ['auto', 'a', 'e', 'i', 'o', 'u']
-  const HAND = { open: 'open_palm' }
+  // the hands of the pipeline that have another name in the rig
+  const HAND = { open: 'open_palm', carry: 'hold_large' }
+  const THUMB = { thumbs_up: 180, thumbs_down: 0 }   // which way the thumb points in the picture
   const REST = { right: { u: -13, f: 10 }, left: { u: 13, f: -9 } }
 
   const chr = (id) => { const c = Rig.characters[id]; if (!c || !IDS.includes(id)) throw new Error(`Toon: unknown character "${id}"`); return c }
@@ -149,7 +151,10 @@
       head_top: pt((v.head.box[0] + v.head.box[2]) / 2, v.head.box[1]), tall: f1(1000 * frame(id, 'front', 1).k),   // a grown-up as the owner drew them all, about 1000 high
       bone: f1(frame(id, 'front', 1).k * (c.limb.upper + c.limb.fore) / 2), floor: pt(...c.ground)[1],
       views: Object.fromEntries(Object.entries(VIEWS).map(([name, [view, facing]]) => { const q = frame(id, view, facing).m, w = c.views[view].joints.waist   // under the head of each view
-        return [name, { ground: f1(at(q, [gx, gy])[0]), waist: at(q, [gx + (w[0] - c.ground[0]) * facing, gy + w[1] - c.ground[1]]).map(f1), facing,
+        const box = (x0, y0, x1, y1) => { const [a, b] = [[x0, y0], [x1, y1]].map(([x, y]) => at(q, [gx + (x - c.ground[0]) * facing, gy + y - c.ground[1]])); return [Math.min(a[0], b[0]), a[1], Math.max(a[0], b[0]), b[1]].map(f1) }
+        const h = c.views[view].head, e = h.eyes, o = 50 * (h.mouth.sx || 1)      // where the eyes and the mouth are, for sight.py
+        return [name, { eyes: box(Math.min(...e.map((r) => r.x - r.rx)), Math.min(...e.map((r) => r.y - r.ry)), Math.max(...e.map((r) => r.x + r.rx)), Math.max(...e.map((r) => r.y + r.ry))), mouth: box(h.mouth.x - o, h.mouth.y - 18, h.mouth.x + o, h.mouth.y + 26),
+          ground: f1(at(q, [gx, gy])[0]), waist: at(q, [gx + (w[0] - c.ground[0]) * facing, gy + w[1] - c.ground[1]]).map(f1), facing,
           feet: ['l', 'r'].map((s) => f1((c.views[view].feet[screenSide(facing, s)].x - c.ground[0]) * facing * frame(id, view, facing).k)) }] })),
       moves: moves(id),
     })
@@ -234,9 +239,10 @@
       const x0 = a.tx + (rest[s][0] - home[0]) * w, y0 = a.ty + (rest[s][1] - home[1]) * w, x = loose ? foot + (x0 - foot) * p.sx : x0, y = loose ? sk.floor + (y0 - sk.floor) * p.sy : y0
       const held = side === 'right' && !!c.carry
       if (crossed(id) && !o['arm_' + (s === 'l' ? 'r' : 'l')]) p.arms[other] = { ...REST[other] }   // crossed arms come apart together
-      p.arms[side] = { to: at(back, [x, y]), space: 'canvas', stretch: 4, grow: a.grow || 1, hand: held ? 'fist' : HAND[a.hand] || a.hand,
+      p.arms[side] = { to: at(back, [x, y]), space: 'canvas', stretch: 4, grow: a.grow || 1, hand: held ? 'fist' : HAND[a.hand] || a.hand, wide: a.wide,
+        ...(a.hand in THUMB && !held ? { thumb: THUMB[a.hand] * facing + (p.spine || 0) } : {}),
         ...(a.angle === undefined || a.angle === null || held ? {} : { handAngle: a.angle * facing + (p.spine || 0), turn: a.turn === undefined ? 1 : a.turn }),
-        bend: 'auto', tuck: a.over && a.over !== 'self' ? (a.turn === undefined ? 1 : a.turn) : 0, layer: a.over ? 'over' : Math.hypot(x - HEAD[0], y - HEAD[1]) < FACE_W * 0.85 ? 'top' : d > sk.bone * 0.3 ? 'mid' : undefined }
+        bend: 'auto', tuck: a.over && a.over !== 'self' ? (a.turn === undefined ? 1 : a.turn) : 0, layer: a.over && !(a.hand === 'wrap' && a.over === 'self' && !held) ? 'over' : Math.hypot(x - HEAD[0], y - HEAD[1]) < FACE_W * 0.85 ? 'top' : d > sk.bone * 0.3 || a.over ? 'mid' : undefined }
     }
     const q = o.move ? moved(id, p, o, facing) : p
     if (o.glasses) q.glasses = { ...o.glasses, dx: (o.glasses.dx || 0) * facing / F.k, dy: (o.glasses.dy || 0) / F.k, rot: (o.glasses.rot || 0) * facing }
@@ -266,7 +272,7 @@
     const a = Rig.solve(c, A).info, b = Rig.solve(c, B).info
     for (const s of ['right', 'left']) {
       const x = a['arm_' + s], y = b['arm_' + s], hand = near.arms[s]
-      out.arms[s] = { hand: hand.hand || 'relaxed', flip: hand.flip, layer: hand.layer, u: lerp(x.u, y.u, k), f: lerp(x.f, y.f, k), wrist: lerp(x.wrist, y.wrist, k), k: lerp(x.k, y.k, k) }
+      out.arms[s] = { hand: (k < 0.5 ? x : y).hand || 'relaxed', flip: (k < 0.5 ? x : y).flip, layer: hand.layer, u: lerp(x.u, y.u, k), f: lerp(x.f, y.f, k), wrist: lerp(x.wrist, y.wrist, k), k: lerp(x.k, y.k, k), wide: hand.wide }
       const leg = (p) => { const g = (p.legs || {})[s] || {}; return { ...g, x: (g.x === undefined ? 0 : g.x - feet(p, s)) + (g.dx || 0), dx: 0 } }, l = leg(A), r = leg(B)
       out.legs[s] = { ...(k < 0.5 ? l : r) }
       for (const q of ['x', 'lift', 'pitch', 'toe']) out.legs[s][q] = lerp(l[q] || 0, r[q] || 0, k)

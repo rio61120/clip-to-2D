@@ -26,7 +26,7 @@ BLENDSHAPES = {"blink": ("eyeBlinkLeft", "eyeBlinkRight"), "squint": ("eyeSquint
 # where the eyes point within the head: + = screen-right, + = up
 GAZE = {"gaze_x": ({"eyeLookOutLeft": 1, "eyeLookInRight": 1, "eyeLookInLeft": -1, "eyeLookOutRight": -1}),
         "gaze_y": ({"eyeLookUpLeft": 1, "eyeLookUpRight": 1, "eyeLookDownLeft": -1, "eyeLookDownRight": -1})}
-VERSION = 2          # of what is read from a frame; older caches are detected again
+VERSION = 3          # of what is read from a frame; older caches are detected again
 BODY = {"nose": 0, "ear_l": 7, "ear_r": 8, "sh_l": 11, "sh_r": 12, "el_l": 13, "el_r": 14, "wr_l": 15, "wr_r": 16}
 
 
@@ -110,15 +110,40 @@ def face_fields(lm: np.ndarray, scores: dict[str, float]) -> dict[str, Any]:
     return out
 
 
-def hand_fields(pts: np.ndarray, aspect: float = 1.0) -> dict[str, Any]:
-    """aspect: height over width of the frame, for lengths."""
+FINGERS = {"thumb": (1, 2, 3, 4), "index": (5, 6, 7, 8), "middle": (9, 10, 11, 12), "ring": (13, 14, 15, 16), "little": (17, 18, 19, 20)}
+STRAIGHT, FOLDED = 0.82, 0.72     # a finger's knuckle to its tip, against its length: a straight one measures 0.9-1, one in a fist 0.25-0.65
+
+
+def hand_sign(world: np.ndarray, true: np.ndarray) -> str | None:
+    """What the fingers do; None when they are in between. world: the 21 points in 3-D (metres); true: in the picture, lengths alike both ways."""
+    long = lambda a, b: float(np.linalg.norm(world[a] - world[b]))  # noqa: E731
+    out = {k: long(f[0], f[3]) / max(1e-9, sum(long(a, b) for a, b in zip(f, f[1:]))) for k, f in FINGERS.items()}
+    palm, four = max(1e-9, long(0, 9)), ("index", "middle", "ring", "little")
+    up, down = ({k for k in four if ok(out[k])} for ok in (lambda v: v > STRAIGHT, lambda v: v < FOLDED))
+    if len(down) == 4:
+        dx, dy = true[4] - true[2]
+        thumb = out["thumb"] > 0.88 and long(4, 5) > 0.55 * palm and abs(dy) > 1.2 * abs(dx)
+        # the thumb is up when nothing of the hand is higher than its tip
+        return "thumbs_up" if thumb and true[4, 1] <= true[:, 1].min() else "thumbs_down" if thumb and true[4, 1] >= true[:, 1].max() else "fist"
+    if {"middle", "ring", "little"} <= up and long(4, 8) < 0.3 * palm:
+        return "ok"
+    if len(up) == 4:
+        return "open"
+    if "index" in up and {"ring", "little"} <= down:
+        return "peace" if "middle" in up else "point" if "middle" in down else None
+    return None if up or down else "relaxed"
+
+
+def hand_fields(pts: np.ndarray, aspect: float = 1.0, world: np.ndarray | None = None) -> dict[str, Any]:
+    """aspect: height over width of the frame, for lengths. world: the same points in 3-D, for the fingers."""
     true = pts * [1.0, aspect]
     palm = float(np.linalg.norm(pts[9] - pts[0])) + 1e-4
     curl = float(np.mean([np.linalg.norm(pts[t] - pts[0]) / palm for t in (8, 12, 16, 20)]))
     return {"cx": float(pts[:, 0].mean()), "cy": float(pts[:, 1].mean()), "wrist": [float(pts[0, 0]), float(pts[0, 1])],
             "mid": [float(pts[9, 0]), float(pts[9, 1])],
             "size": float(max(np.linalg.norm(true[9] - true[0]), 1.15 * np.linalg.norm(true[5] - true[17]))),
-            "curl": curl, "palm_up": bool(np.mean(pts[[8, 12, 16, 20], 1]) < pts[0, 1] - 0.02)}
+            "curl": curl, "palm_up": bool(np.mean(pts[[8, 12, 16, 20], 1]) < pts[0, 1] - 0.02),
+            "sign": hand_sign(world, true) if world is not None else None}
 
 
 class MediaPipeDetector:
@@ -147,7 +172,8 @@ class MediaPipeDetector:
         fr, hr, pr = self.face.detect_for_video(img, ts_ms), self.hands.detect_for_video(img, ts_ms), self.pose.detect_for_video(img, ts_ms)
         faces = [face_fields(np.array([[p.x, p.y, p.z] for p in lm]), {b.category_name: b.score for b in bs})
                  for lm, bs in zip(fr.face_landmarks, fr.face_blendshapes)]
-        hands = [hand_fields(np.array([[p.x, p.y] for p in lm]), rgb.shape[0] / rgb.shape[1]) for lm in hr.hand_landmarks]
+        hands = [hand_fields(np.array([[p.x, p.y] for p in lm]), rgb.shape[0] / rgb.shape[1], np.array([[p.x, p.y, p.z] for p in wl]))
+                 for lm, wl in zip(hr.hand_landmarks, hr.hand_world_landmarks)]
         bodies = [{**{k: [lm[i].x, lm[i].y] for k, i in BODY.items()}, "vis": {k: lm[i].visibility for k, i in BODY.items()}}
                   for lm in pr.pose_landmarks]
         return {"faces": faces, "hands": hands, "bodies": bodies}

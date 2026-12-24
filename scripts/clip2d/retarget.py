@@ -6,6 +6,7 @@ translate(x, y) scale(s); arm targets are in that puppet's own rig units.
 from __future__ import annotations
 
 import functools
+import itertools
 import json
 import math
 from pathlib import Path
@@ -22,7 +23,7 @@ from clip2d.direct import floor_edge, people_in_shot
 from clip2d.flex import MOST, flex
 from clip2d.jsonio import atomic_write_json
 from clip2d.result import Result
-from clip2d.schemas import Arm, Body, Limbs, Camera, CamKey, Cast, Clip, FloorSeen, Hold, Live, Move, Params, Puppet, PuppetFrame, Scenery, SetCamera, ShotSheet, Track, Tracklet, load
+from clip2d.schemas import Arm, Body, Limbs, Camera, CamKey, Cast, Clip, FloorSeen, Hold, Live, Move, Params, Prop, Puppet, PuppetFrame, Scenery, SetCamera, ShotSheet, Track, Tracklet, load
 from clip2d.signals import baselines, expressions, one_euro
 from clip2d.tracklets import MIN_HAND, TORSO, over_body
 from clip2d.workspace import Workspace
@@ -40,6 +41,7 @@ PROFILE_ROLL = 8.0
 MIN_FACE = 8                # an expression shorter than this between two equal ones is a flicker
 MIN_VIEW = 10               # ...and a turn of the head
 MIN_MOUTH = 2
+MIN_SHAPE = 6               # frames a hand keeps its shape at least
 CAM_SIGMA = 5               # frames: the camera keeps its moves and loses its shake
 DEPTH_SIGMA = 6             # frames: people grow against the set only as fast as a camera steps
 SLIDE_SIGMA = 15            # frames: what the anchor does slower than this, against the set, is the camera's doing
@@ -283,8 +285,10 @@ def _puppet(t: Tracklet, cam: Camera, work_w: int, work_h: int, n: int, baseline
         nums = lambda v: np.full(n, np.nan) if v is None else np.array([np.nan if q is None else q for q in v], float)  # noqa: E731
         if hand is not None:
             hx, hy, dx, dy, curl, size = (nums(getattr(hand, q)) for q in ("cx", "cy", "dx", "dy", "curl", "size"))
+            sign = hand.sign
         elif t.body is not None:  # HandLandmarker misses small hands; the pose wrist of that arm still moves it
             hx, hy, dx, dy, curl, size = (np.full(n, np.nan) for _ in range(6))
+            sign = None
             for i, (a, b) in enumerate(zip(t.body.sh_l, t.body.sh_r)):
                 own_left = "l" if a and b and a[0] < b[0] else "r"      # facing us, their left is on screen-right
                 wrist = t.body.wr_l[i] if side == own_left else t.body.wr_r[i]
@@ -296,7 +300,7 @@ def _puppet(t: Tracklet, cam: Camera, work_w: int, work_h: int, n: int, baseline
         else:
             continue
         if np.isfinite(hx).any():
-            arms[side] = {"cx": cam.x + hx * work_w * cam.scale, "cy": cam.y + hy * work_h * cam.scale, "hx": hx, "hy": hy, "dx": dx * work_w, "dy": dy * work_h, "curl": curl, "size": size}
+            arms[side] = {"cx": cam.x + hx * work_w * cam.scale, "cy": cam.y + hy * work_h * cam.scale, "hx": hx, "hy": hy, "dx": dx * work_w, "dy": dy * work_h, "curl": curl, "size": size, "sign": np.array(sign or [None] * n, object)}
     joints = whole.joints(t.body, t.first, t.last, n, lambda x, y: (cam.x + x * work_w * cam.scale, cam.y + y * work_h * cam.scale))
     if joints:
         body[:], has_sh[:] = 0, True
@@ -367,7 +371,8 @@ def _aim(pid: str, raw: dict[str, dict], character: dict[str, str], order: list[
             wrist, grow, idx = np.zeros((n, 2)), np.ones(n), np.array([0])
         near = np.array([_nearest(i, idx) for i in range(n)])     # shape and layer are held while it comes and goes...
         arm["tx"], arm["ty"] = (posing.gauss(np.interp(np.arange(n), idx, wrist[idx, q]), 1.0) for q in (0, 1))   # ...and it glides between gestures
-        arm["angle"], arm["curl"], arm["over"] = angle[near], arm["curl"][near], over[near]
+        shape = calm([_shape(arm["sign"][i], float(arm["curl"][i]), angle[i]) for i in near], MIN_SHAPE)
+        arm["angle"], arm["shape"], arm["over"] = angle[near], shape, over[near]
         arm["grow"] = posing.gauss(np.interp(np.arange(n), idx, np.nan_to_num(grow[idx], nan=1.0)), 2.0)
         arm["below"] = below[near] > 0
 
@@ -518,13 +523,23 @@ def _nearest(i: int, idx: np.ndarray) -> int:
     return int(idx[np.argmin(np.abs(idx - i))]) if len(idx) else -1
 
 
-def _shape(curl: float, angle: float) -> str:
-    """The drawing for a measured hand: fist, open palm, or a flat hand held out sideways; unknown when only the wrist was seen."""
+def _shape(sign: str | None, curl: float, angle: float) -> str:
+    """The drawing for a measured hand: what its fingers do (detect.hand_sign), else fist or open by how far they reach; an open one
+    held out sideways is flat. Unknown when only the wrist was seen."""
+    if isinstance(sign, str) and sign != "open":
+        return sign
     if not math.isfinite(curl):
         return "relaxed"
-    if curl < 1.6:
+    if curl < 1.6 and sign != "open":
         return "fist"
     return "offer" if math.isfinite(angle) and 50 < abs((angle + 180) % 360 - 180) < 130 else "open"
+
+
+def _opening(h: Hold | None, things: list[Prop], k: float, rig: dict) -> float:
+    """How far a hand opens round what it holds, in the hand's own units (its palm centre is 50 from the wrist). k: rig units per unit of the clip."""
+    p = next((p for p in things if h in p.hold), None)
+    size = 1.0 if p is None or not p.keys else max(p.keys, key=lambda q: (q.at <= h.start, -abs(q.at - h.start))).scale
+    return round((h.wide or 0) * size * k / (rig["palm"] / 50), 1) if h and h.wide else 60.0
 
 
 def _merge(parts: list[dict]) -> dict:
@@ -567,6 +582,19 @@ def _hold(values: np.ndarray, present: np.ndarray) -> np.ndarray:
     if len(first):
         out[present & ~np.isfinite(out)] = out[first[0]]
     return out
+
+
+def calm(values: list, least: int) -> list:
+    """No run shorter than `least`: the shortest one goes to its longer neighbour until all are long enough."""
+    runs = [[v, len(list(g))] for v, g in itertools.groupby(values)]
+    while len(runs) > 1:
+        k = min(range(len(runs)), key=lambda q: runs[q][1])
+        if runs[k][1] >= least:
+            break
+        near = max((q for q in (k - 1, k + 1) if 0 <= q < len(runs)), key=lambda q: runs[q][1])
+        runs[near][1] += runs.pop(k)[1]
+        runs = [[v, sum(q[1] for q in g)] for v, g in ((v, list(g)) for v, g in itertools.groupby(runs, key=lambda q: q[0]))]
+    return [v for v, m in runs for _ in range(m)]
 
 
 def debounce(faces: list, min_run: int) -> list:
@@ -866,7 +894,7 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
                     elif o.field == "arms_down":
                         down = {"left": "l", "right": "r", "none": ""}.get(o.value, "lr")
                     elif o.field == "hands":
-                        hands = o.value
+                        hands = (o.value.split() * 2)[:2]      # both, or screen-left and right
                     elif o.field == "nod":
                         dips = float(o.value) * min(1.0, (i - o.start + 1) / 6, (o.end - i + 1) / 6)
                     elif o.field == "hidden":
@@ -878,12 +906,12 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
             view = act.get("view", view)
             arms = {}
             rp = rig_points(character[pid])
-            grips = {q for h in holds if h.person == pid and h.start <= i <= h.end for q in ("l", "r") if h.hand == "both" or h.hand[0] == q}
+            grips = {q: h for h in holds if h.person == pid and h.start <= i <= h.end for q in ("l", "r") if h.hand == "both" or h.hand[0] == q}
             for side in () if r.get("limbs") else ("l", "r"):
                 arm = r["arms"].get(side)
                 w = contact_w[pid][side][i]
                 reach = max(w, arm["reach"][i] if arm else 0.0)
-                if reach <= 0.01:
+                if reach <= 0.01 and side not in grips:
                     continue
                 idle, shoulder = (_bent(r, character[pid], i, p) for p in (_rot(rp["hang"][side], rp["shoulder"][side], -r["dangle"][i]) if side in down else rp["rest"][side], rp["shoulder"][side]))
                 put = (pid, side) in placed and sum(q[0][i] for q in placed[pid, side]) > 0.02
@@ -892,8 +920,13 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
                 tx, ty = tx + (spot[0] - tx) * w, ty + (spot[1] - ty) * w
                 tx, ty = posing.swing(idle, (tx, ty), shoulder, reach)
                 angle = float(arm["angle"][i]) if aim and w < 0.5 else math.nan
-                shape = "fist" if side in grips else hands or (_shape(float(arm["curl"][i]), angle) if aim else "fist")
+                grip = grips.get(side)
+                asked = hands[side == "r"] if hands else "auto"
+                shape = grip.grip if grip else asked if asked != "auto" else arm["shape"][i] if aim else "fist"
+                if shape == "offer" and not grip and asked == "auto" and not math.isfinite(angle):
+                    shape = "open"     # flat only while it is held out
                 arms[side] = Arm(tx=round(float(tx), 2), ty=round(float(ty), 2), hand=shape, exact=bool(r["joint"]),
+                                 wide=_opening(grip, sheet.props, cam.scale / float(r["ws"][i]), rp) if shape == "wrap" else None,
                                  stretch=round(max(1.0, math.dist((tx, ty), shoulder) / rp["reach"]), 3),
                                  grow=round(1 + (float(arm["grow"][i]) - 1) * min(1.0, float(reach)), 3) if aim else 1,
                                  angle=round(angle, 1) if math.isfinite(angle) else None, turn=round(float(reach), 3),
@@ -1031,6 +1064,8 @@ def off_the_floor(params: Params, sheet: ShotSheet) -> list[str]:
 def run(job_dir: Path, ws: Workspace, r: Result) -> None:
     if not require_approval(job_dir, r):
         return
+    from clip2d import sight      # it measures with this module
+
     clip, cast = load(Clip, job_dir / "clip.json"), load(Cast, job_dir / "cast.json")
     tracks = {shot.id: load(Track, job_dir / "shots" / shot.id / "track.json") for shot in clip.shots}
     faces: dict[str, list[dict]] = {}
@@ -1065,6 +1100,8 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
                     r.warn(f"{shot.id}: {person} stands on the wall: feet at y {(min(v) - params.camera.y) / params.camera.scale:.0f}, the floor is drawn from {edge:.0f} down")
             for problem in off_the_floor(params, sheet):
                 r.warn(f"{shot.id}: {problem}")
+        for level, problem in sight.check(params, sheet, tracks[shot.id], cast, job_dir):
+            r.add(level, problem)
         atomic_write_json(folder / "params.json", params.model_dump())
         r.outputs[shot.id] = {p.person: sum(f is not None for f in p.frames) for p in params.people}
         r.outputs[f"{shot.id} beats"] = sound.beats(params, sheet)

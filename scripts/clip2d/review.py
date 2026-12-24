@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from clip2d import sound
+from clip2d import sight, sound
 from clip2d.cuts import cut_frames, scene_changes
 from clip2d.direct import people_in_shot
 from clip2d.ffmpeg import count_frames, run as ff
@@ -123,7 +123,7 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
     elif heard is not None and heard < -50:
         r.review("final.mp4 is as good as silent: right only when the clip itself is")
 
-    coverage, missing, overrides, illustration = {}, [], [], []
+    coverage, missing, overrides, illustration, seen = {}, [], [], [], []
     for shot in clip.shots:
         folder = job_dir / "shots" / shot.id
         owner = people_in_shot(cast, shot.id)
@@ -158,6 +158,10 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
             overrides += [{"shot": shot.id, **o.model_dump()} for o in sheet.overrides]
             if sheet.illustration:
                 illustration.append(shot.id)
+            if (folder / "track.json").is_file() and (folder / "params.json").is_file():
+                for level, problem in sight.check(load(Params, folder / "params.json"), sheet, load(Track, folder / "track.json"), cast, job_dir):
+                    r.add(level, problem)
+                    seen.append(problem)
 
     review = job_dir / "review"
     (review / "strips").mkdir(parents=True, exist_ok=True)
@@ -180,7 +184,7 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
             _strip(compare, centre, review / "strips" / f"{shot.id}-{kind}-{k}.jpg")
 
     report = Review(frames=frames, cuts=cuts, still_ratio=still, mean_lightness=light, mean_chroma=chroma, dark_ratio=dark, pops=jumps, coverage=coverage, missing=missing,
-                    overrides=overrides, sfx=effects, clip_sound=own is not None, audio_peak=heard, final_sha=file_sha(final), illustration_shots=illustration)
+                    overrides=overrides, sfx=effects, clip_sound=own is not None, audio_peak=heard, final_sha=file_sha(final), illustration_shots=illustration, sight=seen)
     atomic_write_json(review / "report.json", report.model_dump())
     critic = review / "critic.md"
     if not critic.is_file():

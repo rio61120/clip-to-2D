@@ -46,7 +46,7 @@ test('nod, wink and gesture change only the part that acts', () => {
   assert.notStrictEqual(wink[1], parts({ lid_l: 1, lid_r: 1 })[1])
   const at = (swing) => Toon.joints('ongcoc', { view: 'left3', swing }), a = at({ u: 8, f: 118, wrist: -34, hand: 'offer', flip: true }), b = at({ u: 26, f: 132, wrist: 0, hand: 'point' })
   assert.notDeepStrictEqual(a.wrist_left, b.wrist_left)
-  for (const j of Object.keys(a)) if (!/^(elbow|wrist|hand)_left$/.test(j)) assert.deepStrictEqual(a[j], b[j], j)
+  for (const j of Object.keys(a)) if (!/^(elbow|wrist|hand|grip)_left$/.test(j)) assert.deepStrictEqual(a[j], b[j], j)
 })
 
 test('an arm over someone else leaves the body and comes back as its own layer', () => {
@@ -190,4 +190,28 @@ test('a held thing goes to the hand as it is drawn', () => {
   assert.deepStrictEqual(Puppet.held(prop('right', null, [280, 400, 0.5]), 1, people, drawn), [10, 0])
   assert.deepStrictEqual(Puppet.held(prop('right', null), 0, people, drawn), [0, 0])
   assert.deepStrictEqual(Puppet.held({}, 0, people, drawn), [0, 0])
+})
+
+test('fingers close round a thing on a layer in front of it, and the thing sits in the hand', () => {
+  const arm = { tx: 100, ty: 600, hand: 'wrap', wide: 50, over: 'self', stretch: 1, angle: 40 }, pf = { ...base, arm_l: arm }
+  const body = Puppet.frameSvg(pf, 0, 'teo', 'p1'), over = Puppet.overSvg(pf, 0, 'teo', 'p1')
+  assert.ok(body.includes('id="p1-hand_right"') && over && !over.includes('id="p1-hand_right"'))      // the palm stays behind
+  assert.notStrictEqual(over, Puppet.overSvg({ ...base, arm_l: { ...arm, wide: 90 } }, 0, 'teo', 'p1'))
+  const tip = (hand) => Puppet.hands({ ...base, arm_l: { ...arm, hand } }, 0, 'teo', 0, 'grip_').l, mid = Puppet.hands(pf, 0, 'teo', 0).l
+  assert.ok(Math.hypot(tip('pinch')[0] - mid[0], tip('pinch')[1] - mid[1]) > 15 && Math.hypot(tip('fist')[0] - mid[0], tip('fist')[1] - mid[1]) < 0.2)
+})
+
+test('a thumb points up or down in the picture whichever way the arm goes', () => {
+  const Rig = require(path.join(A, 'toon', 'rig', 'rig.js'))
+  for (const facing of [1, -1]) for (const side of ['right', 'left']) for (const to of [[330, 760], [250, 560], [300, 380]]) for (const thumb of [180, 0]) {
+    const x = side === 'right' ? to[0] : 1000 - to[0], { info } = Rig.solve(Rig.characters.teo, { view: 'front', facing, arms: { [side]: { to: [x, to[1]], bend: 'auto', hand: 'fist', thumb } } }), a = info['arm_' + side]
+    const sgn = (side === 'right' ? 1 : -1) * (a.flip ? -1 : 1), way = a.u + a.f + a.wrist + (a.hand === 'thumbs_up_high' ? 0 : 90 * sgn)
+    assert.ok(Math.cos((way - thumb) * Math.PI / 180) > 0.8, `${side} ${to} ${thumb}: ${way}`)
+  }
+})
+
+test('every hand of the pipeline can be drawn', () => {
+  const src = require('fs').readFileSync(path.join(A, '..', 'scripts', 'clip2d', 'schemas.py'), 'utf8'), names = src.match(/HandShape = Literal\[([^\]]*)\]/)[1].match(/\w+/g)
+  assert.ok(names.length >= 16)
+  for (const id of Toon.ids) for (const hand of names) assert.ok(Toon.render(id, { arm_l: { tx: 100, ty: 600, hand, angle: 0, over: 'self' }, part: 'over' }).length > 200, `${id} ${hand}`)
 })

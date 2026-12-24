@@ -93,13 +93,13 @@
     return under(mid, (wide + 135 * s) * small, 1) + feet.map((q) => under(q.x, 92 * s * q.k, 1.3)).join('')
   }
 
-  /** Middle of both hands (screen sides) in the same space as transform(). */
-  function hands(pf, t, character, seed) {
+  /** Middle of both hands (screen sides) in the same space as transform(); part 'grip_': the place in them for a thing they hold. */
+  function hands(pf, t, character, seed, part = 'hand_') {
     const m = matrix(transform(pf, t, seed, character)), j = Toon.joints(character, options(pf, t, 's', seed)), own = Toon.skeleton(character).views[pf.view].facing === 1
-    return { l: at(m, j[own ? 'hand_right' : 'hand_left']), r: at(m, j[own ? 'hand_left' : 'hand_right']) }
+    return { l: at(m, j[part + (own ? 'right' : 'left')]), r: at(m, j[part + (own ? 'left' : 'right')]) }
   }
 
-  /** How far a held thing is off the hand as it is drawn, on frame i: retarget only knows about where the wrist goes. drawn(person): hands(). */
+  /** How far a held thing is off the hand as it is drawn, on frame i: retarget only knows about where the wrist goes. drawn(person): hands() for grip_. */
   function held(prop, i, people, drawn) {
     let c = [0, 0]
     for (const g of prop.grips || []) {
