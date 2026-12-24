@@ -157,5 +157,5 @@ def test_character_portrait_cache_follows_the_rig(tmp_path, monkeypatch):
     stale = ws.tools / "cache" / "toon" / "beou.png"
     stale.parent.mkdir(parents=True)
     stale.write_bytes(b"old look")
-    monkeypatch.setattr(cast_mod.shutil, "which", lambda name: None)   # no renderer: only a cache hit can answer
+    monkeypatch.setattr(cast_mod.machine, "node", lambda tools: tools / "none")   # no renderer: only a cache hit can answer
     assert cast_mod._portrait(ws, "beou") is None

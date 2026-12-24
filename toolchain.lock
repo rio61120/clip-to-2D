@@ -1,0 +1,23 @@
+# Programs the installer downloads into the skill's own tools folder: tool, version, platform, sha256, url.
+# Read by install.sh, install.ps1 and scripts/setup.py. python: only when the machine has no usable one (always on Windows);
+# node: always; ffmpeg and ffprobe: only when the machine has no usable ones (GPL builds, not shipped with the skill).
+python 3.13.18 darwin-arm64 d48c41b0e03bb060c3a87e18b00e4b1947671fb0286fa6c9066e1637f40c82c8 https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-aarch64-apple-darwin-install_only_stripped.tar.gz
+python 3.13.18 linux-x64 ff74eb4cbfedf13968cb04545b4626bbcd1c05bf976f7dbaa625cb5143ef44b7 https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz
+python 3.13.18 linux-arm64 6ba18019c976442543df14609e3c8d32943a85dff417900cea3fc9290a61748d https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz
+python 3.13.18 win32-x64 8eeb270d51cc9cd544cb6c314719f170b251859b61016ec7915494d016ef5932 https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-x86_64-pc-windows-msvc-install_only_stripped.tar.gz
+python 3.13.18 win32-arm64 5c4f730b340221d5513ca9f6490d85e987b7ea295287534bd03a5b4712e0b6db https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-aarch64-pc-windows-msvc-install_only_stripped.tar.gz
+node 24.24.0 darwin-arm64 a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14 https://nodejs.org/dist/v24.24.0/node-v24.24.0-darwin-arm64.tar.gz
+node 24.24.0 linux-x64 dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937 https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.gz
+node 24.24.0 linux-arm64 b6f6681e3560e4d61ffbcd6686e25640624276f4b6b28015647bbeee0fb9a5a8 https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-arm64.tar.gz
+node 24.24.0 win32-x64 97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc https://nodejs.org/dist/v24.24.0/node-v24.24.0-win-x64.zip
+node 24.24.0 win32-arm64 e182bd1026a6811c5ef22d8380dcc0bbb78006f752ee911f830f9b418e0da22f https://nodejs.org/dist/v24.24.0/node-v24.24.0-win-arm64.zip
+ffmpeg 6.1.1 darwin-arm64 8923876afa8db5585022d7860ec7e589af192f441c56793971276d450ed3bbfa https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-darwin-arm64.gz
+ffmpeg 6.1.1 linux-x64 bfe8a8fc511530457b528c48d77b5737527b504a3797a9bc4866aeca69c2dffa https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-linux-x64.gz
+ffmpeg 6.1.1 linux-arm64 754a678672298bc68156adff58aa7385a592c2b30b1d0ae8750c45c915c4bac0 https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-linux-arm64.gz
+ffmpeg 6.1.1 win32-x64 8883a3dffbd0a16cf4ef95206ea05283f78908dbfb118f73c83f4951dcc06d77 https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-win32-x64.gz
+ffmpeg 6.1.1 win32-arm64 8883a3dffbd0a16cf4ef95206ea05283f78908dbfb118f73c83f4951dcc06d77 https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-win32-x64.gz
+ffprobe 6.1.1 darwin-arm64 d986a8ec7b030899fe66a8a288ed809a3543338705a3ce178cfb85869c5d80be https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffprobe-darwin-arm64.gz
+ffprobe 6.1.1 linux-x64 25d9b6ccb05e3d9de9e04e31e2506d8dd7f9f0418981965ac6df12e8d3afd067 https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffprobe-linux-x64.gz
+ffprobe 6.1.1 linux-arm64 2ab6aba60ee84412dff9188720703376cb4e7aaf7e0b5e43aa8249f2acae5bf8 https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffprobe-linux-arm64.gz
+ffprobe 6.1.1 win32-x64 f309e6223ad89d2fe54bccd420a7709b66fd27540674e92309578ed491a43c8d https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffprobe-win32-x64.gz
+ffprobe 6.1.1 win32-arm64 f309e6223ad89d2fe54bccd420a7709b66fd27540674e92309578ed491a43c8d https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffprobe-win32-x64.gz

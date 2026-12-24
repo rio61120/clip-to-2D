@@ -79,11 +79,12 @@ def run_case(case: dict, tools: Path) -> dict:
     sys.path.insert(0, str(HERE.parent / "scripts"))
     from clip2d import cast, intake, track
     from clip2d.result import Result
+    from clip2d.machine import use_tools
     from clip2d.workspace import Workspace
 
     root = Path(tempfile.mkdtemp(prefix="clip2d-bench-"))
-    (root / "tools").symlink_to(tools)
-    ws = Workspace(root)
+    ws = type("Bench", (Workspace,), {"tools": tools})(root)
+    use_tools(tools)
     try:
         _, d = ws.new_job(str(HERE / case["file"]))
         for stage in (intake.run, track.run, cast.run):
@@ -101,7 +102,7 @@ def run_case(case: dict, tools: Path) -> dict:
 
 
 def main() -> None:
-    tools = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent.parent / "workspace" / "clip2d" / "tools"
+    tools = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent / "workspace" / "clip2d" / "tools"
     for case in json.loads((HERE / "cases.json").read_text()):
         if not (HERE / case["file"]).is_file():
             print(f"{case['id']}: skipped, {case['file']} missing")

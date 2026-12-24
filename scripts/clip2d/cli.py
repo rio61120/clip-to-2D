@@ -23,7 +23,7 @@ def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="clip-to-2d", description="Turn a short clip into a 2D toon animation")
     p.add_argument("--version", action="version", version=f"clip-to-2d {__version__}")
     p.add_argument("--json", action="store_true", help="print one JSON result object")
-    p.add_argument("--workspace", help="workspace root (default: $CLIP2D_WORKSPACE or ./workspace/clip2d)")
+    p.add_argument("--workspace", help="workspace root (default: $CLIP2D_WORKSPACE, or workspace/clip2d of the project)")
     sub = p.add_subparsers(dest="cmd", required=True)
     for name, (add_arguments, _) in COMMANDS.items():
         add_arguments(sub.add_parser(name))
@@ -35,9 +35,12 @@ def main(argv: list[str] | None = None) -> int:
 
     from clip2d.ffmpeg import FFmpegError
     from clip2d.result import Result
+    from clip2d.machine import use_tools
     from clip2d.schemas import SchemaVersionError
+    from clip2d.workspace import workspace_root
 
     args = parser().parse_args(argv)
+    use_tools(workspace_root(args.workspace) / "tools")
     try:
         return COMMANDS[args.cmd][1](args)
     except (SchemaVersionError, FFmpegError, FileNotFoundError, ValidationError, ValueError, RuntimeError) as exc:

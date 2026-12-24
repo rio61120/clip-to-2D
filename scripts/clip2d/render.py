@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -12,8 +11,8 @@ from pathlib import Path
 from clip2d import sound
 from clip2d.cast import require_approval
 from clip2d.direct import viewbox
-from clip2d.doctor import browser
 from clip2d.ffmpeg import channels, count_frames, run as ff
+from clip2d.machine import browser, clean_env, hyperframes
 from clip2d.jsonio import atomic_write_json, digest, file_sha, read_json
 from clip2d.paths import ASSETS, TOON_RUNTIME
 from clip2d.result import Result
@@ -73,11 +72,9 @@ def build_scene(job_dir: Path, ws: Workspace, shot: str) -> Path:
 
 
 def run_hyperframes(scene: Path, out: Path, ws: Workspace) -> None:
-    env = {k: os.environ[k] for k in ("PATH", "HOME", "TMPDIR", "LANG") if k in os.environ}
-    env.update(DO_NOT_TRACK="1", HYPERFRAMES_TELEMETRY_DISABLED="1", HYPERFRAMES_CACHE_DIR=str(ws.tools / "cache"),
-               HYPERFRAMES_BROWSER_PATH=browser() or "")
-    proc = subprocess.run([str(ws.tools / "hf/node_modules/.bin/hyperframes"), "render", str(scene), "-o", str(out),
-                           "--fps", "30", "--workers", "1", "--quality", "looks"], cwd=scene, env=env, capture_output=True, text=True)
+    proc = subprocess.run([*hyperframes(ws.tools), "render", str(scene), "-o", str(out), "--fps", "30", "--workers", "1", "--quality", "looks"],
+                          cwd=scene, env=clean_env(ws.tools, HYPERFRAMES_BROWSER_PATH=browser(ws.tools) or ""), capture_output=True,
+                          text=True, encoding="utf-8", errors="replace")
     if proc.returncode != 0:
         raise RenderError(f"hyperframes render failed: {(proc.stderr or proc.stdout).strip().splitlines()[-3:]}")
 
@@ -96,7 +93,7 @@ def render_shot(scene: Path, out: Path, frames: int, ws: Workspace,
 def assemble(job_dir: Path) -> Path:
     clip = load(Clip, job_dir / "clip.json")
     listing = job_dir / "media" / "concat.txt"
-    listing.write_text("".join(f"file '{(job_dir / 'media' / f'{s.id}.mp4').resolve()}'\n" for s in clip.shots))
+    listing.write_text("".join(f"file '{s.id}.mp4'\n" for s in clip.shots))
     out = job_dir / "final.mp4"
     mixed = sound.mix(job_dir, clip.work.frames, 1)
     inputs, audio = (mixed[0], ["-filter_complex", mixed[1], "-map", "0:v", "-map", "[sound]", "-c:a", "aac", "-b:a", "192k"]) if mixed else ([], ["-an"])

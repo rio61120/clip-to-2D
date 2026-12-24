@@ -1,25 +1,61 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import venv
 from pathlib import Path
 
 import pytest
 
+from clip2d import machine
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="needs bash")
-def test_a_machine_without_node_is_told_before_anything_is_downloaded(tmp_path):
-    fake = tmp_path / "bin/node"
-    fake.parent.mkdir()
-    fake.write_text("#!/bin/sh\nexit 1\n")
-    fake.chmod(0o755)
-    ws = tmp_path / "ws"
-    p = subprocess.run(["bash", str(ROOT / "install.sh")], capture_output=True, text=True,
-                       env={**os.environ, "PATH": f"{fake.parent}:{os.environ['PATH']}", "CLIP2D_WORKSPACE": str(ws)})
-    assert p.returncode == 40 and "Node.js" in p.stderr and "nothing was downloaded" in p.stderr and not ws.exists()
+TOOLS = {"python", "node", "ffmpeg", "ffprobe"}
+PLATFORMS = {"darwin-arm64", "linux-x64", "linux-arm64", "win32-x64", "win32-arm64"}
+
+
+def _launcher(skill: Path) -> list[str]:
+    return [str(skill / "scripts/clip-to-2d.cmd")] if sys.platform == "win32" else ["bash", str(skill / "scripts/clip-to-2d")]
+
+
+@pytest.mark.parametrize("place", ["a plain folder/clip-to-2D", "dự án/.claude/skills/clip-to-2d", "dự án/.agents/skills/clip-to-2d"])
+def test_installer_and_launcher_mean_the_same_folder(tmp_path, place):
+    """The launcher says where it looks for the venv; Python says where setup.py puts it."""
+    skill = tmp_path / place
+    shutil.copytree(ROOT / "scripts", skill / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+    env = {k: v for k, v in os.environ.items() if k not in ("CLIP2D_WORKSPACE", "CLIP2D_VENV", "PYTHONPATH")} | {"PYTHONUTF8": "1"}
+    root = subprocess.run([sys.executable, "-c", "from clip2d.workspace import workspace_root; print(workspace_root(None))"],
+                          cwd=skill / "scripts", env=env, capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip()
+    home = skill if "plain" in place else tmp_path / "dự án"
+    assert Path(root) == (home / "workspace/clip2d").resolve()
+    p = subprocess.run([*_launcher(skill), "--version"], env=env, capture_output=True)
+    assert p.returncode == 40 and b"not installed yet" in p.stderr
+    venv.create(Path(root) / "tools/venv", with_pip=False)
+    p = subprocess.run([*_launcher(skill), "--version"], env=env, capture_output=True, text=True, encoding="utf-8")
+    assert "not installed yet" not in p.stderr
+
+
+def test_the_tools_of_the_skill_come_first(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", "/broken")
+    (tmp_path / "bin").mkdir()
+    machine.node(tmp_path).parent.mkdir(parents=True)
+    machine.use_tools(tmp_path)
+    assert os.environ["PATH"].split(os.pathsep) == [str(tmp_path / "bin"), str(machine.node(tmp_path).parent), "/broken"]
+
+
+def test_a_program_that_is_there_but_broken_does_not_count(tmp_path):
+    assert machine.works([sys.executable, "-c", ""]) and not machine.works([sys.executable, "-c", "import os; os._exit(134)"])
+    assert not machine.works([str(tmp_path / "nothing")])
+
+
+def test_every_platform_has_every_program_pinned():
+    rows = [x.split() for x in (ROOT / "toolchain.lock").read_text().splitlines() if not x.startswith("#")]
+    assert {(r[0], r[2]) for r in rows} == {(t, p) for t in TOOLS for p in PLATFORMS} and len(rows) == len(TOOLS) * len(PLATFORMS)
+    assert all(len(r) == 5 and len(r[3]) == 64 and r[4].startswith("https://") and "latest" not in r[4] for r in rows)
 
 
 def test_everything_downloaded_is_pinned():

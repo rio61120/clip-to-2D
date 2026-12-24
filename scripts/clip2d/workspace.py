@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Literal
 
 from clip2d.jsonio import atomic_write_json, digest, file_sha, read_json
+from clip2d.paths import SKILL
 
 APPROVED_FILES = ("clip.json", "cast.json")
 STAGE_FILES = {"clip": "clip.json", "cast": "cast.json", "approved": None, "final": "final.mp4",
@@ -22,7 +23,10 @@ def workspace_root(arg: str | None) -> Path:
         return Path(arg).expanduser().resolve()
     if os.environ.get("CLIP2D_WORKSPACE"):
         return Path(os.environ["CLIP2D_WORKSPACE"]).expanduser().resolve()
-    return (Path.cwd() / "workspace" / "clip2d").resolve()
+    base = SKILL       # scripts/clip-to-2d(.cmd) and install.sh/.ps1 work out the same place
+    if base.parent.name == "skills" and base.parent.parent.name in (".claude", ".agents"):
+        base = base.parents[2]
+    return base / "workspace" / "clip2d"
 
 
 class Workspace:

@@ -15,7 +15,7 @@ HyperFrames does not play the page, it **seeks** it: every frame is asked for by
 Check any change, forwards and backwards, on a scene that has been built:
 
 ```bash
-node scripts/check-seek.cjs <workspace>/clip2d/tools/hf/node_modules <job>/shots/S01/scene/index.html 0,40,41,200
+<workspace>/clip2d/tools/node/bin/node scripts/check-seek.cjs <workspace>/clip2d/tools/hf/node_modules <job>/shots/S01/scene/index.html 0,40,41,200
 ```
 
 It fails when a frame looks different the second time, on a script error, or when the page reaches outside its folder.

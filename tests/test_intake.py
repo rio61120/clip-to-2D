@@ -29,6 +29,10 @@ def test_slideshow_error_message():
     assert explain("ERROR: [TikTok] 123: No video formats found!", False).kind == "no_video"
     assert explain("ERROR: This video is private", False).kind == "private"
     assert explain("Sign in to confirm your age", False).kind == "needs_cookies"
+    filtered = explain("Unable to download webpage: [SSL: CERTIFICATE_VERIFY_FAILED] self-signed certificate in certificate chain", False)
+    assert filtered.kind == "network" and "cookies" not in filtered.message        # "age" is in "webpage"
+    assert explain("Unable to download webpage: <urlopen error timed out>", False).kind == "network"
+    assert explain("Unable to download webpage: HTTP Error 500", False).kind == "other"
 
 
 def _job(tmp_path, src):

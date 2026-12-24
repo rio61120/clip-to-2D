@@ -30,14 +30,15 @@ def main() -> None:
     from clip2d.retarget import head_centre, retarget_shot
     from clip2d.schemas import Cast, ShotSheet
     from clip2d.tracklets import build_track
-    from clip2d.workspace import Workspace
+    from clip2d.machine import use_tools
+    from clip2d.workspace import Workspace, workspace_root
     from test_tracklets import face
 
     args = [a for a in sys.argv[1:] if a != "-v"]
-    tools = (Path(args[0]) if args else HERE.parent.parent / "workspace" / "clip2d" / "tools").resolve()
+    tools = (Path(args[0]) if args else workspace_root(None) / "tools").resolve()
     root = Path(tempfile.mkdtemp(prefix="clip2d-roundtrip-"))
-    (root / "tools").symlink_to(tools)
-    ws = Workspace(root)
+    ws = type("Bench", (Workspace,), {"tools": tools})(root)
+    use_tools(tools)
     try:
         _, d = ws.new_job("synthetic")
         path = [(0.45 + 0.12 * math.cos(2 * math.pi * i / N), 0.42 + 0.06 * math.sin(2 * math.pi * i / N)) for i in range(N)]

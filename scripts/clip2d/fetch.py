@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 
 @dataclass
 class FetchError(Exception):
-    kind: str  # needs_cookies | no_video | private | other
+    kind: str  # network | needs_cookies | no_video | private | other
     message: str
 
     def __str__(self) -> str:
@@ -17,11 +18,17 @@ class FetchError(Exception):
 
 def explain(msg: str, cookies_given: bool) -> FetchError:
     low = msg.lower()
+    if "certificate_verify_failed" in low:
+        return FetchError("network", "this network answers in the site's place with a certificate this computer does not trust (often a company or "
+                          "school firewall that filters the site). It is not the clip and not a login. Use another network, such as a phone "
+                          f"hotspot, or download the clip elsewhere and pass the file ({msg})")
+    if any(k in low for k in ("timed out", "connection refused", "connection reset", "getaddrinfo", "name resolution", "nodename nor servname", "network is unreachable")):
+        return FetchError("network", f"the site cannot be reached from this network. Check the connection, or pass the clip as a file ({msg})")
     if "no video formats found" in low:
         return FetchError("no_video", f"the post has no video (a photo or slideshow post?): {msg}")
     if "private" in low:
         return FetchError("private", f"the video is private: {msg}")
-    if any(k in low for k in ("sign in", "log in", "login required", "cookies", "age")):
+    if re.search(r"sign in|log in|login required|cookies|\bage\b", low):
         if cookies_given:
             return FetchError("needs_cookies", f"the cookies passed were not accepted: {msg}")
         return FetchError("needs_cookies", f"this post needs a logged-in session: pass --cookies FILE ({msg})")

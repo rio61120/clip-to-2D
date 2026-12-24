@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Wrapper: run the clip2d CLI from this skill using its dedicated venv.
+# Wrapper: run the clip2d CLI from this skill using its dedicated venv (macOS, Linux, Git Bash on Windows).
 set -euo pipefail
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"   # apps started from the Dock lack Homebrew's folder
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -10,9 +10,14 @@ esac
 export CLIP2D_WORKSPACE="${CLIP2D_WORKSPACE:-$BASE/workspace/clip2d}"
 VENV="${CLIP2D_VENV:-$CLIP2D_WORKSPACE/tools/venv}"
 PY="$VENV/bin/python"
+if command -v cygpath >/dev/null 2>&1; then   # Windows programs want Windows paths
+  PY="$VENV/Scripts/python.exe"
+  HERE="$(cygpath -w "$HERE")"
+  CLIP2D_WORKSPACE="$(cygpath -w "$CLIP2D_WORKSPACE")"
+fi
 if [[ ! -x "$PY" ]]; then
-  echo "clip-to-2d: venv not found at $VENV" >&2
-  echo "  bash \"$HERE/../install.sh\"" >&2
+  echo "clip-to-2d: not installed yet (no venv at $VENV)" >&2
+  echo "  bash \"$(dirname "${BASH_SOURCE[0]}")/../install.sh\"" >&2
   exit 40
 fi
-PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}" exec "$PY" -m clip2d "$@"
+PYTHONUTF8=1 PYTHONPATH="$HERE" exec "$PY" -m clip2d "$@"

@@ -35,7 +35,7 @@ def segmenter(models: Path) -> Segmenter:
 
     v = mp.tasks.vision
     net = v.ImageSegmenter.create_from_options(v.ImageSegmenterOptions(
-        base_options=mp.tasks.BaseOptions(model_asset_path=str(models / MODEL)), running_mode=v.RunningMode.IMAGE,
+        base_options=mp.tasks.BaseOptions(model_asset_buffer=(models / MODEL).read_bytes()), running_mode=v.RunningMode.IMAGE,
         output_confidence_masks=True, output_category_mask=False))
 
     def cut(rgb: np.ndarray) -> np.ndarray:

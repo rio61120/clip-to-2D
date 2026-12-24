@@ -1,0 +1,98 @@
+"""What differs between macOS, Linux and Windows: where the skill's own tools are and how they are started.
+Standard library only, because setup.py uses it before anything is installed."""
+from __future__ import annotations
+
+import os
+import platform
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+WINDOWS = sys.platform == "win32"
+EXE = ".exe" if WINDOWS else ""
+# what a program started with a clean environment still needs
+KEPT = ("PATH", "HOME", "TMPDIR", "LANG", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP", "USERPROFILE", "USERNAME",
+        "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "NUMBER_OF_PROCESSORS",
+        "PROCESSOR_ARCHITECTURE")
+
+
+def key() -> str:
+    """darwin-arm64, linux-x64, win32-x64...: the names of toolchain.lock."""
+    cpu = platform.machine().lower()
+    system = "linux" if sys.platform.startswith("linux") else sys.platform
+    return f"{system}-{ {'amd64': 'x64', 'x86_64': 'x64', 'aarch64': 'arm64'}.get(cpu, cpu)}"
+
+
+def venv_python(tools: Path) -> Path:
+    return tools / "venv" / ("Scripts/python.exe" if WINDOWS else "bin/python")
+
+
+def node(tools: Path) -> Path:
+    return tools / "node" / ("node.exe" if WINDOWS else "bin/node")
+
+
+def npm(tools: Path) -> list[str]:
+    return [str(node(tools)), str(tools / "node" / ("" if WINDOWS else "lib") / "node_modules/npm/bin/npm-cli.js")]
+
+
+def hyperframes(tools: Path) -> list[str]:
+    return [str(node(tools)), str(tools / "hf/node_modules/hyperframes/bin/hyperframes.mjs")]
+
+
+def use_tools(tools: Path) -> None:
+    """The skill's own node, ffmpeg and ffprobe come before the machine's."""
+    own = [str(p) for p in (tools / "bin", node(tools).parent) if p.is_dir()]
+    os.environ["PATH"] = os.pathsep.join([*own, os.environ.get("PATH", "")])
+
+
+def clean_env(tools: Path, **extra: str) -> dict[str, str]:
+    """For HyperFrames: nothing of the user's environment but what it needs, everything it stores inside tools."""
+    env = {k: os.environ[k] for k in KEPT if k in os.environ}
+    env.update(DO_NOT_TRACK="1", HYPERFRAMES_TELEMETRY_DISABLED="1", HYPERFRAMES_CACHE_DIR=str(tools / "cache"), **extra)
+    for name in ("ffmpeg", "ffprobe"):
+        if found := shutil.which(name):
+            env[f"HYPERFRAMES_{name.upper()}_PATH"] = found
+    return env
+
+
+def works(command: list[str]) -> bool:
+    """It starts and ends well. Being on PATH is not enough: an upgrade can leave a program without its libraries."""
+    try:
+        return subprocess.run(command, capture_output=True, timeout=60, stdin=subprocess.DEVNULL).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def installed_browser() -> str | None:
+    """$HYPERFRAMES_BROWSER_PATH, else the machine's own Chrome or Chromium."""
+    roots = [os.environ.get(k) for k in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")]
+    names = {"darwin": ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"],
+             "win32": [str(Path(r) / "Google/Chrome/Application/chrome.exe") for r in roots if r]
+             }.get(sys.platform, ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"])
+    for item in (os.environ.get("HYPERFRAMES_BROWSER_PATH"), *names):
+        found = item and (item if os.path.isfile(item) else shutil.which(item))
+        if found and not os.path.realpath(found).startswith("/snap/") and os.path.realpath(found) != "/usr/bin/snap":   # a snap cannot read the workspace
+            return found
+    return None
+
+
+def own_browser(tools: Path) -> str | None:
+    """The headless Chrome that HyperFrames downloaded for the skill."""
+    name = f"chrome-headless-shell{EXE}"
+    return next((str(p) for p in sorted((tools / "cache" / "chrome").glob(f"chrome-headless-shell/*/*/{name}"), reverse=True)), None)
+
+
+def browser(tools: Path) -> str | None:
+    return installed_browser() or own_browser(tools)
+
+
+def missing_libraries(program: str) -> list[str]:
+    """Linux: shared libraries this program needs and the system lacks."""
+    if not sys.platform.startswith("linux"):
+        return []
+    try:
+        out = subprocess.run(["ldd", program], capture_output=True, text=True, timeout=60).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return sorted({line.split()[0] for line in out.splitlines() if "not found" in line})

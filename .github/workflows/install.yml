@@ -1,0 +1,114 @@
+# Installs the skill on clean machines, as a new user does, and turns a short clip into an animation there.
+# Chrome is removed and PATH is cut down first, so that everything the installer brings itself is what gets used.
+name: install
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  # NASA portrait, public domain
+  FACE: https://raw.githubusercontent.com/scikit-image/scikit-image/v0.22.0/skimage/data/astronaut.png
+jobs:
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: "dự án/.claude/skills/clip-to-2d" }
+      - name: Install
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/face.png" "$FACE"
+          sudo rm -rf "/Applications/Google Chrome.app" /usr/bin/google-chrome /usr/bin/google-chrome-stable /usr/bin/chromium /usr/bin/chromium-browser
+          set -o pipefail
+          cd "dự án"
+          env -i HOME="$HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin bash .claude/skills/clip-to-2d/install.sh 2>&1 | tee "$RUNNER_TEMP/log"
+      - name: Make a video
+        run: |
+          set -o pipefail
+          cd "dự án"
+          workspace/clip2d/tools/venv/bin/python .claude/skills/clip-to-2d/bench/smoke.py "$RUNNER_TEMP/face.png" 2>&1 | tee "$RUNNER_TEMP/log"
+      - name: Tests
+        run: |
+          set -o pipefail
+          cd "dự án"
+          T="$PWD/workspace/clip2d/tools"; export CLIP2D_WORKSPACE="$PWD/workspace/clip2d" PATH="$T/bin:$T/node/bin:$PATH"
+          cd .claude/skills/clip-to-2d
+          "$T/venv/bin/python" -m pip install -q pytest
+          { "$T/venv/bin/python" -m pytest -q --tb=short && node --test tests/*.test.cjs; } 2>&1 | tee "$RUNNER_TEMP/log"
+      - name: Say what went wrong
+        if: failure()
+        run: printf '::error title=log::%s\n' "$(tail -c 3500 "$RUNNER_TEMP/log" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+
+  bare-linux:
+    runs-on: ubuntu-24.04
+    container: ubuntu:24.04
+    timeout-minutes: 40
+    defaults: { run: { shell: bash } }
+    steps:
+      - run: apt-get update -q && apt-get install -qy git curl ca-certificates
+      - uses: actions/checkout@v4
+        with: { path: clip-to-2D }
+      - name: Install, with the system libraries doctor asks for
+        run: |
+          curl -fsSL -o /tmp/face.png "$FACE"
+          bash clip-to-2D/install.sh 2>&1 | tee /tmp/log || true
+          libs="$(grep -o 'sudo apt install [a-z0-9. -]*' /tmp/log | head -1 | cut -d' ' -f4-)"
+          [ -n "$libs" ] || { echo 'doctor did not name the missing libraries' >> /tmp/log; exit 1; }
+          apt-get install -qy $libs
+          set -o pipefail
+          bash clip-to-2D/install.sh 2>&1 | tee /tmp/log
+      - name: Make a video
+        run: |
+          set -o pipefail
+          clip-to-2D/workspace/clip2d/tools/venv/bin/python clip-to-2D/bench/smoke.py /tmp/face.png 2>&1 | tee /tmp/log
+      - name: Say what went wrong
+        if: failure()
+        run: printf '::error title=log::%s\n' "$(tail -c 3500 /tmp/log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    defaults: { run: { shell: powershell } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: "dự án/.claude/skills/clip-to-2d" }
+      - name: Install
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          Invoke-WebRequest -UseBasicParsing -Uri $env:FACE -OutFile "$env:RUNNER_TEMP\face.png"
+          Remove-Item -Recurse -Force "$env:ProgramFiles\Google\Chrome", "${env:ProgramFiles(x86)}\Google\Chrome" -ErrorAction SilentlyContinue
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+          $skill = (Get-Item '*\.claude\skills\clip-to-2d').FullName
+          cmd /c "`"$skill\install.cmd`" > `"$env:RUNNER_TEMP\log`" 2>&1"; $code = $LASTEXITCODE
+          Get-Content -Encoding UTF8 "$env:RUNNER_TEMP\log"; exit $code
+      - name: Make a video
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"; $env:PYTHONUTF8 = '1'
+          $project = (Get-Item '*\.claude').Parent.FullName; if (-not $project) { $project = (Get-ChildItem -Directory | Where-Object { Test-Path -LiteralPath "$($_.FullName)\.claude" }).FullName }
+          cmd /c "`"$project\workspace\clip2d\tools\venv\Scripts\python.exe`" `"$project\.claude\skills\clip-to-2d\bench\smoke.py`" `"$env:RUNNER_TEMP\face.png`" > `"$env:RUNNER_TEMP\log`" 2>&1"; $code = $LASTEXITCODE
+          Get-Content -Encoding UTF8 "$env:RUNNER_TEMP\log"; exit $code
+      - name: The same from Git Bash
+        shell: bash
+        run: bash dự*/.claude/skills/clip-to-2d/scripts/clip-to-2d doctor 2>&1 | tee "$RUNNER_TEMP/log"; exit ${PIPESTATUS[0]}
+      - name: Tests
+        shell: bash
+        run: |
+          set -o pipefail
+          cd dự*; export CLIP2D_WORKSPACE="$(cygpath -w "$PWD/workspace/clip2d")" PYTHONUTF8=1
+          T="$PWD/workspace/clip2d/tools"; export PATH="$T/bin:$T/node:$PATH"
+          cd .claude/skills/clip-to-2d
+          "$T/venv/Scripts/python.exe" -m pip install -q pytest
+          { "$T/venv/Scripts/python.exe" -m pytest -q --tb=short && node --test tests/*.test.cjs; } 2>&1 | tee "$RUNNER_TEMP/log"
+      - name: Say what went wrong
+        if: failure()
+        shell: bash
+        run: printf '::error title=log::%s\n' "$(tail -c 3500 "$RUNNER_TEMP/log" | tr -d '\r' | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"

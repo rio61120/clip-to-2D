@@ -1,4 +1,5 @@
 /* Same time, same picture: node scripts/check-seek.cjs <node_modules> <scene/index.html> 0,40,41,200
+ * Set HYPERFRAMES_BROWSER_PATH to the browser that `doctor` names when it is not Chrome on a Mac.
  * Seeks the frames forwards, then backwards, and compares screenshots. Only for scenes built by `render`. */
 const fs = require('node:fs'), path = require('node:path')
 const { pathToFileURL } = require('node:url')

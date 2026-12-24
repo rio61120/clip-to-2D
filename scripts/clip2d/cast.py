@@ -2,12 +2,12 @@
 from __future__ import annotations
 
 import math
-import shutil
 import subprocess
 from pathlib import Path
 
 import numpy as np
 
+from clip2d import machine
 from clip2d.ffmpeg import read_frames
 from clip2d.jsonio import atomic_write_json, digest, file_sha
 from clip2d.paths import ASSETS, TOON_RUNTIME
@@ -111,10 +111,10 @@ def _portrait(ws: Workspace, cid: str) -> Path | None:
     if out.is_file():
         return out
     modules = ws.tools / "hf" / "node_modules"
-    if not ((modules / "sharp").is_dir() and shutil.which("node")):
+    if not ((modules / "sharp").is_dir() and machine.node(ws.tools).is_file()):
         return None
     out.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["node", str(ASSETS / "toon" / "sheet.cjs"), str(modules), str(out), "--one", cid], capture_output=True, check=False)
+    subprocess.run([str(machine.node(ws.tools)), str(ASSETS / "toon" / "sheet.cjs"), str(modules), str(out), "--one", cid], capture_output=True, check=False)
     return out if out.is_file() else None
 
 

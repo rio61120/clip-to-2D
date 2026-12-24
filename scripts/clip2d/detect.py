@@ -131,13 +131,13 @@ class MediaPipeDetector:
         v, base = mp.tasks.vision, mp.tasks.BaseOptions
         video = v.RunningMode.VIDEO
         self.face = v.FaceLandmarker.create_from_options(v.FaceLandmarkerOptions(
-            base_options=base(model_asset_path=str(self.models / "face_landmarker.task")), running_mode=video,
+            base_options=base(model_asset_buffer=(self.models / "face_landmarker.task").read_bytes()), running_mode=video,
             num_faces=self.max_people + 2, output_face_blendshapes=True, min_face_detection_confidence=0.4))
         self.hands = v.HandLandmarker.create_from_options(v.HandLandmarkerOptions(
-            base_options=base(model_asset_path=str(self.models / "hand_landmarker.task")), running_mode=video,
+            base_options=base(model_asset_buffer=(self.models / "hand_landmarker.task").read_bytes()), running_mode=video,
             num_hands=2 * self.max_people, min_hand_detection_confidence=0.4, min_tracking_confidence=0.4))
         self.pose = v.PoseLandmarker.create_from_options(v.PoseLandmarkerOptions(
-            base_options=base(model_asset_path=str(self.models / "pose_landmarker_full.task")), running_mode=video,
+            base_options=base(model_asset_buffer=(self.models / "pose_landmarker_full.task").read_bytes()), running_mode=video,
             num_poses=self.max_people, min_pose_detection_confidence=0.4, min_tracking_confidence=0.4))
         self._mp = mp
 

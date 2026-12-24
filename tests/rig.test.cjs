@@ -7,7 +7,7 @@ const path = require('path')
 const TOON = path.join(__dirname, '..', 'assets', 'toon')
 const { R, A, NAMES, LIPSYNC, exportCharacter } = require(path.join(TOON, 'rig', 'export.cjs'))
 const QA = require(path.join(TOON, 'rig', 'qa.cjs'))
-const HF = path.join(__dirname, '..', '..', 'workspace', 'clip2d', 'tools', 'hf', 'node_modules', 'sharp')
+const HF = path.join(process.env.CLIP2D_WORKSPACE || path.join(__dirname, '..', 'workspace', 'clip2d'), 'tools', 'hf', 'node_modules', 'sharp')
 
 test('the library is complete', () => {
   assert.ok(R.EXPR_IDS.length >= 20 && R.VIEWS.length === 5)
