@@ -22,7 +22,7 @@ from clip2d.film import CANVAS, LINES, Timeline, load_film, out_of_step, shot_of
 from clip2d.jsonio import atomic_write_json
 from clip2d.result import Result
 from clip2d.retarget import HEAD, RIG_FACE_W, STARING, _opening, drawn_head, flexed, hand_at, on_screen, rig_points
-from clip2d.schemas import Actor, Arm, Body, Camera, Cast, Film, FilmShot, HandAt, LensFrame, LensKey, Live, Params, Pose, Puppet, PuppetFrame, ShotSheet, Speech, load
+from clip2d.schemas import Actor, AnimalFrame, AnimalPath, Arm, Beast, Body, Camera, Cast, Film, FilmShot, HandAt, LensFrame, LensKey, Live, Params, Pose, Puppet, PuppetFrame, ShotSheet, Speech, load
 from clip2d.workspace import Workspace
 
 # ---------- poses ----------
@@ -62,6 +62,16 @@ def states(actor: Actor, shot: str, time: Timeline) -> list[tuple[int, dict, Pos
 def problems(film: Film, time: Timeline) -> list[str]:
     """What is wrong with the acting; r.error in `direct` and here."""
     out = []
+    for s in film.shots:
+        n = time.shots[s.id][1] - time.shots[s.id][0]
+        for a in s.animals:
+            try:
+                at = [t for t, _, _ in beast_states(a, s.id, time)]
+            except ValueError as exc:
+                out.append(str(exc))
+                continue
+            if at[0] != 0 or at != sorted(set(at)) or at[-1] >= n:
+                out.append(f"{s.id} {a.who}: poses on frames {at}: the first on 0, each after the one before, all inside the shot (0..{n - 1})")
     for s in film.shots:
         n = time.shots[s.id][1] - time.shots[s.id][0]
         try:
@@ -108,6 +118,7 @@ def warnings(film: Film, time: Timeline) -> list[str]:
             moved |= {at for at, _, _ in all_}
             body = [at for (_, old, _), (at, new, _) in zip(all_, all_[1:]) if any(old[q] != new[q] for q in ("view", "tilt", "left", "right", *MOVES_BODY))]
             out += [f"{s.id} {a.who}: poses on frames {i} and {j}: under {APART} frames apart neither is read" for i, j in zip(body, body[1:]) if j - i < APART]
+        moved |= {at for a in s.animals for at, _, _ in beast_states(a, s.id, time)}
         edges = [*sorted(moved), n]
         out += [f"{s.id}: nothing changes from frame {i} to {j}: a listener's look, a hand, or a cut" for i, j in zip(edges, edges[1:]) if j - i > LONG]
         out += [f"{s.id}: {who} speaks and is not in the picture" for who in {l.who for l in film.lines if l.id in s.lines} - {a.who for a in s.people}]
@@ -212,6 +223,47 @@ def figure(actor: Actor, person: str, shot: str, n: int, cam: Camera, stand: tup
                 elif arm := getattr(f, f"arm_{q.what[0]}"):
                     frames[i] = f.model_copy(update={f"arm_{q.what[0]}": arm.model_copy(update={"tx": round(arm.tx + q.by[0], 2), "ty": round(arm.ty + q.by[1], 2)})})
     return Puppet(person=person, character=actor.who, frames=frames)
+
+
+# ---------- animals ----------
+
+BEAST = {"pose": "sit", "to": "left", "look": (0.0, 0.0), "lid": 0.35, "mouth": "flat", "dx": 0.0, "dy": 0.0}
+TALL = 220               # its height sitting, in its own drawing (animals.js HEIGHT)
+PRESSED = (0.86, 0.86, 1.06, 1.06)      # how a new drawing lands
+STEP = 5                 # frames per drawing of a walk
+
+
+def beast_states(b: Beast, shot: str, time: Timeline) -> list[tuple[int, dict, object]]:
+    now, out = dict(BEAST), []
+    for p in b.poses:
+        now = {**now, **p.model_dump(include=set(BEAST), exclude_none=True)}
+        out.append((time.frame(shot, p.at), now, p))
+    return out
+
+
+def beast(b: Beast, shot: str, n: int, cam: Camera, stand: tuple[float, float, float], time: Timeline) -> AnimalPath:
+    """Held like the people: a new drawing is there at once, pressed flat and pulled up again; only a walk takes its time."""
+    keys, s = beast_states(b, shot, time), stand[2] / TALL * cam.scale
+    seed = zlib.crc32(f"{shot}{b.who}".encode())
+    shut = {t + i for t in blinks(n, seed, [(t, t + 6) for t, _, _ in keys]) for i in range(3)}
+    frames = []
+    for i in range(n):
+        k = max(j for j, (t, _, _) in enumerate(keys) if t <= i)
+        t, now, p = keys[k]
+        old = keys[max(0, k - 1)][1]
+        gone = i - i % 2 - t + 2 if now["pose"] != "walk" else i - t + 1       # on twos, but for a walk
+        u, eyes = min(1.0, gone / p.over) if k else 1.0, min(1.0, (i - t + 1) / EYES) if k else 1.0
+        u = u if now["pose"] == "walk" else float(posing.ease(u))
+        two = lambda a, c, w: round(a + (c - a) * w, 3)  # noqa: E731
+        dx, dy = two(old["dx"], now["dx"], u), two(old["dy"], now["dy"], u)
+        fresh = k and (now["pose"], now["to"]) != (old["pose"], old["to"])
+        walking = now["pose"] == "walk" and u < 1
+        x, floor = cam.x + (stand[0] + dx) * cam.scale, cam.y + (stand[1] + dy) * cam.scale
+        frames.append(AnimalFrame(x=round(x, 2), y=round(floor, 2), floor=round(floor, 2), s=round(s, 4), sy=PRESSED[i - t] if fresh and i - t < len(PRESSED) else 1,
+                                  pose=now["pose"], step=(i - t) // STEP % 2 if walking else 0, flip=now["to"] == "right", mouth=now["mouth"],
+                                  look=(two(old["look"][0], now["look"][0], eyes), two(old["look"][1], now["look"][1], eyes)),
+                                  lid=1 if i in shut and now["pose"] != "scared" else 0 if now["pose"] == "scared" else two(old["lid"], now["lid"], eyes)))
+    return AnimalPath(who=b.who, behind=b.behind, frames=frames)
 
 
 def _grips(p: Puppet, sheet: ShotSheet, cam: Camera) -> None:
@@ -346,7 +398,8 @@ def build(film: Film, shot: FilmShot, sheet: ShotSheet, cast: Cast, time: Timeli
     things = [props.path(p, figures, n, cam, hand_at, lambda f, who: flexed(f, who, drawn_head(f))) for p in sheet.props if props.moving(p)]
     for t in things:         # things move on twos, like the people
         t.frames = [t.frames[i - i % 2] for i in range(n)]
-    return Params(shot=shot.id, frames=n, camera=cam, lens=lens(shot, n, time), people=list(figures.values()), props=things,
+    animals = [beast(b, shot.id, n, cam, film.places[shot.set][b.who] if b.stand == "place" else b.stand, time) for b in shot.animals]
+    return Params(shot=shot.id, frames=n, camera=cam, lens=lens(shot, n, time), people=list(figures.values()), animals=animals, props=things,
                   cords=[props.cord(c, figures, things, n, cam, hand_at) for c in sheet.cords])
 
 
@@ -379,7 +432,7 @@ def meant(film: Film, sheets: dict[str, ShotSheet], time: Timeline) -> set[int]:
     for s in film.shots:
         zero, keys = time.shots[s.id][0], s.lens if isinstance(s.lens, list) else []
         spans = [(0, SETTLED)] + [(at, at + SETTLED) for a in s.people for at, _, _ in states(a, s.id, time)] + [(time.frame(s.id, k.at), time.frame(s.id, k.at) + k.over) for k in keys]
-        spans += [(time.frame(s.id, k.start), time.frame(s.id, k.end)) for a in s.people for k in a.shakes]
+        spans += [(time.frame(s.id, k.start), time.frame(s.id, k.end)) for a in s.people for k in a.shakes] + [(at, at + max(SETTLED, p.over)) for b in s.animals for at, _, p in beast_states(b, s.id, time)]
         spans += [(p.keys[0].at, p.keys[-1].at) for p in sheets[s.id].props if p.keys] + [(v, v + 1) for p in sheets[s.id].props if p.show for v in p.show]
         out |= {zero + i for a, b in spans for i in range(a - 1, b + 2)}
     return out
@@ -412,4 +465,4 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
         for level, problem in check(film, params, time) + sight.check(params, sheet, None, cast, job_dir):
             r.add(level, problem)
         atomic_write_json(folder / "params.json", params.model_dump())
-        r.outputs[shot.id] = {a.who: [at for at, _, _ in states(a, shot.id, time)] for a in shot.people}      # where each pose fell: effects and things go by it
+        r.outputs[shot.id] = {a.who: [at for at, _, _ in states(a, shot.id, time)] for a in shot.people} | {b.who: [at for at, _, _ in beast_states(b, shot.id, time)] for b in shot.animals}      # where each pose fell: effects and things go by it

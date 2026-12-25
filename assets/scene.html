@@ -1,7 +1,7 @@
 <!doctype html>
 <html><head><meta charset="utf-8">
 <style>body{margin:0;background:#000}#main{position:relative;width:720px;height:1280px;overflow:hidden}#main>svg{position:absolute;inset:0}</style>
-<script src="gsap.min.js"></script><script src="life.js"></script><script src="rig.js"></script><script src="teo.js"></script><script src="beou.js"></script><script src="milem.js"></script><script src="batam.js"></script><script src="ongcoc.js"></script><script src="clothes.js"></script><script src="anims.js"></script><script src="toon.js"></script><script src="puppet.js"></script><script src="ambient.js"></script>
+<script src="gsap.min.js"></script><script src="life.js"></script><script src="rig.js"></script><script src="teo.js"></script><script src="beou.js"></script><script src="milem.js"></script><script src="batam.js"></script><script src="ongcoc.js"></script><script src="clothes.js"></script><script src="anims.js"></script><script src="toon.js"></script><script src="puppet.js"></script><script src="animals.js"></script><script src="ambient.js"></script>
 </head><body>
 <div id="main" data-composition-id="main" data-width="720" data-height="1280" data-start="0" data-duration="{{DURATION}}">
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="1280" viewBox="0 0 720 1280" stroke-linecap="round" stroke-linejoin="round">
@@ -14,6 +14,7 @@
 <g id="props-back">{{PROPS_BACK}}</g>
 <g id="movers-back">{{MOVERS_BACK}}</g>
 <g id="air-back"></g>
+<g id="animals-behind"></g>
 <g id="people"></g>
 <g id="smears"></g>
 <g id="movers-front">{{MOVERS_FRONT}}</g>
@@ -21,6 +22,7 @@
 <g id="tied"></g>
 <g id="hands"></g>
 <g id="heads"></g>
+<g id="animals"></g>
 <g id="movers-top">{{MOVERS_TOP}}</g>
 <g id="props-front">{{PROPS_FRONT}}</g>
 </g>
@@ -91,6 +93,7 @@ function draw(t) {
     e.innerHTML = Puppet.headSvg(f, t, p.character, `p${k}`, k + 3, p.person, P.people.map((q) => q.frames[i]));
     for (const q of [g, h, e]) q.setAttribute("transform", Puppet.transform(f, t, k + 3, p.character));
   });
+  for (const [id, behind] of [["animals-behind", true], ["animals", false]]) document.getElementById(id).innerHTML = (P.animals || []).map((a, k) => (a.behind === behind ? Animals.place(a.who, a.frames[i], `a${k}`) : "")).join("");
   document.getElementById("shadows").innerHTML = things.map(({ p }) => Puppet.propShadow(p, i, LIGHT)).join("") + order.map(({ p, k }) => (p.frames[i] ? Puppet.shadow(p.frames[i], t, p.character, k + 3) : "")).join("");
   document.getElementById("smears").innerHTML = order.map(({ p, k }) => swept(p, k + 3, i)).join("");
   for (const g of tied) g.innerHTML = "";

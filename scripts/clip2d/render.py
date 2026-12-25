@@ -23,7 +23,7 @@ from clip2d.result import Result
 from clip2d.schemas import Clip, ShotSheet, load
 from clip2d.workspace import Workspace
 
-RUNTIME = {"life.js": ASSETS / "life.js", "ambient.js": ASSETS / "ambient.js", "puppet.js": ASSETS / "puppet.js", **{p.name: p for p in TOON_RUNTIME}}
+RUNTIME = {"life.js": ASSETS / "life.js", "ambient.js": ASSETS / "ambient.js", "puppet.js": ASSETS / "puppet.js", "animals.js": ASSETS / "animals" / "animals.js", **{p.name: p for p in TOON_RUNTIME}}
 
 
 class RenderError(RuntimeError):

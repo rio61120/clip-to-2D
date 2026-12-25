@@ -133,3 +133,25 @@ def test_from_direct_to_review(tmp_path, monkeypatch):
     sheet = read_json(d / "shots/S01/shot.json")
     atomic_write_json(d / "shots/S01/shot.json", {**sheet, "overrides": [{"person": "P1", "start": 0, "end": 5, "field": "lean", "value": "3", "reason": "leans back"}]})
     assert "are for clips" in step(direct.run).messages[0]["msg"]
+
+
+def cat(*poses, **more):
+    return script(shots=[SHOTS[0] | {"animals": [{"who": "comnguoi", "stand": [600, 1100, 220], "poses": list(poses), **more}]}, SHOTS[1]])
+
+
+def test_the_cat_walks_in_jumps_and_then_holds_still():
+    story = cat({"pose": "walk", "dx": 200, "lid": 0}, {"at": 1, "pose": "walk", "dx": 0, "over": 20}, {"at": 30, "pose": "sit", "dy": -80, "look": [-1, 0], "lid": 0.5})
+    params, _ = build(story)
+    f = params.animals[0].frames
+    assert (f[0].x, f[-1].x, f[-1].y, f[-1].s) == (800, 600, 1020, 1) and {q.step for q in f[1:20]} == {0, 1} and {q.step for q in f[24:]} == {0}
+    assert f[29].pose == "walk" and f[30].pose == "sit" and f[30].sy < 1 < f[32].sy and f[36].sy == 1
+    assert len({(q.x, q.y, q.pose, q.look, q.sy) for q in f[36:]}) == 1 and {q.lid for q in f[36:]} <= {0.5, 1}
+
+
+def test_the_cat_needs_a_place_in_time_and_space():
+    assert any("the first on 0" in p for p in held.problems(cat({"at": 4}), times(cat({"at": 4}))))
+    assert any("no line b9" in p for p in held.problems(cat({}, {"at": "b9"}), times(cat({}))))
+    nowhere = cat({}, stand="place")
+    assert any("where comnguoi stands" in p for p in film.problems(nowhere))
+    with pytest.raises(ValueError):
+        script(lines=[{"id": "m1", "who": "comnguoi", "text": "Meo."}])

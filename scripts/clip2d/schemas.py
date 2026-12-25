@@ -13,6 +13,7 @@ PERSON = r"^P\d+$"
 SHOT = r"^S\d{2,3}$"
 State = Literal["measured", "interpolated", "missing", "body"]
 Character = Literal["teo", "batam", "beou", "milem", "ongcoc"]   # the owner's toon cast
+Animal = Literal["comnguoi"]                                        # assets/animals: they act and never speak
 Num = float | None
 Point = tuple[float, float] | None
 
@@ -504,6 +505,26 @@ class Actor(Strict):
     shakes: list[Shake] = []
 
 
+class AnimalPose(Strict):
+    """One held drawing of an animal. What is left out stays as it was."""
+    at: At = 0
+    pose: Literal["sit", "lie", "walk", "scared"] | None = None
+    to: Literal["left", "right"] | None = None                 # the side of the screen it faces
+    look: tuple[float, float] | None = None                    # pupils -1..1: + screen-right, + down
+    lid: float | None = Field(default=None, ge=0, le=1)        # 0 wide awake, 0.35 as always, 0.5 it judges, 1 shut
+    mouth: Literal["flat", "down", "smile", "open"] | None = None
+    dx: float | None = None                                    # from where it stands, px of the set; with `walk` it goes there on its legs
+    dy: float | None = None                                    # - up: onto a stool, a bed
+    over: int = Field(default=4, ge=1, le=150)                 # frames until it is there
+
+
+class Beast(Strict):
+    who: Animal
+    stand: Literal["place"] | tuple[float, float, float] = "place"     # as for people; its height is that of the sitting animal
+    behind: bool = False                                       # behind the people instead of in front of them
+    poses: list[AnimalPose] = Field(min_length=1)
+
+
 class LensKey(Strict):
     """From frame `at` the camera looks at x, y of the canvas, `zoom` times nearer; it gets there in `over` frames."""
     at: At
@@ -524,13 +545,14 @@ class FilmShot(Strict):
     camera: tuple[float, float, float] | None = None           # what of the set is in the picture: its middle x, y, and zoom
     lens: Literal["slide_left", "slide_right"] | list[LensKey] = []
     people: list[Actor]
+    animals: list[Beast] = []
 
 
 class Film(Strict):
     schema_version: Literal[1] = 1
     title: str
     voices: dict[Character, Voice] = {}
-    places: dict[str, dict[Character, tuple[float, float, float]]] = {}       # set -> who -> x of the feet, y of the floor, height; the set's own units
+    places: dict[str, dict[Character | Animal, tuple[float, float, float]]] = {}       # set -> who -> x of the feet, y of the floor, height; the set's own units
     lines: list[Line]
     shots: list[FilmShot] = Field(min_length=1)
 
@@ -703,6 +725,27 @@ class PropPath(Strict):
     shadow: OnFloor | None = None               # canvas units at the widest frame
 
 
+class AnimalFrame(Strict):
+    """Canvas units; sy: pressed flat or pulled up while it changes its pose; floor: where its shadow lies."""
+    x: float
+    y: float
+    s: float
+    sy: float = 1
+    floor: float
+    pose: str
+    step: int = 0
+    flip: bool = False
+    look: tuple[float, float] = (0, 0)
+    lid: float = 0
+    mouth: str = "flat"
+
+
+class AnimalPath(Strict):
+    who: Animal
+    behind: bool = False
+    frames: list[AnimalFrame]
+
+
 class CordPath(Strict):
     name: str
     width: float
@@ -731,6 +774,7 @@ class Params(Strict):
     set_path: list[CamKey] | None = None        # over the rest of the set, further away; None: the same as camera_path
     lens: list[LensFrame] | None = None         # over everything, sky and all: the camera of a film from a script
     people: list[Puppet]
+    animals: list[AnimalPath] = []
     cords: list[CordPath] = []
     floor: FloorSeen | None = None
     props: list[PropPath] = []                  # the ones that move, canvas units at the widest frame

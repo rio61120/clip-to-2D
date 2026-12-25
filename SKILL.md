@@ -1,6 +1,6 @@
 ---
 name: clip-to-2d
-description: Make 2D cartoons with the owner's five toon characters (Tèo, Béo Ú, Mi Lém, Bà Tám, Ông Cộc). Two inputs. (1) A short clip (TikTok, Reels, Shorts link or a video file): everyone in it becomes one of the characters, with the clip's cuts, timing, gestures, contacts, expressions, clothes and sound. (2) A script, dialogue or story idea for these characters: script and storyboard with the owner, then the film with a Vietnamese voice for each character, moving lips, held poses and painted sets. Use for "biến clip này thành hoạt hình", "make this clip into animation", "re-animate this video with Tèo", "làm phim hoạt hình từ kịch bản này", "làm tập tiếp theo của Tèo", and to change a film made here. Not for narrated explainers without these characters.
+description: Make 2D cartoons with the owner's five toon characters (Tèo, Béo Ú, Mi Lém, Bà Tám, Ông Cộc). Two inputs. (1) A short clip (TikTok, Reels, Shorts link or a video file): everyone in it becomes one of the characters, with the clip's cuts, timing, gestures, contacts, expressions, clothes and sound. (2) A script, dialogue or story idea for these characters: script and storyboard with the owner, then the film with a Vietnamese voice for each character, moving lips, held poses, fixed Vietnamese places and their cat Cơm Nguội. Use for "biến clip này thành hoạt hình", "make this clip into animation", "re-animate this video with Tèo", "làm phim hoạt hình từ kịch bản này", "làm tập tiếp theo của Tèo", and to change a film made here. Not for narrated explainers without these characters.
 ---
 
 # Clip to 2D
@@ -87,5 +87,6 @@ The owner approves the words and the pictures; the voices are the clock; you cho
 | Things people hold, wear, pull | [props](references/props.md) |
 | Changing what someone in a clip does; hand and face names for both | [overrides](references/overrides.md) |
 | How to frame, move, colour, draw | `engines/motion/`, `engines/hyperframes/rules/`: guides opened from a step, not steps |
+| Fixed places, Vietnamese things, the cat Cơm Nguội | [Tèo's world](references/world.md) |
 | The five characters and how they are built | [CHARACTERS](assets/toon/CHARACTERS.md); only `assets/toon/rig/` is edited |
 | Sound | [sound](references/sound.md) |

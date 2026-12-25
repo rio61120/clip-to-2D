@@ -1,7 +1,12 @@
 /* Paints a set from a list of pieces (set.json -> bg.svg), so that every place of a series has one hand: soft strokes of a wide brush for
  * light and air, round clouds, bushes in three greens, one dark outline. Started by `clip-to-2d paint JOB`. What each piece takes:
- * engines/motion/set-drawing/guide.md#painted-sets. The same list always gives the same picture.
+ * engines/motion/set-drawing/guide.md#painted-sets; the things of things.cjs and the fixed places of assets/places: references/world.md.
+ * The same list always gives the same picture.
  * usage: node paint.cjs set.json bg.svg */
+const fs = require('fs')
+const path = require('path')
+const things = require('./things.cjs')
+const PLACES = path.join(__dirname, '../assets/places')
 const INK = '#1f1d24'
 const f = (v) => Math.round(v * 10) / 10
 
@@ -75,25 +80,45 @@ function painter(line, first) {
     tuft: (_, x, y, s = 1) => `<path d="M${x} ${y}q${f(-3 * s)} ${f(-9 * s)} ${f(-8 * s)} ${f(-12 * s)}M${f(x + 3 * s)} ${y}q0 ${f(-12 * s)} ${f(2 * s)} ${f(-17 * s)}M${f(x + 6 * s)} ${y}q${f(3 * s)} ${f(-8 * s)} ${f(8 * s)} ${f(-11 * s)}" ${ink()}/>`,
     /** any SVG path of your own in the same ink: a post, a line, a table */
     path: (_, d, fill = 'none', width = 1) => `<path d="${d}" fill="${fill}" stroke="${INK}" stroke-width="${f(line * width)}"/>`,
+    /** the same without the ink: a coloured line */
+    stroke: (_, d, colour, width = 4) => `<path d="${d}" fill="none" stroke="${colour}" stroke-width="${width}"/>`,
+    box: (_, x, y, w, h, fill = 'none', width = 1, r = 0) => `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}"${r ? ` rx="${f(Math.min(r, w / 2, h / 2))}"` : ''} fill="${fill}" stroke="${INK}" stroke-width="${f(line * width)}"/>`,
+    oval: (_, x, y, rx, ry, fill = 'none', width = 1) => `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx)}" ry="${f(ry)}" fill="${fill}" stroke="${INK}" stroke-width="${f(line * width)}"/>`,
+    /** words, their middle at x */
+    text: (_, words, x, y, size, colour = INK, turn = 0) => `<text x="${f(x)}" y="${f(y)}" font-size="${f(size)}" font-weight="700" font-family="Arial, 'Liberation Sans', 'DejaVu Sans', sans-serif" text-anchor="middle" fill="${colour}"${turn ? ` transform="rotate(${turn} ${f(x)} ${f(y)})"` : ''}>${words}</text>`,
+    /** pieces seen only inside this rectangle */
+    clip: (box, x, y, w, h, list) => { const id = `clip${uid++}`; return `<clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#${id})">${paint(box, list)}</g>` },
     /** pieces under one id: "floor", or something `ambient` moves */
     group: (box, id, list) => `<g id="${id}">${paint(box, list)}</g>`,
   }
   const escape = (v) => (typeof v === 'string' ? v.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`) : v)
-  const paint = (box, list) => list.map(([name, ...args]) => {
-    if (!pieces[name]) throw new Error(`no piece "${name}" (have: ${Object.keys(pieces).join(', ')})`)
-    return pieces[name](box, ...(name === 'group' ? [escape(args[0]), args[1]] : args.map(escape)))
+  const flat = (list) => list.flatMap((q) => (typeof q[0] === 'string' ? [q] : flat(q)))
+  const paint = (box, list) => flat(list).map(([name, ...args]) => {
+    if (things[name]) return paint(box, [things[name](...args)])
+    if (!pieces[name]) throw new Error(`no piece "${name}" (have: ${[...Object.keys(pieces), ...Object.keys(things)].join(', ')})`)
+    return pieces[name](box, ...args.map(escape))
   }).join('\n')
   return { paint, names: Object.keys(pieces) }
 }
 
-/** set: {viewBox: [x, y, w, h], line: outline width, seed, pieces: [[name, ...values], ...] from far to near} */
+/** A fixed place: {place, view, add} -> the set of assets/places/<place>.json, with the pieces of `add` in front. */
+function placed({ place, view = 'wide', add = [], ...own }) {
+  const have = fs.readdirSync(PLACES).filter((n) => n.endsWith('.json')).map((n) => n.slice(0, -5))
+  if (!have.includes(place)) throw new Error(`no place "${place}" (have: ${have.join(', ')})`)
+  const { views } = JSON.parse(fs.readFileSync(path.join(PLACES, `${place}.json`), 'utf8'))
+  if (!views[view]) throw new Error(`${place} has no view "${view}" (have: ${Object.keys(views).join(', ')})`)
+  return { viewBox: [-40, -40, 800, 1360], ...views[view], ...own, pieces: [...views[view].pieces, ...add] }
+}
+
+/** set: {viewBox: [x, y, w, h], line: outline width, seed, pieces: [[name, ...values], ...] from far to near}, or a fixed place */
 function svg(set) {
+  if (set.place) set = placed(set)
   const box = set.viewBox
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.map(Number).join(' ')}" stroke-linecap="round" stroke-linejoin="round">\n${painter(set.line || 4, set.seed || 7).paint(box, set.pieces)}\n</svg>\n`
 }
 
-module.exports = { svg, names: painter(4, 7).names }
+module.exports = { svg, names: painter(4, 7).names, things: Object.keys(things) }
 if (require.main === module) {
-  const fs = require('fs'), [, , from, to] = process.argv
+  const [, , from, to] = process.argv
   fs.writeFileSync(to, svg(JSON.parse(fs.readFileSync(from, 'utf8'))))
 }

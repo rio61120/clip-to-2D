@@ -1,6 +1,6 @@
 # Drawing a set and its props
 
-Open before drawing `bg.svg` or a prop. Every set is drawn fresh for its film; a series may keep a place it returns to by copying that shot's `set.json`.
+Open before drawing `bg.svg` or a prop. Every set is drawn fresh for its film, but for the [places of Tèo's world](../../../references/world.md#places) in films from a script.
 
 1. **Layout.** From a clip: window, door, sofa, shelf where the clip has them. From a script: only what the lines and the storyboard need, where the action needs it.
 2. **One system.** Same viewpoint, light source and line weight in every piece: outlines 3.5–7 px in a dark tint of the palette, thinner than the characters' ink so the set stays behind them.
@@ -36,11 +36,15 @@ Pieces lie from far to near. After the name come its values in this order; what 
 | `jar`, `tuft` | x, y, size |
 | `ground` | y of its far edge, y of its lower end \| `[[0, colour], [0.5, colour], [1, colour]]`, outline true or false |
 | `path` | the `d` of any SVG path \| fill, outline width (1 is the outline of the set). For everything not in this table: posts, walls, tables, windows. Take it past the edges of the picture, or its outline shows |
+| `box`, `oval` | x, y, width, height · middle x, y, half width, half height \| fill, outline width · `box`: radius of its corners |
+| `stroke` | the `d` of a path, colour, width: a coloured line |
+| `text` | the words, x of their middle, y, size \| colour, degrees |
+| `clip` | x, y, width, height, a list of pieces seen only inside: a view through a window |
 | `group` | an id, a list of pieces |
 
 - `viewBox` is what `direct` prints as `draw_viewbox`.
 - A nearer shot is a drawing of its own, never the wide set enlarged: its lines would get thick and its bushes huge. Two or three large pieces of the same place are enough (sky, a hedge, one leaf), out of the middle where the face is.
-- Rooms: walls and furniture as `path`, light on them as `brush`.
-- A piece used in several films belongs in `scripts/paint.cjs`; one of a single film stays a `path`.
+- Rooms: walls and furniture as `box` and `path`, light on them as `brush`.
+- Ready-made [Vietnamese things](../../../references/world.md#things): roofs, windows, beds, a tea stall. One used in several films belongs there; one of a single film stays a `path`.
 
 Based on [Generative Illustration by iart.ai](https://github.com/iart-ai/generative-illustration-skills/tree/0663e9c405ebb3d9f06bdfbe212ab977a096ddd5), [MIT license](../LICENSE.generative-illustration).

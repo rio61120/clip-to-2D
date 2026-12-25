@@ -49,7 +49,8 @@ These stay the same in every film (`VOICES` in `scripts/clip2d/film.py`). Only w
 | `lead`, `gap`, `tail` | Seconds before the first line (0.15), between two (0.12), after the last (0.25). A shot without words lasts `lead` + `tail`. Reactions live in them |
 | `camera` | `[x, y, zoom]`: the middle of the picture in the set's own units. For two shots of one drawing at two distances |
 | `lens` | `slide_left`, `slide_right`: the cut slides into place. Or keys `{"at", "x", "y", "zoom", "over"}` on the 720×1280 picture, middle 360, 640: a move from the key before, done in `over` frames |
-| `people` | Back to front; for each `who`, `stand`, `poses`, `shakes` |
+| `people` | Back to front; for each `who`, `stand`, `poses`, `shakes`. May be `[]` |
+| `animals` | [Cơm Nguội](world.md#cơm-nguội): `who`, `stand`, `behind`, `poses` |
 
 `stand`: left out, they stand where `places` puts them (x of the feet, y of the floor, height; in the set's units, in every shot of that set). `"half"`: alone, from the belly up. Or their own `[x, floor, height]`. Everybody who stands side by side has floors within 15 px of each other; whoever is further back stands higher up and is smaller.
 
@@ -80,7 +81,7 @@ The owner's yes covers the words, who speaks them, the voices and the shots. Run
 
 `$C2D direct JOB` makes `shots/Sxx/shot.json` and prints `draw_viewbox`, the part of the set that is seen. The first run ends with 30, because nothing is drawn yet; go on until it passes.
 
-1. Paint the first shot of every `set` ([painted sets](../engines/motion/set-drawing/guide.md#painted-sets), [colour](../engines/motion/color-motion/guide.md)). In the other shots of that place let `background.svg` point to the same file, and copy its `description`.
+1. Take the story to a [fixed place](world.md#places) whenever it can happen there. Paint the first shot of every `set` (else [painted sets](../engines/motion/set-drawing/guide.md#painted-sets), [colour](../engines/motion/color-motion/guide.md)). In the other shots of that place let `background.svg` point to the same file, and copy its `description`.
 2. Things: [props](props.md), as in a clip, in the set's units. In a hand: a `hold` with its `grip`; the pose says where the hand is. Things move on twos, straight and a little too far (keys 3–6 frames apart), then stay.
 3. [Sound effects](sound.md#sound-effects) the storyboard names.
 

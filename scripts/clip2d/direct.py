@@ -139,7 +139,7 @@ def scaffold(job_dir: Path) -> None:
         folder = job_dir / "shots" / shot.id
         if script:
             if not (folder / "shot.json").is_file():
-                sheet = ShotSheet(shot=shot.id, set_id=script[shot.id].set, background={"svg": f"shots/{shot.id}/bg.svg", "description": ""}, illustration=not script[shot.id].people, ambient=[])
+                sheet = ShotSheet(shot=shot.id, set_id=script[shot.id].set, background={"svg": f"shots/{shot.id}/bg.svg", "description": ""}, illustration=not (script[shot.id].people or script[shot.id].animals), ambient=[])
                 atomic_write_json(folder / "shot.json", sheet.model_dump())
             continue
         track = load(Track, folder / "track.json")

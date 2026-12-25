@@ -73,7 +73,7 @@ def approval_hash(job_dir: Path) -> str:
     if (job_dir / FILM).is_file():
         film = load(Film, job_dir / FILM)
         return digest([[[line.who, line.text, line.wav] for line in film.lines], {who: v.model_dump() for who, v in film.voices.items()},
-                       [[s.id, s.set, s.lines, sorted(a.who for a in s.people)] for s in film.shots]])
+                       [[s.id, s.set, s.lines, sorted(a.who for a in [*s.people, *s.animals])] for s in film.shots]])
     return digest([file_sha(job_dir / name) if (job_dir / name).is_file() else "missing" for name in APPROVED_FILES])
 
 

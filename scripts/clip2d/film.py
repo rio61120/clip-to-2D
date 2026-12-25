@@ -113,7 +113,7 @@ def problems(film: Film) -> list[str]:
     if ids != [f"S{k:02d}" for k in range(1, len(ids) + 1)]:
         out.append("shots must be S01, S02, S03... in order")
     for s in film.shots:
-        who = [a.who for a in s.people]
+        who = [a.who for a in [*s.people, *s.animals]]
         if len(set(who)) != len(who):
             out.append(f"{s.id}: somebody is in it twice")
         if s.until and not s.lines:
@@ -127,7 +127,7 @@ def problems(film: Film) -> list[str]:
             seen[name] = "goes on" if s.until and name == s.lines[-1] else "done"
         if s.until and s.lines and s.lines[-1] in known and s.until > len(words(known[s.lines[-1]].text)):
             out.append(f"{s.id}: `until` is after the last word of {s.lines[-1]}")
-        for a in s.people:
+        for a in [*s.people, *s.animals]:
             if a.stand == "place" and a.who not in film.places.get(s.set, {}):
                 out.append(f"{s.id}: places.{s.set} does not say where {a.who} stands")
             if a.stand == "half" and len(s.people) > 1:

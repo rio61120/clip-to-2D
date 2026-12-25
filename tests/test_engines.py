@@ -76,3 +76,12 @@ def test_the_guide_of_the_film_sheet_says_what_the_code_does():
     assert all(f"`{s}`" in text for s in SPOTS)
     rows = {(name, float(pitch)) for name, pitch in re.findall(r"^\| [^|]+ \| ([^|]+) \| ([\d.]+) \|$", text, re.M)}
     assert rows == {(v.name, v.pitch) for v in CAST.values()}
+
+
+def test_the_guide_of_the_world_names_what_the_cat_can_do():
+    from clip2d.schemas import AnimalPose, Beast
+
+    text = (SKILL / "references/world.md").read_text(encoding="utf-8")
+    names = [*Beast.model_fields, *AnimalPose.model_fields, "comnguoi"]
+    names += [v for f in ("pose", "mouth", "to") for v in AnimalPose.model_fields[f].annotation.__args__[0].__args__]
+    assert [n for n in names if not re.search(rf'[`"]{n}[`"]', text)] == []

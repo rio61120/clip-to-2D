@@ -1,0 +1,24 @@
+{"name": "Bếp và chỗ ăn cơm", "views": {
+ "wide": {"line": 3.6, "seed": 7, "pieces": [
+  ["wall",330,806,"#f6e3b0",null],
+  ["whitetiles",-60,470,440,640],
+  ["window",30,150,150,150,[["cloud",50,240,100,40]],null],
+  ["rack",212,336],
+  ["hat",274,192],
+  ["stove",472,640,806],
+  ["sauce",278,640],
+  ["thermos",388,640,0.82],
+  ["cupboard",502,330,806],
+  ["foodcover",610,336],
+  ["group","floor",[["tiles",806,1400,"#d98d66","#b9694a",190,20],["path","M-60 806H780","none",null]]]]},
+ "near-left": {"line": 4.6, "seed": 9, "pieces": [
+  ["wall",400,1400,"#f6e3b0",null],
+  ["whitetiles",-60,780,860,1400],
+  ["rack",440,150],
+  ["hat",110,210]]},
+ "near-right": {"line": 4.6, "seed": 12, "pieces": [
+  ["wall",400,1400,"#f6e3b0",null],
+  ["window",-10,130,190,210,[["cloud",0,290,170,70]],null],
+  ["cupboard",590,330,1400],
+  ["foodcover",698,336],
+  ["whitetiles",-60,590,1000,1400]]}}}
