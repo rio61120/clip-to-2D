@@ -1,6 +1,6 @@
 ---
 name: clip-to-2d
-description: Make 2D cartoons with the owner's five toon characters (Tèo, Béo Ú, Mi Lém, Bà Tám, Ông Cộc). Two inputs. (1) A short clip (TikTok, Reels, Shorts link or a video file): everyone in it becomes one of the characters, with the clip's cuts, timing, gestures, contacts, expressions, clothes and sound. (2) A script, dialogue or story idea for these characters: script and storyboard with the owner; building the film from them is not available yet. Use for "biến clip này thành hoạt hình", "make this clip into animation", "re-animate this video with Tèo", "làm phim hoạt hình từ kịch bản này", and to change a film made here. Not for narrated explainers without these characters.
+description: Make 2D cartoons with the owner's five toon characters (Tèo, Béo Ú, Mi Lém, Bà Tám, Ông Cộc). Two inputs. (1) A short clip (TikTok, Reels, Shorts link or a video file): everyone in it becomes one of the characters, with the clip's cuts, timing, gestures, contacts, expressions, clothes and sound. (2) A script, dialogue or story idea for these characters: script and storyboard with the owner, then the film with a Vietnamese voice for each character, moving lips, held poses and painted sets. Use for "biến clip này thành hoạt hình", "make this clip into animation", "re-animate this video with Tèo", "làm phim hoạt hình từ kịch bản này", "làm tập tiếp theo của Tèo", and to change a film made here. Not for narrated explainers without these characters.
 ---
 
 # Clip to 2D
@@ -58,20 +58,34 @@ The clip's sound comes along by itself. Sound effects only when the owner asks: 
 
 ## 4. From a script
 
-[Script](references/script.md): the script with the owner, then the storyboard. **Building the film is not available yet**: tell the owner before you begin.
+The owner approves the words and the pictures; the voices are the clock; you choose poses, cuts and sets; the machine speaks, moves the lips, draws the changes between poses and measures what a viewer would trip over. One look for every film: [held poses](engines/motion/animation-principles/guide.md#held-poses), [cuts and a locked camera](engines/motion/shot-composition/guide.md#6-framing-a-script), [painted sets](engines/motion/set-drawing/guide.md#painted-sets). Result: `final.mp4`, 1080×1920, 30 fps.
+
+| Step | Task | Open | Command | Done when |
+|---|---|---|---|---|
+| 1 | The script | [script](references/script.md#1-script) | | the owner said yes |
+| 2 | The storyboard | [storyboard](references/script.md#2-storyboard) | | the owner said yes |
+| 3 | Write it down for the machine | [film sheet](references/film.md) | `$C2D new film.json` | 0 |
+| 4 | Voices, and with them the time | [voices](references/film.md#voices) | `$C2D voice JOB` | no line that is hard to make out |
+| 5 | Record the owner's yes | [approval](references/film.md#approval) | `$C2D approve JOB` | after their yes to words, voices and storyboard |
+| 6 | Clothes, only when the story changes them | [clothes](references/cast.md#clothes) | write `outfits.json`, `$C2D dress JOB` | you checked `cast.png` |
+| 7 | Sets, things, sounds | [sets and things](references/film.md#sets-and-things) | write `set.json` and `shot.json`, `$C2D paint JOB`, `$C2D direct JOB` | 0 or 10 |
+| 8 | Poses | [what it reports](references/film.md#what-it-reports) | `$C2D retarget JOB` | nothing left in its report that is not meant |
+| 9 | Render | [render](references/render.md) | `$C2D render JOB` | frames match |
+| 10 | Review, hand over | [review](references/review.md) | `$C2D review JOB`, watch, `$C2D finish JOB` | `critic.md` filled, exported to `.outputs/clip2d/JOB/` |
 
 ## 5. Change a film
 
-- Still in the workspace: change its files and run again from the first step they belong to. A new `character` or different shots need a new approval; clothes, sets, props and overrides do not.
+- Still in the workspace: change its files and run again from the first step they belong to. A new `character`, different shots, and in a script other words or voices need a new approval; clothes, sets, props, poses and overrides do not.
 - Finished: `$C2D restore JOB` opens it as a new job ([restore](references/review.md#restore)).
 
 ## Where things are
 
 | Subject | Its one place |
 |---|---|
-| The shot sheet: set, camera, contacts, light | [direct](references/direct.md) |
+| The film sheet of a script: words, voices, cuts, poses, camera | [film](references/film.md) |
+| The shot sheet: set, light, sounds; of a clip also camera and contacts | [direct](references/direct.md) |
 | Things people hold, wear, pull | [props](references/props.md) |
-| Changing what someone does, hand and face names | [overrides](references/overrides.md) |
+| Changing what someone in a clip does; hand and face names for both | [overrides](references/overrides.md) |
 | How to frame, move, colour, draw | `engines/motion/`, `engines/hyperframes/rules/`: guides opened from a step, not steps |
 | The five characters and how they are built | [CHARACTERS](assets/toon/CHARACTERS.md); only `assets/toon/rig/` is edited |
 | Sound | [sound](references/sound.md) |

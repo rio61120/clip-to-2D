@@ -5,7 +5,7 @@ Skill cho Claude Code (và các agent đọc được `SKILL.md`): làm phim ho�
 | Bạn đưa | Nhận lại | Tình trạng |
 |---|---|---|
 | Một clip ngắn (link hoặc file) | Hoạt hình 2D: mỗi người trong clip thành một nhân vật, giữ nguyên nhịp cắt cảnh, cử chỉ, nét mặt, quần áo và **tiếng của clip gốc** | Dùng được |
-| Kịch bản, lời thoại hoặc một ý tưởng | Kịch bản hoàn chỉnh và bảng phân cảnh để bạn duyệt | Phần dựng thành phim đang làm |
+| Kịch bản, lời thoại hoặc một ý tưởng | Kịch bản và bảng phân cảnh để bạn duyệt, rồi phim có **giọng nói tiếng Việt riêng cho từng nhân vật**, miệng khớp lời, bối cảnh vẽ cùng một nét | Dùng được, cần cài thêm phần giọng |
 
 Đầu ra: MP4 1080×1920, 30 fps (đổi cỡ được: 720p, 1440p, 4K, xem [render](references/render.md)). Dò chuyển động và dựng video chạy ngay trên máy bạn, không cần API key riêng cho skill. Agent có xem một số khung hình của clip để vẽ bối cảnh và nhận người.
 
@@ -17,7 +17,7 @@ Skill cho Claude Code (và các agent đọc được `SKILL.md`): làm phim ho�
 | Windows | Windows 10 hoặc 11 |
 | Linux | Ubuntu 20.04, Debian 10, Fedora 29 trở lên hoặc tương đương |
 
-Cần khoảng 1,5 GB trống và mạng để tải. **Không phải cài gì trước ngoài Git**: Python, Node, FFmpeg và trình duyệt, máy thiếu món nào thì bộ cài tự tải món đó vào thư mục riêng của skill (`workspace/clip2d/tools`), không đụng tới những gì đang có trên máy.
+Cần khoảng 1,5 GB trống và mạng để tải; muốn làm phim từ kịch bản thì thêm 1,7 GB cho phần giọng. **Không phải cài gì trước ngoài Git**: Python, Node, FFmpeg và trình duyệt, máy thiếu món nào thì bộ cài tự tải món đó vào thư mục riêng của skill (`workspace/clip2d/tools`), không đụng tới những gì đang có trên máy.
 
 ## Cài
 
@@ -37,6 +37,8 @@ git clone https://github.com/rio61120/clip-to-2D .claude/skills/clip-to-2d
 .claude\skills\clip-to-2d\install.cmd
 ```
 
+Muốn làm phim từ kịch bản thì thêm `--voices` vào cuối lệnh cài (`install.sh --voices` hoặc `install.cmd --voices`). Giọng chạy trên máy bạn, không cần tài khoản hay API key.
+
 Thấy `Ready` là xong. Máy ảo Linux tối giản có thể thiếu vài thư viện hệ thống; khi đó bộ cài in sẵn lệnh `apt` cần chạy.
 
 Muốn dùng ở mọi dự án thì clone vào `~/.claude/skills/clip-to-2d`; khi đó video nằm trong `~/.outputs/clip2d/`.
@@ -47,13 +49,19 @@ Mở Claude Code trong dự án rồi nói:
 
 > Biến clip này thành hoạt hình: https://www.tiktok.com/...
 
-Hoặc đưa đường dẫn một file video. Chưa rõ bạn muốn kiểu nào thì agent sẽ hỏi. Với một clip, agent sẽ:
+Hoặc đưa đường dẫn một file video, hoặc một kịch bản:
+
+> Làm phim hoạt hình từ kịch bản này: Bà Tám: "Tèo! Chuyện này bà chỉ kể mình mày thôi đấy." ...
+
+Chưa rõ bạn muốn kiểu nào thì agent sẽ hỏi. Với một clip, agent sẽ:
 
 1. Tải clip, tách cảnh, dò chuyển động.
 2. Cho bạn xem ai thành nhân vật nào. **Bạn duyệt rồi nó mới làm tiếp.**
 3. Vẽ lại bối cảnh, dựng hoạt hình, gắn tiếng của clip gốc khớp với hình.
 4. Đưa video so sánh cạnh clip gốc để bạn xem.
 5. Xuất vào `.outputs/clip2d/<mã job>/`.
+
+Với một kịch bản, bạn duyệt hai lần: lời thoại, rồi bảng phân cảnh. Sau đó agent thu giọng, vẽ cảnh, dựng phim và xuất vào cùng chỗ đó.
 
 Vài câu hay dùng:
 
@@ -63,6 +71,8 @@ Vài câu hay dùng:
 - "Bỏ tiếng clip gốc đi."
 - "Thêm hiệu ứng âm thanh vui vào mấy chỗ gật đầu."
 - "Mở lại video hôm qua, cho nhân vật nữ vẫy tay ở cuối."
+- "Câu cuối cho Ông Cộc nói chậm lại." (phim từ kịch bản)
+- "Dùng bản thu giọng của tôi cho câu này." (phim từ kịch bản)
 
 ## Khi trục trặc
 
@@ -80,5 +90,6 @@ Cập nhật: `git -C .claude/skills/clip-to-2d pull`, rồi chạy lại lệnh
 
 - Bạn tự chịu trách nhiệm về quyền đăng bản làm lại từ clip của người khác, gồm cả nhạc và giọng nói trong tiếng gốc. TikTok, YouTube có thể tắt tiếng hoặc đánh bản quyền.
 - Kho hiệu ứng âm thanh kèm theo là CC0, xem `assets/sfx/LICENSES.md`. Giấy phép của các hướng dẫn chuyển động nằm trong `engines/`.
-- Các chương trình bộ cài tải về (Python, Node, FFmpeg bản GPL, trình duyệt) không nằm trong repo; nguồn và mã băm ghi ở `toolchain.lock`.
+- Giọng nói: [VieNeu-TTS v3 Turbo](https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo), [MOSS-Audio-Tokenizer-Nano](https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano) và bộ [nhận giọng tiếng Việt](https://huggingface.co/XDcobra/wav2vec2-large-xlsr-53-vietnamese-ONNX), đều Apache 2.0. Tác giả VieNeu ghi rõ các giọng có sẵn được dùng trong video kiếm tiền. Đừng nhái giọng người thật khi chưa được phép.
+- Các chương trình bộ cài tải về (Python, Node, FFmpeg bản GPL, trình duyệt) không nằm trong repo; nguồn và mã băm ghi ở `toolchain.lock`, `voices.lock` và `assets/voices.json`.
 - Skill và năm nhân vật chưa có giấy phép mở: muốn dùng lại cho việc khác, hãy hỏi chủ repo.

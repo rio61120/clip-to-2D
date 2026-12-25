@@ -33,6 +33,7 @@ The characters keep their heads, hair and bodies; they wear what the clip's pers
 - Never a real brand, club crest, sponsor or the clip's own lettering: a plain `badge` and neutral words in their place.
 - A part you leave out is the character's own (legs hidden by a table). `shots` holds only the parts that differ in that shot; it is for someone who changes clothes.
 - Clothes do not touch joints, timing or the approval: after a change run `dress`, then `render`. Glasses and hats of other shapes: [props](props.md).
+- **In a film from a script** they wear what the owner drew. Write `outfits.json` (the same shape, with the `P` numbers that `voice` printed) only when the story changes somebody's clothes, and only for them.
 
 ## Approval
 

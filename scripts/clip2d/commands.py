@@ -5,15 +5,19 @@ import argparse
 
 from clip2d.cli import command
 from clip2d.result import Result
-from clip2d.workspace import Workspace, approval_state, approve, stage_status, workspace_root
+from clip2d.workspace import FILM, Workspace, approval_state, approve, stage_status, workspace_root
 
 
-def _job(args: argparse.Namespace, stage: str) -> tuple[Workspace, Result, object]:
+def _job(args: argparse.Namespace, stage: str, made_from: str = "") -> tuple[Workspace, Result, object]:
+    """made_from: "clip" or "script" for a step that only one of them has."""
     ws = Workspace(workspace_root(args.workspace))
     r = Result(stage, args.job_id)
     d = ws.job_dir(args.job_id)
     if not (d / "job.json").is_file():
         r.error("job not found", job_dir=str(d))
+        return ws, r, None
+    if made_from and made_from != ("script" if (d / FILM).is_file() else "clip"):
+        r.error(f"{stage} is a step for a film from a {made_from}, and this job is not one")
         return ws, r, None
     return ws, r, d
 
@@ -41,12 +45,12 @@ def approve_cmd(args: argparse.Namespace) -> int:
     if d:
         missing = [n for n in ("clip.json", "cast.json") if not (d / n).is_file()]
         if "clip.json" in missing:
-            r.error("clip.json missing: run intake first")
+            r.error(f"clip.json missing: run {'voice' if (d / FILM).is_file() else 'intake'} first")
         elif missing:
             r.error("cast.json missing: run cast first")
         else:
             approve(d, args.note)
-            r.info("cast and shot list approved")
+            r.info("script, voices and shots approved" if (d / FILM).is_file() else "cast and shot list approved")
             r.outputs["approval"] = approval_state(d)
     return r.emit(args.json)
 
@@ -81,7 +85,7 @@ def doctor_cmd(args: argparse.Namespace) -> int:
 
 
 def _new_args(p: argparse.ArgumentParser) -> None:
-    p.add_argument("source", help="clip URL or local file")
+    p.add_argument("source", help="clip URL or local file; or the film.json of a script")
     p.add_argument("--cookies", help="cookies.txt for posts that need a login")
 
 
@@ -89,13 +93,31 @@ def _new_args(p: argparse.ArgumentParser) -> None:
 def new_cmd(args: argparse.Namespace) -> int:
     from pathlib import Path
 
-    from clip2d import intake
+    from clip2d import film, intake
 
     ws = Workspace(workspace_root(args.workspace))
+    script = args.source.lower().endswith(".json")
+    if script and not Path(args.source).expanduser().is_file():
+        r = Result("new")
+        r.error(f"source file not found: {args.source}")
+        return r.emit(args.json)
     job_id, d = ws.new_job(args.source)
     r = Result("new", job_id)
     r.outputs["job_dir"] = str(d)
-    intake.run(d, ws, r, Path(args.cookies) if args.cookies else None)
+    if script:
+        film.create(d, r)
+    else:
+        intake.run(d, ws, r, Path(args.cookies) if args.cookies else None)
+    return r.emit(args.json)
+
+
+@command("voice", _job_arg)
+def voice_cmd(args: argparse.Namespace) -> int:
+    from clip2d import film
+
+    ws, r, d = _job(args, "voice", "script")
+    if d:
+        film.voice(d, ws, r)
     return r.emit(args.json)
 
 
@@ -110,7 +132,7 @@ def intake_cmd(args: argparse.Namespace) -> int:
 
     from clip2d import intake
 
-    ws, r, d = _job(args, "intake")
+    ws, r, d = _job(args, "intake", "clip")
     if d:
         intake.run(d, ws, r, Path(args.cookies) if args.cookies else None)
     return r.emit(args.json)
@@ -120,7 +142,7 @@ def intake_cmd(args: argparse.Namespace) -> int:
 def track_cmd(args: argparse.Namespace) -> int:
     from clip2d import track
 
-    ws, r, d = _job(args, "track")
+    ws, r, d = _job(args, "track", "clip")
     if d:
         track.run(d, ws, r)
     return r.emit(args.json)
@@ -130,7 +152,7 @@ def track_cmd(args: argparse.Namespace) -> int:
 def cast_cmd(args: argparse.Namespace) -> int:
     from clip2d import cast
 
-    ws, r, d = _job(args, "cast")
+    ws, r, d = _job(args, "cast", "clip")
     if d:
         cast.run(d, ws, r)
     return r.emit(args.json)
@@ -143,6 +165,16 @@ def dress_cmd(args: argparse.Namespace) -> int:
     ws, r, d = _job(args, "dress")
     if d:
         outfit.run(d, ws, r)
+    return r.emit(args.json)
+
+
+@command("paint", _job_arg)
+def paint_cmd(args: argparse.Namespace) -> int:
+    from clip2d import direct
+
+    ws, r, d = _job(args, "paint")
+    if d:
+        direct.paint(d, ws, r)
     return r.emit(args.json)
 
 

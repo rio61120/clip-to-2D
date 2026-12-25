@@ -14,11 +14,15 @@
 - Never slide, stretch or cut the sound by hand: tracked movement keeps the clip's timing, which is why the two match. Someone restaged with `still` no longer moves on the clip's beats; tell the owner when that shows.
 - Rights: when you hand over the video, say once that the music and voices in it belong to someone else, that TikTok or YouTube may mute or claim it, and that the owner is responsible for the right to post something made from the clip.
 
+## The voices of a script
+
+`voice` mixes `sound.flac` from the spoken lines, levelled for phones, over the faint air of the place; `render` takes it as it is. No music unless the owner gives a piece they have the right to. How the lines are made: [voices](film.md#voices).
+
 ## Sound effects
 
-Only when the owner asks. They come only from `assets/sfx/` (19 CC0 one-shots; `manifest.json` gives the use and length of each, `LICENSES.md` the credits) and play over the clip's sound, which dips under each one and comes back.
+For a clip only when the owner asks; for a script the few the approved storyboard names. They come only from `assets/sfx/` (20 CC0 one-shots; `manifest.json` gives the use and length of each, `LICENSES.md` the credits) and play over the clip's sound or the voices, which dips under each one and comes back.
 
-`$C2D retarget JOB` prints the **beats** of each shot (frame: who does what). Place effects on them in `shot.json`:
+`$C2D retarget JOB` prints the **beats** of each shot (frame: who does what; of a script the frames of each pose). Place effects on them in `shot.json`:
 
 ```json
 "sfx": [
@@ -51,6 +55,7 @@ Only when the owner asks. They come only from `assets/sfx/` (19 CC0 one-shots; `
 | caught out, scared | `cartoon-gulp` |
 | sudden stop | `record-scratch` |
 | awkward silence | `crickets` |
+| the camera whips, a cloth is pulled away | `swish` |
 | reveal · success · failure · joke lands | `dun-dun-dun` · `tada` · `sad-trombone` · `rimshot` |
 
 Changing only `sfx` does not draw the shot again: rerun `direct`, `render` (it only mixes and joins again) and `review`.

@@ -2,6 +2,7 @@
 Standard library only, because setup.py uses it before anything is installed."""
 from __future__ import annotations
 
+import hashlib
 import os
 import platform
 import shutil
@@ -26,6 +27,11 @@ def key() -> str:
 
 def venv_python(tools: Path) -> Path:
     return tools / "venv" / ("Scripts/python.exe" if WINDOWS else "bin/python")
+
+
+def voices_key(skill: Path) -> str:
+    """What the voices were installed from (setup.py --voices): another key, and they are out of date."""
+    return "".join(hashlib.sha256((skill / f).read_bytes()).hexdigest() for f in ("voices.lock", "assets/voices.json"))
 
 
 def node(tools: Path) -> Path:

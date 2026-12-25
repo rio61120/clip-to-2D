@@ -1,6 +1,6 @@
 # Retarget
 
-`$C2D retarget JOB` (needs a valid approval) writes `shots/Sxx/params.json`: one toon puppet per person, per frame.
+For a film from a clip; what a script gets is in [the film sheet](film.md#what-it-reports). `$C2D retarget JOB` (needs a valid approval) writes `shots/Sxx/params.json`: one toon puppet per person, per frame.
 
 - Placement: the character's head centre sits on the person's face centre; size from the face width (280 rig units per face width). Without a camera anchor the clip's camera motion comes through the faces. With one, `camera_path` (per frame `k, x, y`; world = the canvas at the widest frame) moves the people, the props and the floor, and `set_path` the rest of the set: the camera measured on the set by `track`, smoothed so that its moves stay and its shake goes. `direct` widens `draw_viewbox` to all that the two show. A non-9:16 clip is cropped around the faces, or zoomed out with `bg_extend` when they do not fit the safe area.
 - Standing: with the camera taken out, people stand on their feet. The spine bends and the knees give to bring the head where the face is; the feet stay planted and take a step only when the body has moved on (`posing.plant`).

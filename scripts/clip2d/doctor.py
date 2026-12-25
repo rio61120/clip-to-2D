@@ -10,7 +10,7 @@ import urllib.request
 
 from clip2d.jsonio import file_sha, read_json
 from clip2d import machine
-from clip2d.paths import ASSETS
+from clip2d.paths import ASSETS, SKILL
 from clip2d.result import Result
 from clip2d.workspace import Workspace
 
@@ -78,6 +78,13 @@ def run(ws: Workspace, r: Result, net: bool = False) -> None:
             r.blocked(f"model {name} missing: run install again")
         elif file_sha(path) != spec["sha256"]:
             r.error(f"model {name} sha256 mismatch: delete it and run install again")
+    ready = ws.tools / "voices" / ".ready"
+    if not ready.is_file():
+        r.outputs["voices"] = "not installed (only films from a script need them: run install again with --voices)"
+    elif ready.read_text() != machine.voices_key(SKILL):
+        r.warn("the voices are of an older version of the skill: run install again")
+    else:
+        r.outputs["voices"] = "installed" if machine.works([str(machine.venv_python(ready.parent)), "-c", "import onnxruntime, soundfile, soxr, vieneu"]) else "broken: delete tools/voices and run install again with --voices"
     if not any(m["level"] in ("error", "blocked") for m in r.messages) and not tracks(ws):
         r.blocked(f"MediaPipe is installed but does not start{libraries()}")
     if not os.path.isfile(machine.hyperframes(ws.tools)[1]):

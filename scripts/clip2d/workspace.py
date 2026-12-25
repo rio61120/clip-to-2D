@@ -9,8 +9,10 @@ from typing import Literal
 
 from clip2d.jsonio import atomic_write_json, digest, file_sha, read_json
 from clip2d.paths import SKILL
+from clip2d.schemas import Film, load
 
 APPROVED_FILES = ("clip.json", "cast.json")
+FILM = "film.json"      # a job with this file is a film from a script
 STAGE_FILES = {"clip": "clip.json", "cast": "cast.json", "approved": None, "final": "final.mp4",
                "review": "review/report.json"}
 
@@ -67,6 +69,11 @@ class Workspace:
 
 
 def approval_hash(job_dir: Path) -> str:
+    """What the owner said yes to: who is who and the shots of a clip; the words, the voices and the shots of a script, not its timing."""
+    if (job_dir / FILM).is_file():
+        film = load(Film, job_dir / FILM)
+        return digest([[[line.who, line.text, line.wav] for line in film.lines], {who: v.model_dump() for who, v in film.voices.items()},
+                       [[s.id, s.set, s.lines, sorted(a.who for a in s.people)] for s in film.shots]])
     return digest([file_sha(job_dir / name) if (job_dir / name).is_file() else "missing" for name in APPROVED_FILES])
 
 

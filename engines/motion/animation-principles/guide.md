@@ -1,17 +1,19 @@
 # Motion principles
 
-Open before writing any acting (a `still` or `move` override, a line of a storyboard), and when a movement feels wrong. Written for flat 2D animation at 9:16, 30 fps.
+Open before writing any acting (the poses of a script, a `still` or `move` override of a clip), and when a movement feels wrong. Written for flat 2D animation at 9:16, 30 fps.
 
 ## Who decides what
 
-| Film from | Poses, their time, cuts | We add |
+| Film from | Poses, their time, cuts | How people move between two poses |
 |---|---|---|
-| a clip | The clip: head motion, gestures, contacts, expressions, mouths, camera. **Between two poses we decide**: movement copied frame by frame looks mechanical, so `posing.py` keeps the key poses at their own time and gives them wind-up, overshoot and settle. It never adds a pose or moves one to another beat | `still` acting, `move`, `camera.moves`, `ambient`, hair and cloth |
-| a script | The approved storyboard: every action hangs on a line ([events](#events-on-a-line)) | The same |
+| a clip | The clip: head motion, gestures, contacts, expressions, mouths, camera | [In flowing movement](#following-a-clip) (`posing.py`): the key poses stay at their own time and get wind-up, overshoot and settle, because movement copied frame by frame looks mechanical. It never adds a pose or moves one to another beat |
+| a script | The approved storyboard, on the words of the lines | They do not: [held poses](#held-poses) (`held.py`) |
 
-What we add is timed in `scripts/clip2d/acting.py`. Change a number there, not in one job.
+The numbers are in `scripts/clip2d/acting.py` and `held.py`. Change one there, not in one job.
 
-## Three questions before adding a movement
+## For both
+
+Three questions before adding a movement:
 
 | Pillar | Question | Decides |
 |---|---|---|
@@ -19,21 +21,56 @@ What we add is timed in `scripts/clip2d/acting.py`. Change a number there, not i
 | Micro-story | What is the anticipation → action → result? | Order, who moves first |
 | Believability | Is it heavy or light, where does it touch? | Weight, secondary motion, curved paths |
 
-## Three motion layers
+- **One thing at a time.** One idea per moment, and one person who shows it. When everything moves alike, nothing stands out.
+- **The size of a movement says how much it matters.** A big wind-up before a small action, and the same timing for everything, are the two commonest mistakes.
+- **Lips and face carry a line, a hand helps, the body stays out of it.**
 
-- **Primary:** the action the eye follows. Only one at a time: while one person acts, the others listen, and answer 6–12 frames later.
-- **Secondary:** reactions to it. Hair drags behind the head, the hand arrives after the forearm. Computed for every person, never keyed.
-- **Ambient:** the set breathing ([ambient world](../../hyperframes/rules/ambient-world.md)). Never demands attention.
+## Held poses
 
-Nothing on screen is ever frozen: who holds a pose still breathes, blinks and looks around ([moving holds](../../hyperframes/rules/moving-holds.md)).
+For a film from a script. You choose the poses, the skill draws the changes.
 
-## Easing
+1. **Pose to pose.** Find the one or two drawings that tell the line with the sound off, and put each on the word it belongs to. Between two poses nothing moves but lips, eyes and blinks.
+2. **Whoever speaks stands still.** No nod, hop or sway on the beat of the words: it reads as a tic. What talks is the mouth, the eyes, the brows, a tilt of the head, one hand.
+3. **Whoever listens only looks.** They answer with the eyes, 4–12 frames after the word that hits them.
+4. **A change is as big as what it means:**
 
-- Never `linear`, except for loops and the middle of a walk.
-- Into a pose: anticipation, ease, about 5% too far, settle. Back to rest: ease-in-out, no overshoot. Heavy things start slowly and overshoot less, light ones snap.
-- A slow end is forgiven, a slow start is not.
+   | Change | Takes | For |
+   |---|---|---|
+   | Eyes, brows, lids | 3 frames | A thought, a side glance |
+   | Head tilt, a hand | 4 frames, no wind-up; the hand 5% too far | The word that counts |
+   | A turn (`view`) | 4 frames, through the front with the eyes shut | Somebody new to look at |
+   | The whole body (`whole`) | 6 frames: straight in, 20% too far, back | A fright, a start. At most once in a line, best in the pause after it; most shots have none |
 
-## Durations at 30 fps
+5. **Stillness is the wind-up of a joke.** 8–20 frames in which nobody moves, then the big reaction at once. Hold the last look 1–2.5 s.
+6. **Push the pose, not the amount of movement.** Draw the few poses that matter too strong, take back a fifth, and leave the rest quiet: exaggeration shows only beside something calm.
+7. **Back and forth** (scratching, waving, a laugh) is two drawings in turn (`shakes`), 3–4 frames each, for as long as it means something.
+
+`retarget` and `review` measure it: a body that drifts more than 2 px while its owner speaks, more than one whole action in a line, a head too near. `direct` refuses a pose that moves the body without `whole`, and names poses under 8 frames apart and stretches of 5 s without a change.
+
+### Events on a line
+
+An event is one thing that changes what the viewer knows, tied to the words during which it happens. In a storyboard:
+
+| Part | What to write |
+|---|---|
+| When | The word it falls on, or the pause after the line. A sound effect goes on the same frame |
+| Lead, action, result | Who moves first and with what, what they do, what is different afterwards |
+| Contact | For a touch, a hit, a hand-over: which two surfaces, where, and what gives way. A thing reacts only after it is touched and stays in the hand until it is let go |
+
+- Events of one shot do not overlap. Two in a row with the same lead, action and result need a reason.
+- How a shot ends is how the next one in the same place begins: same hands, same props, same side.
+
+## Following a clip
+
+What we add to a clip's movement: `still` acting, `move`, `camera.moves`, `ambient`, hair and cloth.
+
+- **Primary** is the action the eye follows, one at a time: the others listen, and answer 6–12 frames later. **Secondary** is what it sets off, hair behind the head, the hand after the forearm: computed for every person, never keyed. **Ambient** is the set breathing ([ambient world](../../hyperframes/rules/ambient-world.md)).
+- Nobody is ever frozen: who holds a pose still breathes, blinks and looks around ([moving holds](../../hyperframes/rules/moving-holds.md)).
+- **Easing.** Never `linear`, except for loops and the middle of a walk. Into a pose: anticipation, ease, about 5% too far, settle. Back to rest: ease-in-out, no overshoot. Heavy things start slowly and overshoot less, light ones snap. A slow end is forgiven, a slow start is not.
+- **Anticipation:** 2–4 frames the other way before the action. The chin lifts before a nod, the arm dips before it rises, the eyes go first.
+- **Follow-through:** attached parts stop 40–80 ms after the body.
+- **Arcs:** arms turn at their joints, so hands draw curves. Never move a hand in a straight line by hand-written targets.
+- **Squash and stretch:** built into the library moves and added to everyone who follows a clip (`flex.py`). Never scale one axis of a character by hand.
 
 | Beat | Duration |
 |---|---|
@@ -46,38 +83,19 @@ Nothing on screen is ever frozen: who holds a pose still breathes, blinks and lo
 
 Camera moves: [composition](../shot-composition/guide.md#5-camera-moves). Moves of the library: [acting moves](../../hyperframes/rules/acting-moves.md). When distance or size doubles, add 30–50% duration.
 
-## Anticipation, follow-through, arcs
-
-- **Anticipation:** 2–4 frames the other way before the action. The chin lifts before a nod, the arm dips before it rises, the eyes go first.
-- **Follow-through:** attached parts stop 40–80 ms after the body.
-- **Arcs:** arms turn at their joints, so hands draw curves. Never move a hand in a straight line by hand-written targets.
-- **Squash and stretch:** built into the library moves and added to everyone who follows a clip (`flex.py`). Never scale one axis of a character by hand.
-
-## Events on a line
-
-For a script. An event is one thing that changes what the viewer knows, tied to the line during which it happens:
-
-| Part | What to write |
-|---|---|
-| Line | Which line, or the pause after it |
-| `start` < `peak` < `end` | Shares of that line, 0 to 1: the wind-up begins, the moment that counts (a hit, a look, the word that lands), the result can be read. A sound effect goes on the peak |
-| Lead, action, result | Who moves first and with what, what they do, what is different afterwards |
-| Contact | For a touch, a hit, a hand-over: which two surfaces, where, and what gives way. A thing reacts only after it is touched and stays in the hand until it is let go |
-
-- Events of one shot do not overlap and are in order. Two in a row with the same lead, action and result need a reason.
-- Something visible changes at least every 5 s; a long line gets a second event or a reaction of the listener.
-- How a shot ends is how the next one in the same place begins: same hands, same props, same side.
-
 ## Diagnosis
 
-| Feels | Fix |
-|---|---|
-| Stiff | The arm or head starts without anticipation, or everything stops on the same frame |
-| Sluggish | Cut about 30% of the duration |
-| Metronome | Blinks, nods or beats repeat at one interval: use `phrases` and `blinks` |
-| Poses pop | A `move` too short to come in and go out, or two with a small gap: [chains](../../hyperframes/rules/acting-moves.md#rules) |
-| Slideshow | `still` where the owner did not ask for it. Use `hold`, add `ambient` |
-| Feet slide | A walking move without an `x`, or `stand` changed between two overrides |
-| Fights the clip | A `move` laid over a gesture the clip already has: remove the move |
+| Feels | Film from | Fix |
+|---|---|---|
+| Bobs along with the words | script | The pose moves the body while they speak: take out `whole`, or put it after the line |
+| Busy, nothing lands | script | Too many poses: keep the one on the word that counts |
+| Dead | script | No listener's look, no stillness before the reaction, or the shot is longer than its idea: cut |
+| Stiff | clip | The arm or head starts without anticipation, or everything stops on the same frame |
+| Sluggish | both | Cut about 30% of the duration; in a script the voice's `rate`, `gap` and `tail` |
+| Metronome | clip | Blinks, nods or beats repeat at one interval: use `phrases` and `blinks` |
+| Poses pop | clip | A `move` too short to come in and go out, or two with a small gap: [chains](../../hyperframes/rules/acting-moves.md#rules) |
+| Slideshow | clip | `still` where the owner did not ask for it. Use `hold`, add `ambient` |
+| Feet slide | clip | A walking move without an `x`, or `stand` changed between two overrides |
+| Fights the clip | clip | A `move` laid over a gesture the clip already has: remove the move |
 
-Adapted from [Motion Design by iart.ai](https://github.com/iart-ai), [MIT license](../LICENSE).
+Adapted from [Motion Design by iart.ai](https://github.com/iart-ai), [MIT license](../LICENSE), and, for held poses, [Animation Principles by Dylan Tarre](https://github.com/dylantarre/animation-principles), [MIT license](../LICENSE.animation-principles).

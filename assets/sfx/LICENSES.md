@@ -1,6 +1,6 @@
 # Licences
 
-Every sound here is CC0 1.0 (public domain dedication) on Freesound; credit is optional and given here as thanks.
+Every sound here is CC0 1.0 (public domain dedication). All but `swish` come from Freesound; credit is optional and given here as thanks.
 
 | File | Title | Author | Source |
 |---|---|---|---|
@@ -23,3 +23,4 @@ Every sound here is CC0 1.0 (public domain dedication) on Freesound; credit is o
 | `mouth/cartoon-gulp.ogg` | Cartoon - Gulp! | Breviceps | https://freesound.org/people/Breviceps/sounds/450624/ |
 | `mouth/fart.ogg` | perfect-fart.mp3 | TV_LING | https://freesound.org/people/TV_LING/sounds/523467/ |
 | `ambience/crickets.ogg` | cricket chirping (slow) | _sinny_ | https://freesound.org/people/_sinny_/sounds/822935/ |
+| `swish/swish.ogg` | Swish | made for this skill | filtered noise |

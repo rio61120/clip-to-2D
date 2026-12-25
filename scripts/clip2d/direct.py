@@ -4,15 +4,18 @@ from __future__ import annotations
 import math
 import re
 import statistics
+import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from pydantic import ValidationError
 
-from clip2d import props, sound
+from clip2d import film, machine, props, sound
 from clip2d.jsonio import atomic_write_json
+from clip2d.paths import SKILL
 from clip2d.result import Result
-from clip2d.schemas import HAND_SHAPES, Cast, Clip, Contact, ShotSheet, Track, load
+from clip2d.schemas import HAND_SHAPES, Cast, Clip, Contact, ShotSheet, Speech, Track, load
+from clip2d.workspace import Workspace
 
 MIN_CONTACT_FRAMES = 4
 
@@ -131,8 +134,14 @@ def floor_edge(svg: Path) -> float | None:
 
 def scaffold(job_dir: Path) -> None:
     clip, cast = load(Clip, job_dir / "clip.json"), load(Cast, job_dir / "cast.json")
+    script = {s.id: s for s in film.load_film(job_dir).shots} if film.is_script(job_dir) else {}
     for shot in clip.shots:
         folder = job_dir / "shots" / shot.id
+        if script:
+            if not (folder / "shot.json").is_file():
+                sheet = ShotSheet(shot=shot.id, set_id=script[shot.id].set, background={"svg": f"shots/{shot.id}/bg.svg", "description": ""}, illustration=not script[shot.id].people, ambient=[])
+                atomic_write_json(folder / "shot.json", sheet.model_dump())
+            continue
         track = load(Track, folder / "track.json")
         atomic_write_json(folder / "suggestions.json",
                           {"contacts": [c.model_dump() for c in suggest_contacts(track, cast, shot.id)],
@@ -264,8 +273,47 @@ VALUES = {
 }
 
 
+def paint(job_dir: Path, ws: Workspace, r: Result) -> None:
+    """shots/Sxx/set.json -> bg.svg, for sets made of painted pieces (scripts/paint.cjs)."""
+    lists = sorted((job_dir / "shots").glob("*/set.json"))
+    if not lists:
+        r.error("no shots/Sxx/set.json to paint (engines/motion/set-drawing/guide.md#painted-sets)")
+    for path in lists:
+        got = subprocess.run([str(machine.node(ws.tools)), str(SKILL / "scripts/paint.cjs"), str(path), str(path.with_name("bg.svg"))], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if got.returncode:
+            why = next((line for line in got.stderr.splitlines() if "Error" in line), "it does not start")
+            r.error(f"{path.parent.name}: set.json: {why}")
+        else:
+            r.info(f"{path.parent.name}: bg.svg painted")
+
+
+def _covers(shot: str, svg: Path, need: list[int], why: str, r: Result) -> None:
+    bx, by, bw, bh = viewbox(svg)
+    if bx > need[0] + 0.5 or by > need[1] + 0.5 or bx + bw < need[0] + need[2] - 0.5 or by + bh < need[1] + need[3] - 0.5:
+        r.error(f"{shot}: {svg.name} viewBox must cover {' '.join(map(str, need))} {why}")
+
+
+def _around(x0: float, y0: float, x1: float, y1: float) -> list[int]:
+    return [math.floor(x0), math.floor(y0), math.ceil(x1) - math.floor(x0), math.ceil(y1) - math.floor(y0)]
+
+
+def _check_script(shot, sheet: ShotSheet, svg: Path, r: Result) -> None:
+    """What a film from a script says elsewhere, and how much of its set is seen."""
+    from clip2d.held import region
+
+    x, y, w, h = region(shot)
+    need = _around(x, y, x + w, y + h)
+    r.outputs[shot.id] = {"draw_viewbox": need}
+    _covers(shot.id, svg, need, "(the picture and 40 px round it, where the camera whips)", r)
+    if sheet.overrides or sheet.contacts or sheet.camera or sheet.floor:
+        r.error(f"{shot.id}: poses, touches and the camera of a script are in film.json; overrides, contacts, camera and floor in shot.json are for clips")
+    if sheet.set_id != shot.set:
+        r.error(f"{shot.id}: set_id is {sheet.set_id!r} here and {shot.set!r} in film.json")
+
+
 def validate(job_dir: Path, r: Result) -> None:
     clip, cast = load(Clip, job_dir / "clip.json"), load(Cast, job_dir / "cast.json")
+    script = {s.id: s for s in film.load_film(job_dir).shots} if film.is_script(job_dir) else {}
     for shot in clip.shots:
         folder = job_dir / "shots" / shot.id
         try:
@@ -276,6 +324,8 @@ def validate(job_dir: Path, r: Result) -> None:
         problem = _check_svg(job_dir / sheet.background.svg)
         if problem:
             r.error(f"{shot.id}: {problem} ({sheet.background.svg})")
+        elif script:
+            _check_script(script[shot.id], sheet, job_dir / sheet.background.svg, r)
         else:
             from clip2d.camera import shot_camera, visible_region
 
@@ -292,12 +342,9 @@ def validate(job_dir: Path, r: Result) -> None:
                 wx0, wy0, wx1, wy1 = world_view(params)
                 x0, y0 = min(x0, (wx0 - cam.x) / cam.scale), min(y0, (wy0 - cam.y) / cam.scale)
                 x1, y1 = max(x1, (wx1 - cam.x) / cam.scale), max(y1, (wy1 - cam.y) / cam.scale)
-            need = [math.floor(x0), math.floor(y0), math.ceil(x1) - math.floor(x0), math.ceil(y1) - math.floor(y0)]
+            need = _around(x0, y0, x1, y1)
             r.outputs[shot.id] = {"work_size": [clip.work.width, clip.work.height], "draw_viewbox": need}
-            bx, by, bw, bh = viewbox(job_dir / sheet.background.svg)
-            if bx > need[0] + 0.5 or by > need[1] + 0.5 or bx + bw < need[0] + need[2] - 0.5 or by + bh < need[1] + need[3] - 0.5:
-                r.error(f"{shot.id}: bg.svg viewBox must cover {' '.join(map(str, need))} in work-video coordinates "
-                        f"(the clip is {clip.work.width}x{clip.work.height}; the camera shows that region over the shot)")
+            _covers(shot.id, job_dir / sheet.background.svg, need, f"in work-video coordinates (the clip is {clip.work.width}x{clip.work.height}; the camera shows that region over the shot)", r)
         if not sheet.background.description.strip():
             r.error(f"{shot.id}: describe the background in shot.json")
         present = set(people_in_shot(cast, shot.id).values())
@@ -349,5 +396,17 @@ def validate(job_dir: Path, r: Result) -> None:
 
 
 def run(job_dir: Path, r: Result) -> None:
+    if film.is_script(job_dir):
+        from clip2d.held import problems, warnings
+
+        script = film.load_film(job_dir)
+        if why := film.out_of_step(job_dir, script):
+            r.error(why)
+            return
+        time = film.timeline(script, load(Speech, job_dir / film.LINES))
+        for problem in problems(script, time):
+            r.error(problem)
+        for problem in warnings(script, time) if r.code < 30 else ():
+            r.warn(problem)
     scaffold(job_dir)
     validate(job_dir, r)

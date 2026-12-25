@@ -436,13 +436,122 @@ class ShotSheet(Strict):
         return [] if value is None else value
 
 
-# ---------- shots/Sxx/params.json ----------
-
 # every hand the pipeline can draw (rig.js HANDS; toon.js HAND and THUMB translate). wrap: fingers and thumb round a thing, the palm behind it
 HandShape = Literal["fist", "open", "offer", "relaxed", "point", "peace", "ok", "thumbs_up", "thumbs_down", "stop", "wave", "crossed", "grab",
                     "pinch", "wrap", "carry"]
 HAND_SHAPES = get_args(HandShape)
 
+
+# ---------- film.json: a film from a script (film.py times it, held.py acts it) ----------
+
+LINE = r"^[a-z][a-z0-9_]*$"
+At = int | str        # a frame of the shot, or a word: "bt1.3" its third word, "bt1" its start, "bt1.end", "end" the last frame; with "+4" or "-2" frames
+
+
+class Voice(Strict):
+    name: str                                                  # a preset voice of the speaking model (references/script.md)
+    pitch: float = Field(default=1, ge=0.7, le=1.4)            # lower is older and heavier
+    rate: float = Field(default=4.9, ge=2.5, le=7)             # words a second
+
+
+class Line(Strict):
+    id: str = Field(pattern=LINE)
+    who: Character
+    text: str = Field(min_length=1)
+    wav: str | None = None                                     # the owner's own recording of it, a file inside the job
+
+
+class HandAt(Strict):
+    to: str | tuple[float, float]                              # a named place (held.SPOTS), or x, y in the character's rig units
+    shape: HandShape = "relaxed"
+    angle: float | None = None                                 # where the hand points: 0 down, + toward screen-right; None: along the arm
+
+
+class Pose(Strict):
+    """One held drawing. What is left out stays as it was in the pose before."""
+    at: At = 0
+    whole: bool = False                                        # the body acts too, straight into it and too far: a fright, a start. Rare
+    view: Literal["front", "left3", "right3"] | None = None
+    tilt: float | None = Field(default=None, ge=-18, le=18)    # head, + toward screen-right
+    lean: float | None = Field(default=None, ge=-20, le=20)    # body, the same
+    dx: float | None = None                                    # feet, from where they stand, px of the set
+    dy: float | None = Field(default=None, ge=-14, le=40)      # - up on the toes, + knees bent, rig units
+    left: Literal["down", "drawn"] | HandAt | None = None      # screen sides; down: it hangs; drawn: as the owner drew it at rest
+    right: Literal["down", "drawn"] | HandAt | None = None
+    face: str | None = None                                    # a drawn face (laugh, panic...), "neutral" for the live one below
+    look: tuple[float, float] | None = None                    # pupils -1..1: + screen-right, + down
+    brow: tuple[float, float] | None = None                    # up -0.45..0.7, degrees with the inner end down
+    up: float | None = Field(default=None, ge=0, le=0.7)       # share of the eye under the upper lid, and under the lower one
+    lo: float | None = Field(default=None, ge=0, le=0.4)
+    curve: float | None = Field(default=None, ge=-1, le=1)     # the closed mouth: corners down .. up
+    mouth: tuple[Literal["a", "e", "i", "o", "u", "auto"], float] | None = None      # while silent, and how tall it is: ["o", 0.6] gapes; ["auto", 1] shuts it
+    blink: bool = False
+
+
+class Shake(Strict):
+    """Back and forth between two drawings: scratching, waving, laughing."""
+    start: At
+    end: At
+    what: Literal["left", "right", "body"]
+    by: tuple[float, float]                                    # rig units
+    every: int = Field(default=3, ge=2, le=8)                  # frames per drawing
+
+
+class Actor(Strict):
+    who: Character
+    stand: Literal["place", "half"] | tuple[float, float, float] = "place"     # place: where film.places has them; half: alone, from the belly up; or x, floor, height
+    poses: list[Pose] = Field(min_length=1)
+    shakes: list[Shake] = []
+
+
+class LensKey(Strict):
+    """From frame `at` the camera looks at x, y of the canvas, `zoom` times nearer; it gets there in `over` frames."""
+    at: At
+    x: float = 360
+    y: float = 640
+    zoom: float = Field(default=1, ge=1, le=3)
+    over: int = Field(default=6, ge=1, le=60)
+
+
+class FilmShot(Strict):
+    id: str = Field(pattern=SHOT)
+    set: str                                                   # shots in one place share it (set_id)
+    lines: list[str] = []
+    until: int | None = Field(default=None, ge=2)              # cut just before this word of the last line; the next shot goes on with it
+    lead: float = Field(default=0.15, ge=0, le=5)              # seconds before the first line, between two lines, and after the last
+    gap: float = Field(default=0.12, ge=0, le=3)
+    tail: float | None = Field(default=None, ge=-0.3, le=10)   # 0.25, or -0.04 with `until`; a shot without lines lasts lead + tail
+    camera: tuple[float, float, float] | None = None           # what of the set is in the picture: its middle x, y, and zoom
+    lens: Literal["slide_left", "slide_right"] | list[LensKey] = []
+    people: list[Actor]
+
+
+class Film(Strict):
+    schema_version: Literal[1] = 1
+    title: str
+    voices: dict[Character, Voice] = {}
+    places: dict[str, dict[Character, tuple[float, float, float]]] = {}       # set -> who -> x of the feet, y of the floor, height; the set's own units
+    lines: list[Line]
+    shots: list[FilmShot] = Field(min_length=1)
+
+
+class Spoken(Strict):
+    """A line as it was spoken (voice/lines.json)."""
+    key: str                                                   # what it was made from
+    seconds: float
+    words: list[str]
+    letters: list[tuple[int, str, float]]                      # word, letter, second
+    loud: list[float]                                          # per frame, 1 = as loud as this line gets
+    heard: str                                                 # what the recogniser understood, and how near that is to the text
+    score: float
+
+
+class Speech(Strict):
+    schema_version: Literal[1] = 1
+    lines: dict[str, Spoken] = {}
+
+
+# ---------- shots/Sxx/params.json ----------
 
 class Arm(Strict):
     tx: float
@@ -556,6 +665,16 @@ class CamKey(Strict):
     y: float
 
 
+class LensFrame(Strict):
+    """The window of the canvas that fills the picture, and how far it is blurred along its way while it whips."""
+    x: float
+    y: float
+    w: float
+    h: float
+    bx: float = 0
+    by: float = 0
+
+
 class Puppet(Strict):
     person: str = Field(pattern=PERSON)
     character: Character
@@ -610,6 +729,7 @@ class Params(Strict):
     camera: Camera
     camera_path: list[CamKey] | None = None     # over the people, the props and the floor
     set_path: list[CamKey] | None = None        # over the rest of the set, further away; None: the same as camera_path
+    lens: list[LensFrame] | None = None         # over everything, sky and all: the camera of a film from a script
     people: list[Puppet]
     cords: list[CordPath] = []
     floor: FloorSeen | None = None
@@ -620,7 +740,7 @@ class Params(Strict):
         for p in self.people:
             if len(p.frames) != self.frames:
                 raise ValueError(f"{p.person}: length {len(p.frames)} != frames {self.frames}")
-        for name, path in (("camera_path", self.camera_path), ("set_path", self.set_path)):
+        for name, path in (("camera_path", self.camera_path), ("set_path", self.set_path), ("lens", self.lens)):
             if path is not None and len(path) != self.frames:
                 raise ValueError(f"{name}: length {len(path)} != frames {self.frames}")
         return self
@@ -651,6 +771,7 @@ class Review(Strict):
 SCHEMAS: dict[str, tuple[type[BaseModel], str]] = {
     "clip": (Clip, "intake"), "track": (Track, "track"), "cast": (Cast, "cast"), "outfits": (Wardrobe, "dress"),
     "shot": (ShotSheet, "direct"), "params": (Params, "retarget"), "review": (Review, "review"),
+    "film": (Film, "new"), "speech": (Speech, "voice"),
 }
 M = TypeVar("M", bound=BaseModel)
 

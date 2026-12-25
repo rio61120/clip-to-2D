@@ -15,7 +15,7 @@ from clip2d.jsonio import atomic_write_json, digest, file_sha
 from clip2d.paths import ASSETS, TOON_RUNTIME
 from clip2d.result import Result
 from clip2d.schemas import Cast, Clip, Track, load
-from clip2d.workspace import Workspace, approval_state
+from clip2d.workspace import FILM, Workspace, approval_state
 
 MAX_DELTA_E = 18.0
 Lab = tuple[float, float, float]
@@ -86,7 +86,9 @@ def require_approval(job_dir: Path, r: Result) -> bool:
     state = approval_state(job_dir)
     if state == "valid":
         return True
-    if state == "stale":
+    if (job_dir / FILM).is_file():
+        r.blocked("not approved, or the words, voices or shots changed since: show the owner the storyboard, let them hear sound.flac, then run approve")
+    elif state == "stale":
         r.blocked("approval stale: cast.json or clip.json changed after approve; show cast.png again and re-approve")
     else:
         r.blocked("not approved: show cast.png and the shot list to the owner, then run approve")
@@ -123,9 +125,11 @@ def draw_sheet(job_dir: Path, ws: Workspace, cast: Cast, outfits: dict[str, dict
     for k, p in enumerate(cast.people):
         y = 10 + k * row
         whole = job_dir / "cast" / f"{p.id}-clothes.jpg"
-        crop = Image.open(whole if whole.is_file() else job_dir / p.crop).convert("RGB")
-        crop.thumbnail((320, 320))
-        sheet.paste(crop, (10, y))
+        crop = whole if whole.is_file() else job_dir / p.crop
+        if crop.is_file():        # nobody to compare with in a film from a script
+            crop = Image.open(crop).convert("RGB")
+            crop.thumbnail((320, 320))
+            sheet.paste(crop, (10, y))
         pic = _portrait(ws, p.character, outfits.get(p.id))
         if pic and pic.is_file():
             im = Image.open(pic).convert("RGBA")

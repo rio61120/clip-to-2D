@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from clip2d import sight, sound
+from clip2d import film, sight, sound
 from clip2d.cuts import cut_frames, scene_changes
 from clip2d.direct import people_in_shot
 from clip2d.ffmpeg import count_frames, run as ff
@@ -13,7 +13,7 @@ from clip2d.jsonio import atomic_write_json, file_sha
 from clip2d.result import Result
 from clip2d.retarget import BRIDGE
 from clip2d.series import spans
-from clip2d.schemas import Cast, Clip, Params, Review, ShotSheet, Track, load
+from clip2d.schemas import Cast, Clip, Params, Review, ShotSheet, Speech, Track, load
 from clip2d.workspace import Workspace
 
 STILL_DIFF = 2.0
@@ -66,7 +66,7 @@ def _strip(compare: Path, centre: int, dest: Path) -> None:
 
 def run(job_dir: Path, ws: Workspace, r: Result) -> None:
     clip, cast = load(Clip, job_dir / "clip.json"), load(Cast, job_dir / "cast.json")
-    work, final = job_dir / clip.work.path, job_dir / "final.mp4"
+    work, final, script = job_dir / clip.work.path, job_dir / "final.mp4", film.is_script(job_dir)
     if not final.is_file():
         r.error("final.mp4 missing: run render first")
         return
@@ -88,18 +88,28 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
         cuts.append({"source": shot.start, "final": offset, "delta": delta})
         if delta is None or abs(delta) > 1:
             r.error(f"cut at source frame {shot.start} lands at {offset} in final.mp4")
+    asked: set[int] = set()
+    if script:
+        from clip2d import held
+
+        story = film.load_film(job_dir)
+        if why := film.out_of_step(job_dir, story):
+            r.error(why)
+            return
+        time = film.timeline(story, load(Speech, job_dir / film.LINES))
+        asked = held.meant(story, {s.id: load(ShotSheet, job_dir / "shots" / s.id / "shot.json") for s in clip.shots}, time)
     # Re-detection is only a hint: shots that share a drawn set may change too little to score as a cut.
     found = cut_frames(*scene_changes(final), fps=30)
     expected = {c["source"] for c in cuts}
-    for extra in sorted(f for f in found if all(abs(f - e) > 1 for e in expected)):
+    for extra in sorted(f for f in found if f not in asked and all(abs(f - e) > 1 for e in expected)):
         r.review(f"final.mp4 looks like it cuts at frame {extra}, where the source does not")
     still, light = look(final)
-    if still > STILL_LIMIT:
+    if still > STILL_LIMIT and not script:       # a film from a script is made of held drawings
         r.review(f"still_ratio {still} over {STILL_LIMIT}: the animation freezes, unless the owner asked for people who stand still")
     chroma, dark = colour(final)
     if dark > DARK_LIMIT:
         r.review(f"{dark:.0%} of the frames are dark: the look is bright (engines/motion/color-motion/guide.md)")
-    jumps = pops(_grey(final), [c["source"] for c in cuts])
+    jumps = [f for f in pops(_grey(final), [c["source"] for c in cuts]) if f not in asked]
     if jumps:
         r.warn(f"the picture jumps on frames {', '.join(map(str, jumps))}: a pose or prop pops. In critic.md say why it is meant, "
                "or bridge it (engines/hyperframes/rules/acting-moves.md)")
@@ -148,15 +158,16 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
             overrides += [{"shot": shot.id, **o.model_dump()} for o in sheet.overrides]
             if sheet.illustration:
                 illustration.append(shot.id)
-            if (folder / "track.json").is_file() and (folder / "params.json").is_file():
-                for level, problem in sight.check(load(Params, folder / "params.json"), sheet, load(Track, folder / "track.json"), cast, job_dir):
+            if (script or (folder / "track.json").is_file()) and (folder / "params.json").is_file():
+                params, track = load(Params, folder / "params.json"), None if script else load(Track, folder / "track.json")
+                for level, problem in sight.check(params, sheet, track, cast, job_dir) + (held.check(story, params, time) if script else []):
                     r.add(level, problem)
                     seen.append(problem)
 
     review = job_dir / "review"
     (review / "strips").mkdir(parents=True, exist_ok=True)
     compare = review / "compare.mp4"
-    if not work.is_file():
+    if not work.is_file() and not script:
         r.warn("the clip is not here (restored job): compare.mp4 shows the animation only")
     pair = (["-i", str(work), "-i", str(final)], "[0:v]scale=720:1280,setsar=1[a];[1:v]scale=720:1280,setsar=1[b];[a][b]hstack[v]", "1:a?") \
         if work.is_file() else (["-i", str(final)], "[0:v]scale=720:1280,setsar=1[v]", "0:a?")

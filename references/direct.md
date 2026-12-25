@@ -1,6 +1,6 @@
 # Direct each shot
 
-`$C2D direct JOB` creates `shots/Sxx/shot.json`, writes what the machine suggests to `suggestions.json` (contacts, camera anchor, floor), prints the region you have to draw (`draw_viewbox`), and checks everything. Work through the list below for every shot and rerun `direct` until it returns PASS; a warning you have read and accept is fine.
+For a film from a script only [sets and things](film.md#sets-and-things) use this sheet. For a clip `$C2D direct JOB` creates `shots/Sxx/shot.json`, writes what the machine suggests to `suggestions.json` (contacts, camera anchor, floor), prints the region you have to draw (`draw_viewbox`), and checks everything. Work through the list below for every shot and rerun `direct` until it returns PASS; a warning you have read and accept is fine.
 
 All places are in **work-video coordinates** (the clip's own pixels, `work` size in `clip.json`) unless a field says canvas pixels (the 720×1280 picture).
 

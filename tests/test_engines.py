@@ -18,7 +18,7 @@ def test_engines_are_guides_with_their_licences():
     engines = SKILL / "engines"
     assert {p.name for p in engines.iterdir() if p.is_dir()} == {"motion", "hyperframes"}
     assert not list(engines.rglob("SKILL.md"))
-    assert all((engines / p).is_file() for p in ("motion/LICENSE", "motion/LICENSE.generative-illustration", "hyperframes/LICENSE"))
+    assert all((engines / p).is_file() for p in ("motion/LICENSE", "motion/LICENSE.generative-illustration", "motion/LICENSE.animation-principles", "hyperframes/LICENSE"))
 
 
 def test_links_lead_somewhere():
@@ -62,3 +62,17 @@ def test_the_guide_of_overrides_has_every_field_and_name_once():
     assert set(fields) - set(VALUES) == {"hidden", "still", "stand", "move"}
     assert all(f"`{name}`" in text for name in (*FACES, *SHAPES, *VOICED, *STILL))
     assert all(f"`{g}`" in (SKILL / "references/props.md").read_text(encoding="utf-8") for g in Hold.model_fields["grip"].annotation.__args__)
+
+
+def test_the_guide_of_the_film_sheet_says_what_the_code_does():
+    from clip2d.film import VOICES as CAST, problems
+    from clip2d.held import SPOTS
+    from clip2d.schemas import Actor, Film, FilmShot, LensKey, Pose, Shake
+
+    text = (SKILL / "references/film.md").read_text(encoding="utf-8")
+    assert problems(Film.model_validate_json(re.search(r"```json\n(.*?)```", text, re.S)[1])) == []
+    fields = {f for m in (Actor, FilmShot, LensKey, Pose, Shake) for f in m.model_fields}
+    assert {f for f in fields if not re.search(rf'[`"]{f}[`"]', text)} == set()
+    assert all(f"`{s}`" in text for s in SPOTS)
+    rows = {(name, float(pitch)) for name, pitch in re.findall(r"^\| [^|]+ \| ([^|]+) \| ([\d.]+) \|$", text, re.M)}
+    assert rows == {(v.name, v.pitch) for v in CAST.values()}

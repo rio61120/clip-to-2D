@@ -1,0 +1,107 @@
+"""film.json: what is wrong with it, when everything happens, and what voids the owner's yes."""
+import pytest
+
+from clip2d import film
+from clip2d.cli import main
+from clip2d.jsonio import atomic_write_json, read_json
+from clip2d.result import Result
+from clip2d.schemas import Speech
+from clip2d.workspace import approval_state
+from scripts_media import LINES, SHOTS, job, said, script, speak
+
+
+def times(story):
+    return film.timeline(story, Speech.model_validate({"lines": {l.id: {**said(l.text), "key": ""} for l in story.lines}}))
+
+
+def test_shots_are_cut_round_the_voices():
+    t = times(script())
+    assert t.shots == {"S01": (0, 66), "S02": (66, 105)}        # 0.15 + 6 words of 0.3 s + 0.25; 0.15 + 3 words + 0.25
+    assert [t.frame("S01", ref) for ref in ("a1", "a1.3", "a1.3-4", "a1.end+5", "end", "end-8", 12)] == [4, 22, 18, 63, 65, 57, 12]
+    for bad in ("a1.7", "a1.0", "c9", "a1.end.2", "word"):
+        with pytest.raises(ValueError, match="S01"):
+            t.frame("S01", bad)
+
+
+def test_a_line_goes_on_over_a_cut():
+    first, rest = {**SHOTS[0], "until": 3}, {**SHOTS[0], "id": "S02"}
+    story = script(lines=LINES[:1], shots=[first, rest])
+    t = times(story)
+    assert not film.problems(story)
+    cut = t.shots["S01"][1]
+    assert cut == round((0.15 + 0.6 - 0.04) * 30) and t.frame("S02", "a1.3") == round(0.75 * 30) - cut
+    assert t.span("a1", "S01") == (4, cut) and t.span("a1", "S02")[0] == 0
+
+
+@pytest.mark.parametrize("change, says", [
+    ({"lines": [LINES[0], {**LINES[1], "id": "a1"}]}, "same id"),
+    ({"lines": [LINES[0], {**LINES[1], "text": "Dạ, 3 lần."}]}, "numbers as words"),
+    ({"shots": [SHOTS[0]]}, "line b1 is in no shot"),
+    ({"shots": [SHOTS[0], {**SHOTS[1], "id": "S03"}]}, "in order"),
+    ({"shots": [SHOTS[0], {**SHOTS[1], "lines": ["b1", "a1"]}]}, "already spoken"),
+    ({"shots": [{**SHOTS[0], "until": 3}, SHOTS[1]]}, "no later shot goes on"),
+    ({"shots": [SHOTS[0], {**SHOTS[1], "until": 9}]}, "after the last word"),
+    ({"shots": [{**SHOTS[0], "set": "street"}, SHOTS[1]]}, "places.street does not say where teo stands"),
+    ({"shots": [{**SHOTS[0], "people": [{**p, "stand": "half"} for p in SHOTS[0]["people"]]}, SHOTS[1]]}, "`half` is for one person")])
+def test_a_wrong_film_sheet_is_told_before_anything_is_spoken(change, says):
+    assert any(says in p for p in film.problems(script(**change))), film.problems(script(**change))
+
+
+def test_only_new_lines_are_spoken_again(tmp_path, monkeypatch):
+    ws, d = job(tmp_path, monkeypatch)
+    asked = []
+    monkeypatch.setattr(film, "_speak", lambda job_dir, ws, story, todo, r: asked.extend(l.id for l in todo) or speak(job_dir, ws, story, todo, r))
+    film.voice(d, ws, Result("voice"))
+    assert asked == [] and (d / "sound.flac").is_file()
+    data = read_json(d / film.FILM)
+    data["lines"][1]["text"] = "Dạ, con nghe đây."
+    atomic_write_json(d / film.FILM, data)
+    assert "run voice" in film.out_of_step(d, film.load_film(d))
+    film.voice(d, ws, Result("voice"))
+    assert asked == ["b1"] and film.out_of_step(d, film.load_film(d)) is None
+
+
+def test_the_yes_covers_words_voices_and_shots_not_poses_or_time(tmp_path, monkeypatch):
+    _, d = job(tmp_path, monkeypatch)
+
+    def after(change):
+        data = read_json(d / film.FILM)
+        change(data)
+        atomic_write_json(d / film.FILM, data)
+        state = approval_state(d)
+        return state
+
+    assert approval_state(d) == "valid"
+    assert after(lambda f: f["shots"][0].update(lead=0.6)) == "valid"
+    assert after(lambda f: f["shots"][1]["people"][0]["poses"][1].update(tilt=2)) == "valid"
+    assert after(lambda f: f["lines"][1].update(text="Dạ thôi.")) == "stale"
+    assert after(lambda f: f["lines"][1].update(text=LINES[1]["text"])) == "valid"
+    assert after(lambda f: f.update(voices={"teo": {"name": "Xuân Vĩnh"}})) == "stale"
+
+
+def test_a_step_of_the_other_kind_of_film_says_so(tmp_path, monkeypatch, capsys):
+    ws, d = job(tmp_path, monkeypatch)
+    for step in ("track", "cast", "intake"):
+        assert main(["--workspace", str(ws.root), step, d.name]) == 30
+        assert "film from a clip" in capsys.readouterr().out
+
+
+def test_without_the_voices_it_says_how_to_get_them(tmp_path, monkeypatch):
+    real = film._speak
+    ws, d = job(tmp_path, monkeypatch)
+    (d / film.LINES).unlink()
+    monkeypatch.setattr(film, "_speak", real)
+    r = Result("voice")
+    film.voice(d, ws, r)
+    assert r.code == 40 and "--voices" in r.messages[-1]["msg"]
+
+
+def test_a_recording_outside_the_job_is_refused(tmp_path, monkeypatch):
+    ws, d = job(tmp_path, monkeypatch)
+    data = read_json(d / film.FILM)
+    data["lines"][0]["wav"] = "../secret.wav"
+    (d.parent / "secret.wav").write_bytes(b"x")
+    atomic_write_json(d / film.FILM, data)
+    r = Result("voice")
+    film.voice(d, ws, r)
+    assert r.code == 30 and "inside the job" in r.messages[0]["msg"]

@@ -1,6 +1,6 @@
 # Moving holds: people who stay alive
 
-Open whenever a person gets a `still` override. A held pose is never a frozen drawing: it reads as still while the body breathes, blinks and looks around.
+For films from a clip; people in a film from a script [hold their poses](../../motion/animation-principles/guide.md#held-poses). Open whenever a person gets a `still` override. Here a held pose is never a frozen drawing: it reads as still while the body breathes, blinks and looks around.
 
 ## Choose what keeps moving
 

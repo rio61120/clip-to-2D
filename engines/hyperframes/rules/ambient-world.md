@@ -1,6 +1,8 @@
 # Ambient world: sets that feel alive
 
-For every shot. `ambient` in `shot.json` keeps something in the set moving gently for the whole shot. `direct` warns while it is missing. Write `[]` only when the owner wants the set still, or the clip's own camera never rests.
+For every shot of a film from a clip. A film from a script stands as still as its poses: there `ambient` is only for what the story needs (snow, a lamp that fails), and nothing is missing without it.
+
+`ambient` in `shot.json` keeps something in the set moving gently for the whole shot. `direct` warns while it is missing. Write `[]` only when the owner wants the set still, or the clip's own camera never rests.
 
 ```json
 "ambient": [

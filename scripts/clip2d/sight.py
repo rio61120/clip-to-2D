@@ -102,8 +102,8 @@ def _clip_too(track: Track, owner: dict[str, str], pid: str, a: int, b: int) -> 
     return sum(any(near(f, h, i) for f in faces for h in hands) for i in range(a, b + 1)) > 0.4 * (b - a + 1)
 
 
-def faces(params: Params, sheet: ShotSheet, track: Track, cast: Cast, job_dir: Path) -> list[tuple[str, str]]:
-    """(level, message) for each spell in which somebody's eyes or mouth cannot be seen."""
+def faces(params: Params, sheet: ShotSheet, track: Track | None, cast: Cast, job_dir: Path) -> list[tuple[str, str]]:
+    """(level, message) for each spell in which somebody's eyes or mouth cannot be seen. track: None for a film from a script."""
     out, owner = [], people_in_shot(cast, params.shot)
     boxes = {p.name: viewbox(job_dir / p.svg) for p in sheet.props if p.hold and p.z >= 0}      # a held thing is drawn tight in its viewBox; a loose one may be mostly air
     for p in params.people:
@@ -130,15 +130,18 @@ def faces(params: Params, sheet: ShotSheet, track: Track, cast: Cast, job_dir: P
                     out.append(("review", f"{name}{who}: move it with its keys (counted from the hand), or the hand with hand_left / hand_right"))
                     continue
                 if kind == "body":
-                    out.append(("review", f"{name}{who}: put {p.person} in front with layer_order, or part them with stand or shift"))
+                    out.append(("review", f"{name}{who}: put {p.person} in front with layer_order, or part them"))
                     continue
                 whose = next(q for q in params.people if q.person == who)
-                screen, clip = "left" if side == "l" else "right", _clip_too(track, owner, p.person, a, b)
+                screen, clip = "left" if side == "l" else "right", track is not None and _clip_too(track, owner, p.person, a, b)
+                if track is None:
+                    out.append(("review", f"{name}{'their own' if who == p.person else who + chr(39) + 's'} {screen} hand: move that hand in its pose, or say why it hides the face"))
+                    continue
                 spot = _clear(params, p, next(i for i in range((a + b) // 2, b + 1) if whose.frames[i] and mask[i]), side, views["front"]["mouth"]) if who == p.person and mask[(a + b) // 2:b + 1].any() else None
                 out.append(("warning" if clip else "review", f"{name}{'their own' if who == p.person else who + chr(39) + 's'} {screen} hand"
                             + (": it is on the face in the clip too, so leave it when that is the story" if clip else ": the clip has no hand there")
                             + (f"; to clear it, hand_{screen} \"{spot}\"" if spot else f"; to clear it, hand_{screen} of {who}")))
-        out += [("review", f"{params.shot} {a}..{b - 1}: {p.person}'s face is outside the picture: camera.wide or aside, or stand") for a, b in spans(gone, GAP, 12)]
+        out += [("review", f"{params.shot} {a}..{b - 1}: {p.person}'s face is outside the picture: {'camera.wide or aside, or stand' if track else 'move the lens or the person'}") for a, b in spans(gone, GAP, 12)]
     return out
 
 
@@ -157,7 +160,7 @@ def sizes(params: Params, sheet: ShotSheet) -> list[tuple[str, str]]:
         jumps = [on[j + 1][0] for j in range(len(on) - 1) if on[j + 1][0] == on[j][0] + 1 and max(s[j + 1] / s[j], s[j] / s[j + 1]) > GROWS]
         if jumps:
             out.append(("review", f"{params.shot}: {p.person} changes size at once on frame{'s' * (len(jumps) > 1)} {', '.join(map(str, jumps[:6]))}"))
-        head = float(np.median([f.s * RIG_FACE_W * (params.camera_path[i].k if params.camera_path else 1) for i, f in on]))
+        head = float(np.median([math.dist(on_screen(params, i, (0, 0)), on_screen(params, i, (RIG_FACE_W * f.s, 0))) for i, f in on]))
         if not SMALL <= head <= LARGE:
             out.append(("review", f"{params.shot}: {p.person}'s head is {head:.0f} px wide in a picture of {CANVAS_W}: {'too small for a phone, bring the camera nearer' if head < SMALL else 'hardly fits, use camera.wide'}"))
     limit = LEVEL if horizon is not None else APART
@@ -172,5 +175,5 @@ def sizes(params: Params, sheet: ShotSheet) -> list[tuple[str, str]]:
     return out
 
 
-def check(params: Params, sheet: ShotSheet, track: Track, cast: Cast, job_dir: Path) -> list[tuple[str, str]]:
+def check(params: Params, sheet: ShotSheet, track: Track | None, cast: Cast, job_dir: Path) -> list[tuple[str, str]]:
     return faces(params, sheet, track, cast, job_dir) + sizes(params, sheet)

@@ -15,16 +15,16 @@ from clip2d.result import Result
 from clip2d.review import UNWATCHED
 from clip2d.schemas import Clip, ShotSheet, load
 from clip2d.sound import TRACK
-from clip2d.workspace import JOB_ID, Workspace
+from clip2d.workspace import FILM, JOB_ID, Workspace
 
 ARCHIVE = "production.zip"
-KEEP = ("final.mp4", TRACK, "job.json", "clip.json", "cast.json", "outfits.json", "review/report.json", "review/critic.md",
-        "shots/*/shot.json", "shots/*/params.json", "shots/*/track.json", "shots/*/scenery.json", "shots/*/*.svg", "shots/*/scene/*")
+KEEP = ("final.mp4", TRACK, "job.json", FILM, "voice/*.wav", "voice/lines.json", "clip.json", "cast.json", "outfits.json", "review/report.json", "review/critic.md",
+        "shots/*/shot.json", "shots/*/set.json", "shots/*/params.json", "shots/*/track.json", "shots/*/scenery.json", "shots/*/*.svg", "shots/*/scene/*")
 # made from the clip, or rebuilt by a command
 DROP = ("source/*", "media/*", "cast/*", "cast.png", "review/compare.mp4", "review/strips/*", "shots/*/keyframes/*",
         "shots/*/plate.jpg", "shots/*/scenery.key", "shots/*/detections.json", "shots/*/closer.json", "shots/*/suggestions.json")
 JUNK = {".DS_Store"}
-SUFFIXES = {".json", ".md", ".svg", ".mp4", ".html", ".js", ".signature", ".flac", ""}
+SUFFIXES = {".json", ".md", ".svg", ".mp4", ".html", ".js", ".signature", ".flac", ".wav", ""}
 MAX_FILES, MAX_BYTES = 5000, 2 * 1024**3
 
 
@@ -177,5 +177,6 @@ def restore(source: str, ws: Workspace, r: Result) -> None:
         root.rename(ws.job_dir(job_id))
     r.job_id = job_id
     r.outputs.update(job_id=job_id, job_dir=str(ws.job_dir(job_id)), restored_from=manifest["job_id"])
-    r.info("the clip's pictures are not in an archive (its sound is): edit shot.json, then direct, retarget, render, review, finish. "
+    r.info("change film.json or shot.json, then go on from the step they belong to: voice, direct, retarget..." if (ws.job_dir(job_id) / FILM).is_file() else
+       "the clip's pictures are not in an archive (its sound is): edit shot.json, then direct, retarget, render, review, finish. "
            "To track again start a new job from the clip")

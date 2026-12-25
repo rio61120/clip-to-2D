@@ -194,6 +194,34 @@ def install_browser(tools: Path, cafile: str | None) -> None:
         sys.exit(f"The browser was downloaded into {tools / 'browser'} but is not where it should be.")
 
 
+def install_voices(tools: Path, cafile: str | None, env: dict) -> None:
+    """`--voices`, for films from a script: a Python of its own, because the speaking model wants other packages than the tracker."""
+    home = tools / "voices"
+    python, ready = str(machine.venv_python(home)), home / ".ready"
+    wanted = machine.voices_key(SKILL)
+    if ready.is_file() and ready.read_text() == wanted and usable(python):
+        return
+    ready.unlink(missing_ok=True)
+    if not usable(python):
+        shutil.rmtree(home / "venv", ignore_errors=True)
+        subprocess.run([sys.executable, "-m", "venv", str(home / "venv")], check=True)
+    print("Voices 1/2 Python packages (about 810 MB on disk)...", flush=True)
+    subprocess.run([python, "-m", "pip", "install", "-q", "--disable-pip-version-check", "--only-binary", ":all:", "-r", str(SKILL / "voices.lock")], check=True, env=env)
+    print("Voices 2/2 speaking and listening models (920 MB)...", flush=True)
+    for item in json.loads((SKILL / "assets/voices.json").read_text(encoding="utf-8")):
+        repo, revision, name = item["repo"], item["revision"], item["file"]
+        if item.get("aligner"):
+            dest = home / "aligner" / Path(name).name
+        else:       # laid out as huggingface_hub does, so that the model finds its files without the network
+            model = home / "hf/hub" / f"models--{repo.replace('/', '--')}"
+            dest = model / "snapshots" / revision / name
+            (model / "refs").mkdir(parents=True, exist_ok=True)
+            (model / "refs/main").write_text(revision)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        download(f"https://huggingface.co/{repo}/resolve/{revision}/{name}", dest, item["sha256"], cafile)
+    ready.write_text(wanted)
+
+
 def usable(python: str) -> bool:
     return machine.works([python, "-c", "import sys, pip; sys.exit(sys.version_info < (3, 11))"])
 
@@ -239,6 +267,8 @@ def main() -> None:
     print("5/5 Tracking models (36 MB)...", flush=True)
     for name, spec in models.items():
         download(spec["url"], tools / "models" / name, spec["sha256"], cafile)
+    if "--voices" in sys.argv[1:] or (tools / "voices/.ready").is_file():      # once there, kept up to date
+        install_voices(tools, cafile, env)
     print(f"installed into {tools}")
 
 

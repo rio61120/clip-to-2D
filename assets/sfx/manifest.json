@@ -211,6 +211,17 @@
       "author": "_sinny_",
       "source_url": "https://freesound.org/people/_sinny_/sounds/822935/",
       "license": "http://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    {
+      "name": "swish",
+      "file": "swish/swish.ogg",
+      "category": "swish",
+      "duration_s": 0.366,
+      "use": "Máy quay lia nhanh, vật kéo vụt qua: đặt trước lúc dừng 2-3 khung hình",
+      "title": "Swish",
+      "author": "clip-to-2d",
+      "source_url": "made for this skill from filtered noise",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/"
     }
   ]
 }

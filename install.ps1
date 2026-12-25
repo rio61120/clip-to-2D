@@ -43,7 +43,7 @@ if (-not $ready) {
   if ($code -ne 0) { Write-Host 'Could not unpack Python. Check the free disk space, then run install again.'; exit 30 }
 }
 
-& $python (Join-Path $skill 'scripts\setup.py')
+& $python (Join-Path $skill 'scripts\setup.py') @args
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 Write-Host ''
 & (Join-Path $skill 'scripts\clip-to-2d.cmd') doctor --net

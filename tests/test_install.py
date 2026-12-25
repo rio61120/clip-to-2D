@@ -70,6 +70,9 @@ def test_everything_downloaded_is_pinned():
     assert lock[""]["dependencies"] == json.loads((ROOT / "package.json").read_text())["dependencies"]
     assert all(p.get("integrity") for name, p in lock.items() if name)
     assert all(len(m["sha256"]) == 64 for m in json.loads((ROOT / "assets/models.json").read_text()).values())
+    voices = [x for x in (ROOT / "voices.lock").read_text().splitlines() if x and not x.startswith("#")]
+    assert all(re.fullmatch(r"[\w.-]+==[\w.]+(; .+)?", x) for x in voices), [x for x in voices if "==" not in x]
+    assert all(len(m["sha256"]) == 64 and len(m["revision"]) == 40 for m in json.loads((ROOT / "assets/voices.json").read_text()))
 
 
 def test_the_command_for_linux_libraries_fits_the_release(monkeypatch):

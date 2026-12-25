@@ -136,6 +136,9 @@ def flexed(f: PuppetFrame, character: str, q: tuple[float, float]) -> tuple[floa
 
 def on_screen(params: Params, i: int, pt: tuple[float, float]) -> tuple[float, float]:
     """A world point (canvas units at the widest frame) as seen on screen in frame i."""
+    if params.lens is not None:
+        e = params.lens[i]
+        return (pt[0] - e.x) * CANVAS_W / e.w, (pt[1] - e.y) * CANVAS_H / e.h
     if params.camera_path is None:
         return pt
     c = params.camera_path[i]
@@ -1012,6 +1015,11 @@ def off_the_floor(params: Params, sheet: ShotSheet) -> list[str]:
 
 
 def run(job_dir: Path, ws: Workspace, r: Result) -> None:
+    from clip2d import film, held
+
+    if film.is_script(job_dir):
+        held.run(job_dir, ws, r)
+        return
     if not require_approval(job_dir, r):
         return
     from clip2d import sight      # it measures with this module

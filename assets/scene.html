@@ -5,6 +5,8 @@
 </head><body>
 <div id="main" data-composition-id="main" data-width="720" data-height="1280" data-start="0" data-duration="{{DURATION}}">
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="1280" viewBox="0 0 720 1280" stroke-linecap="round" stroke-linejoin="round">
+<filter id="whip" filterUnits="userSpaceOnUse" x="-60" y="-60" width="840" height="1400"><feGaussianBlur stdDeviation="0"/></filter>
+<g id="lens">
 <g id="set-cam"><g id="bg">{{BG}}</g></g>
 <g id="shot-cam">
 <g id="floor-cam"></g>
@@ -23,6 +25,7 @@
 <g id="props-front">{{PROPS_FRONT}}</g>
 </g>
 <g id="air-front"></g>
+</g>
 </svg></div>
 <script>
 const P = {{PARAMS}};
@@ -66,6 +69,13 @@ function draw(t) {
   const c = P.camera_path && P.camera_path[i];
   const far = P.set_path ? P.set_path[i] : c;
   if (c) shotCam.setAttribute("transform", `translate(${c.x} ${c.y}) scale(${c.k})`);
+  const e = P.lens && P.lens[i];
+  if (e) {     // the camera of a script (held.py): a window on the drawing, blurred along its way while it whips
+    const root = document.querySelector("#main > svg"), all = document.getElementById("lens");
+    root.setAttribute("viewBox", `${e.x} ${e.y} ${e.w} ${e.h}`);
+    if (e.bx || e.by) { root.querySelector("#whip feGaussianBlur").setAttribute("stdDeviation", `${e.bx * e.w / 720} ${e.by * e.w / 720}`); all.setAttribute("filter", "url(#whip)"); }
+    else all.removeAttribute("filter");
+  }
   if (far) setCam.setAttribute("transform", `translate(${far.x} ${far.y}) scale(${far.k})`);
   for (const { p, g } of things) {
     const f = p.frames[i];

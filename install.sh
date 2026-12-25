@@ -12,7 +12,7 @@ case "$os" in
     fi
     platform=darwin-arm64 ;;
   Linux) case "$(uname -m)" in x86_64) platform=linux-x64 ;; aarch64|arm64) platform=linux-arm64 ;; *) platform="linux-$(uname -m)" ;; esac ;;
-  MINGW*|MSYS*|CYGWIN*) exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$PWD/install.ps1")" ;;
+  MINGW*|MSYS*|CYGWIN*) exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$PWD/install.ps1")" "$@" ;;
   *) echo "clip-to-2d runs on macOS, Linux and Windows, not on $os." >&2; exit 40 ;;
 esac
 
