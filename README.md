@@ -5,7 +5,7 @@ Skill cho Claude Code (và các agent đọc được `SKILL.md`): làm phim ho�
 | Bạn đưa | Nhận lại | Tình trạng |
 |---|---|---|
 | Một clip ngắn (link hoặc file) | Hoạt hình 2D: mỗi người trong clip thành một nhân vật, giữ nguyên nhịp cắt cảnh, cử chỉ, nét mặt, quần áo và **tiếng của clip gốc** | Dùng được |
-| Kịch bản, lời thoại hoặc một ý tưởng | Kịch bản và bảng phân cảnh để bạn duyệt, rồi phim có **giọng nói tiếng Việt riêng cho từng nhân vật**, miệng khớp lời, bối cảnh xóm Việt Nam cố định (nhà Tèo, phòng Tèo, bếp, đầu ngõ) và mèo Cơm Nguội; tiếng chim, dế, mưa, sấm tự có theo giờ và thời tiết | Dùng được, cần cài thêm phần giọng |
+| Kịch bản, lời thoại hoặc một ý tưởng | Kịch bản và bảng phân cảnh để bạn duyệt, rồi phim có **giọng nói tiếng Việt riêng cho từng nhân vật**, miệng khớp lời, bối cảnh xóm Việt Nam cố định (nhà Tèo, phòng khách, phòng Tèo, bếp, đầu ngõ) và mèo Cơm Nguội; tiếng chim, dế, mưa, sấm tự có theo giờ và thời tiết | Dùng được, cần cài thêm phần giọng |
 
 Đầu ra: MP4 1080×1920, 30 fps (đổi cỡ được: 720p, 1440p, 4K, xem [render](references/render.md)). Dò chuyển động và dựng video chạy ngay trên máy bạn, không cần API key riêng cho skill. Agent có xem một số khung hình của clip để vẽ bối cảnh và nhận người.
 

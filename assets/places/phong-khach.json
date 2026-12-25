@@ -1,0 +1,24 @@
+{"name": "Phòng khách", "inside": true, "views": {
+ "wide": {"line": 3.6, "seed": 7, "pieces": [
+  ["wall",660,806,"#f6d078","#dca650","#b57f33"],
+  ["altar",226,800,0.94],
+  ["clock",520,196,1.1],
+  ["group","floor",[["tiles",806,1400,"#d5dcc6","#93a689",170,20],["path","M-60 806H780","none"]]],
+  ["peachbranch",42,872,0.98],
+  ["sofa",376,884,0.96],
+  ["teatable",566,948,0.98]]},
+ "near-left": {"line": 4.6, "seed": 9, "pieces": [
+  ["wall",1000,1400,"#f6d078","#dca650","#b57f33"],
+  ["clock",70,90,1.5],
+  ["altar",726,1345,2.1]]},
+ "near-right": {"line": 4.6, "seed": 12, "pieces": [
+  ["wall",1000,1400,"#f6d078","#dca650","#b57f33"],
+  ["clock",560,70,1.5],
+  ["peachbranch",74,1190,2]]}},
+"when": {
+ "dem": {"wide": [["tube",470,96]],
+  "near-left": [["tube",312,50,150]],
+  "near-right": [["tube",330,50,210]]},
+ "tet": {"wide": [["couplet",52,402,250,40],["fruits",566,882,0.5]],
+  "near-left": [["couplet",-300,330,60,58]],
+  "near-right": [["bunting",-60,780,92,34,13]]}}}

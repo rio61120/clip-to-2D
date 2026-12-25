@@ -41,6 +41,7 @@ Pieces lie from far to near. After the name come its values in this order; what 
 | `text` | the words, x of their middle, y, size \| colour, degrees |
 | `clip` | x, y, width, height, a list of pieces seen only inside: a view through a window |
 | `glow` | x, y, half width \| half height, colour, opacity: light round a lamp, at night |
+| `sun` | x, y, width, height of a window \| how far aside the light falls, y where its patch on the floor begins, colour. Morning light through a window; without the values after the bar the sky it rises in, for the list of what the window shows. Gone by itself at night and in bad weather |
 | `lit` | a list of pieces that keep their colours at night: a lamp that burns, a lit window |
 | `group` | an id, a list of pieces |
 

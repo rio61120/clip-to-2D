@@ -4,7 +4,7 @@ For films from a script: the places, things, people and animals that come back f
 
 ## Places
 
-Four fixed places in `assets/places/`, always with the same things on the same side. In `shots/Sxx/set.json`:
+Five fixed places in `assets/places/`, always with the same things on the same side. In `shots/Sxx/set.json`:
 
 ```json
 {"place": "bep", "view": "wide", "when": "dem", "add": [["meal", 360, 1140, 0.86]]}
@@ -23,7 +23,8 @@ Four fixed places in `assets/places/`, always with the same things on the same s
 | `place` | What it is | Feet in `wide` | For whom it is |
 |---|---|---|---|
 | `nha-teo` | Tèo's house from the yard: tiled roof, yellow walls, brick yard, water jar, bicycle | y 960–1040 | Coming home, neighbours calling. `near-left` is yellow: put Béo Ú on the right |
-| `phong-teo` | Tèo's room: green limewash, bed with the peacock blanket, desk, his only certificate | y 980–1060, x from 330 | Secrets, homework. An animal on the blanket: x 134, y 632 |
+| `phong-khach` | The living room: yellow walls, the ancestors' altar with its lacquered board, carved wooden sofa, tea table with the tray of sweets, peach blossom in a vase, an old clock | y 990–1060, x to 330, or the sofa is hidden | Guests, visits, being told off, Tết. Yellow, too: Béo Ú against the altar or the sofa. An animal on the sofa: x 556, y 822 |
+| `phong-teo` | Tèo's room, small and never tidy: green limewash, a narrow bed nobody has made, clothes in a heap and on hooks, desk, his only certificate, the morning sun through the window | y 980–1060, x from 300, or the bed is hidden | Waking up, secrets, homework. An animal on the pillow: x 78, y 680 |
 | `bep` | Kitchen where the family eats: cooking bench, dish cupboard. Meals are eaten on the floor: add `meal` | y 960–1000; the mat lies in front | Food, family |
 | `dau-ngo` | The head of the lane: Bà Tám's tea stall, the post with the loudspeakers, a wall with KHOAN CẮT BÊ TÔNG | y 990–1040, x to 300 beside the stall | Gossip, announcements. An animal on the red stool: x 610, y 1084 |
 
@@ -63,8 +64,14 @@ Pieces for `add` and for sets of your own, kept in `scripts/things.cjs`. What st
 | `whitetiles` | x from, x to, y from, y to |
 | `certificate`, `rack` | x, y of its upper left |
 | `calendar` | x, y \| day, name of the day |
-| `net`, `bed` | x, y of its lower edge · x of its right end, y of the mat |
-| `blanket`, `schoolbag` | x, y it lies on · `schoolbag` \| colour |
+| `bed` | x of its head, y of the mattress \| s: unmade, 340 wide |
+| `clothes`, `litter`, `hooks` | x, y of the floor under its middle: a heap of clothes · x, y of its middle: comic, balls of paper, noodle bowl · x, y of its upper left: clothes on the wall \| s |
+| `schoolbag` | x, y it lies on \| colour |
+| `altar` | x, y of its foot, 640 high \| s, the words on its board |
+| `sofa` | x of its left end, y of its feet, 380 wide \| s |
+| `teatable`, `candies` | x, y of its feet: with sweets, teapot and cups · x, y it stands on: the tray of sweets alone \| s |
+| `peachbranch` | x, y of its foot, 400 high \| s: blossom in a tall vase |
+| `clock` | x, y of its upper left \| s |
 | `desk` | x, y of its top \| width |
 | `stove`, `cupboard` | x of its right end, y of its top, y of its foot · x, y, y of its foot |
 | `meal` | x, y of the middle \| s: the tray of food on its mat |
@@ -73,16 +80,16 @@ A thing somebody picks up or that moves is a [prop](props.md) of its own, not pa
 
 ## People of the lane
 
-Neighbours who make a place lived in: pieces for `add` like the things, kept in `scripts/folk.cjs`. They are built like the main characters, with heads and clothes of their own, take the light of the hour, are part of the picture, stay as they are and never speak. Values: x, y of the feet \| size, side 1 (looks right) or −1; at size 1 a grown-up is 450 high.
+Neighbours who make a place lived in: pieces for `add` like the things, kept in `scripts/folk.cjs`. Each has a face, a build and clothes of its own, and small dark eyes: the large white ones, the big ears and the long nose belong to the cast. They take the light of the hour, are part of the picture, stay as they are and never speak. Values: x, y of the feet \| size, side 1 (looks right) or −1; at size 1 a grown-up is 450 high.
 
 | Who | What they do |
 |---|---|
-| `shopper` | Leaf hat, home from the market with two bags of greens |
-| `hawker` | Street seller, shoulder pole with oranges and guavas; 420 wide |
-| `driver` | Motorbike-taxi man asleep on his bike; 340 wide |
-| `chess` | Two old men over a board on the ground; x is the board, 440 wide |
-| `pupils` | Two schoolchildren with red scarves, whispering |
-| `warden` | Head of the neighbourhood with armband and list; stern |
+| `shopper` | Round and cheerful, a perm, two bags of greens from the market |
+| `hawker` | Street seller, thin and sunburnt, checked scarf under a wide leaf hat, shoulder pole with oranges and guavas; 420 wide |
+| `driver` | Motorbike-taxi man with a square jaw and a helmet, asleep on his bike, a bubble at his nose; 340 wide |
+| `chess` | Two old men over a board on the ground: one bald, with a white beard to his chest, thinks; one fat, in a beret, laughs; x is the board, 440 wide |
+| `pupils` | A girl with two plaits and a boy with a crew cut and a missing tooth, red scarves, whispering |
+| `warden` | Head of the neighbourhood: heavy cheeks, moustache, square glasses, red armband, his list; stern |
 
 - One or two in a wide shot, outside, behind the characters: feet higher up in the picture, size 0.6–0.8. None in a shot of one person, and none beside a face that has to be read.
 - The same ones in every shot of a scene, in the same place. They dress for no weather: leave them out in the rain.

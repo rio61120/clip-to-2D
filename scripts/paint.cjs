@@ -46,6 +46,14 @@ function painter(line, first, air = mood()) {
       const id = `glow${uid++}`
       return `<defs><radialGradient id="${id}"><stop offset="0" stop-color="${colour}" stop-opacity="${opacity}"/><stop offset="0.45" stop-color="${colour}" stop-opacity="${f(opacity * 4) / 10}"/><stop offset="1" stop-color="${colour}" stop-opacity="0"/></radialGradient></defs><ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx)}" ry="${f(ry)}" fill="url(#${id})"/>`
     },
+    /** low sun through a window, a beam to the floor and the bright patch where it lands; none of it at night or in bad weather. x, y, w, h: the window; dx: how far aside, floor: how low the patch lies; without these two the sky it rises in, for what is seen through the window */
+    sun: (_, x, y, w, h, dx, floor, colour = '#ffe49a') => {
+      if (air.names.some((n) => ['dem', 'giong', 'mua'].includes(n))) return ''
+      const id = `sun${uid++}`
+      if (dx === undefined) return `<defs><radialGradient id="${id}" cx=".75" cy=".2" r="1"><stop offset="0" stop-color="#ffd25e"/><stop offset="1" stop-color="#ffeec0"/></radialGradient></defs><rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="url(#${id})"/>`
+      const a = x + dx, b = a + w * 1.25, deep = h * 0.42
+      return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${f(x)}" y1="${f(y)}" x2="${f(a)}" y2="${f(floor)}"><stop offset="0" stop-color="${colour}" stop-opacity=".62"/><stop offset="1" stop-color="${colour}" stop-opacity=".16"/></linearGradient></defs><path d="M${f(x)} ${f(y)}H${f(x + w)}V${f(y + h)}L${f(b + deep * 0.5)} ${f(floor + deep)}H${f(a + deep * 0.5)}L${f(a)} ${f(floor)}L${f(x)} ${f(y + h)}Z" fill="url(#${id})"/><path d="M${f(a)} ${f(floor)}H${f(b)}L${f(b + deep * 0.5)} ${f(floor + deep)}H${f(a + deep * 0.5)}Z" fill="${colour}" opacity=".5"/><path d="M${f(a + w * 0.4)} ${f(floor)}h${f(w * 0.06)}l${f(deep * 0.5)} ${f(deep)}h${f(-w * 0.06)}ZM${f(a + w * 0.82)} ${f(floor)}h${f(w * 0.06)}l${f(deep * 0.5)} ${f(deep)}h${f(-w * 0.06)}Z" fill="#8a6a3c" opacity=".22"/>`
+    },
     /** pieces that keep their colours whatever the hour: a lamp that burns, a lit window */
     lit: (box, list) => toned([1, 1, 1], () => paint(box, list)),
     /** n soft strokes of a wide brush in this field: thin cloud, light on grass, dust on a path */
@@ -119,7 +127,7 @@ function painter(line, first, air = mood()) {
   const toned = (by, make) => { const was = tone; tone = by; try { return make() } finally { tone = was } }
   /** stars and the moon */
   const night = ([x, y, w], low) => `<g fill="#fff8dc">${each(46, () => `<circle cx="${f(x + w * R())}" cy="${f(y + (low - y) * 0.75 * R())}" r="${f(1.2 + 1.8 * R())}" opacity="${f(4 + 6 * R()) / 10}"/>`)}</g><g transform="translate(${air.moon.map(Number).join(' ')})"><circle r="62" fill="#fff3c4" opacity=".16"/><circle r="38" fill="#fff3c4"/><circle cx="-12" cy="-8" r="7" fill="#e8d79a"/><circle cx="12" cy="12" r="5" fill="#e8d79a"/></g>`
-  const HOLDS = ['group', 'clip', 'lit', 'glow']      // what is inside them has its tone already
+  const HOLDS = ['group', 'clip', 'lit', 'glow', 'sun']      // what is inside them has its tone already
   const escape = (v) => (typeof v === 'string' ? v.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`) : v)
   const flat = (list) => list.flatMap((q) => (typeof q[0] === 'string' ? [q] : flat(q)))
   const paint = (box, list) => flat(list).map(([name, ...args]) => {

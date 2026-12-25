@@ -7,7 +7,7 @@ const { svg, names, things } = require('../scripts/paint.cjs')
 const folk = require('../scripts/folk.cjs')
 
 const PIECES = [['sky', 900], ['brush', 5, 0, 720, 0, 300], ['cloud', 10, 300, 400, 160], ['bush', -40, 760, 900, 200], ['leaf', 600, 500, -90], ['banana', 600, 900, 1],
-  ['house', 300, 600], ['jar', 600, 960], ['group', 'floor', [['ground', 880, 1400], ['tuft', 70, 896]]], ['path', 'M0 0H10'], ['stroke', 'M0 0H10', '#fff'], ['box', 0, 0, 10, 10], ['oval', 5, 5, 3, 3], ['text', 'A', 0, 0, 10], ['clip', 0, 0, 10, 10, [['tuft', 1, 1]]], ['glow', 5, 5, 9], ['lit', [['box', 0, 0, 5, 5, '#ffffff']]]]
+  ['house', 300, 600], ['jar', 600, 960], ['group', 'floor', [['ground', 880, 1400], ['tuft', 70, 896]]], ['path', 'M0 0H10'], ['stroke', 'M0 0H10', '#fff'], ['box', 0, 0, 10, 10], ['oval', 5, 5, 3, 3], ['text', 'A', 0, 0, 10], ['clip', 0, 0, 10, 10, [['tuft', 1, 1]]], ['glow', 5, 5, 9], ['lit', [['box', 0, 0, 5, 5, '#ffffff']]], ['sun', 0, 0, 9, 9, 5, 40]]
 const set = (pieces, more) => ({ viewBox: [-40, -40, 800, 1360], pieces, ...more })
 
 test('every piece paints clean numbers, and the same list the same picture', () => {
@@ -42,7 +42,7 @@ test('every fixed place paints from its three views, and between them they use e
       assert.strictEqual(new Set(ids).size, ids.length, `${file} ${view}`)
     }
   }
-  assert.deepStrictEqual(things.filter((n) => !used.has(n)), ['blanket'])      // part of the bed
+  assert.deepStrictEqual(things.filter((n) => !used.has(n)), ['candies'])      // on the tea table
   assert.throws(() => svg({ place: 'tokyo' }), /no place "tokyo" \(have: bep/)
   assert.throws(() => svg({ place: 'bep', view: 'up' }), /no view "up"/)
 })
