@@ -1,6 +1,6 @@
 # Bà Tám (`batam`)
 
-Bà hàng xóm nhiều chuyện, điệu đà, chu môi. Dựng từ bản vẽ gốc `../../src/batam.svg`; góc 3/4 trước bám theo nét của bản vẽ, các góc còn lại dựng theo đúng tỉ lệ đó.
+Bà của Tèo, 60 tuổi, cưng cháu vô điều kiện, ép ăn. Dựng từ bản vẽ gốc `../../src/batam.svg`; góc 3/4 trước bám theo nét của bản vẽ, các góc còn lại dựng theo đúng tỉ lệ đó.
 
 Thư mục này được sinh ra bằng `node assets/toon/rig/export.cjs`. Muốn sửa nhân vật thì sửa `assets/toon/rig/chars/batam.js` rồi chạy lại, đừng sửa file ở đây.
 

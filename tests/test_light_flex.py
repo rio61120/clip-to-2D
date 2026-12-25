@@ -3,9 +3,11 @@ import json
 import numpy as np
 import pytest
 
-from clip2d import light, render
+from clip2d import light, render, sound, weather
 from clip2d.flex import MOST, flex
-from clip2d.schemas import Colour, ShotLight
+from clip2d.jsonio import atomic_write_json, read_json
+from clip2d.schemas import Ambient, Colour, ShotLight
+from scripts_media import SHOTS, job as script_job, script
 
 
 def colours(*rows):
@@ -50,3 +52,33 @@ def test_the_video_is_drawn_at_the_size_of_the_config(tmp_path, monkeypatch, con
     monkeypatch.setattr(render.subprocess, "run", lambda cmd, **_k: seen.append(cmd) or type("P", (), {"returncode": 0})())
     render.run_hyperframes(tmp_path, tmp_path / "a.mp4", Ws)
     assert (seen[0][seen[0].index("--resolution") + 1] if "--resolution" in seen[0] else None) == asked
+
+
+def test_the_hour_colours_people_and_gives_the_place_its_sound(tmp_path):
+    path = tmp_path / "set.json"
+    write = lambda **s: path.write_text(json.dumps(s))  # noqa: E731
+    write(place="nha-teo", when="dem")
+    r, g, b = weather.hour(path)
+    assert b > r and weather.air(path) == ("night", False)
+    write(place="bep", when=["dem", "mua"])
+    r, g, b = weather.hour(path)
+    assert r > b and weather.air(path) == ("rain", True)
+    write(place="nha-teo", when="tet")
+    assert weather.hour(path) is None and weather.air(path) == ("sparrows", False)
+    assert weather.hour(tmp_path / "none.json") is None and weather.air(tmp_path / "none.json") is None
+    assert {w["air"] for w in weather.known().values() if "air" in w} <= set(sound.airs())
+
+
+def test_rain_falls_outside_and_lightning_strikes_where_the_storm_begins(tmp_path, monkeypatch):
+    still = {"set": "yard", "lead": 1, "people": []}
+    ws, d = script_job(tmp_path, monkeypatch, script(shots=[*SHOTS, *({"id": f"S0{k}", **still} for k in (3, 4, 5, 6))]))
+    for shot, when, place in (("S01", [], "dau-ngo"), ("S02", "giong", "dau-ngo"), ("S03", "giong", "nha-teo"), ("S04", "mua", "nha-teo"), ("S05", ["dem", "mua"], "bep"), ("S06", "mua", "dau-ngo")):
+        atomic_write_json(d / "shots" / shot / "set.json", {"place": place, "when": when})
+    assert weather.storms(d) == {"S02": False, "S04": False}
+    kinds = lambda shot, given=(): [a.kind for a in weather.falling(d, shot, list(given))]  # noqa: E731
+    assert [kinds(f"S0{k}") for k in range(1, 7)] == [[], ["lightning"], [], ["rain", "lightning"], [], ["rain"]]
+    assert kinds("S06", [Ambient(kind="rain", count=60)]) == ["rain"]
+    under = [(b["name"], b["walled"]) for b in sound.beds(d)]
+    assert under == [("sparrows", False), ("wind", False), ("rain", False), ("rain", True), ("rain", False), ("thunder", False), ("thunder", False)]
+    atomic_write_json(d / "film.json", {**read_json(d / "film.json"), "air": "none"})
+    assert sound.beds(d) == []

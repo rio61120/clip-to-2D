@@ -7,8 +7,9 @@ from clip2d import finish, intake, render, review, sound
 from clip2d.jsonio import atomic_write_json, read_json
 from clip2d.result import Result
 from clip2d.schemas import ShotSheet
-from clip2d.workspace import Workspace
+from clip2d.workspace import Workspace, approval_state
 from media import colors, ff, frame_count
+from scripts_media import SHOTS, job as script_job, script
 from test_render import job
 from test_review import setup
 
@@ -201,3 +202,41 @@ def test_voice_is_loud_where_the_sound_is(tmp_path):
     ff("-f", "s16le", "-ar", "48000", "-ac", "1", "-i", str(raw), str(tmp_path / sound.TRACK))
     v = sound.voice(tmp_path, 10, 80)
     assert len(v) == 80 and v[12:28].min() > 0.8 and v[:8].max() == 0 and v[32:].max() == 0
+
+
+# ---------- under a script: music and the air of the place ----------
+
+def test_music_goes_on_over_a_cut_and_comes_back_in_time(tmp_path, monkeypatch):
+    quiet = {"id": "S03", "set": "near", "music": "none", "lead": 1, "people": []}
+    story = script(shots=[*SHOTS, quiet, {**quiet, "id": "S04", "music": None, "air": "rain"}], music="ren-ren")
+    _, d = script_job(tmp_path, monkeypatch, story)
+    at = {s["id"]: (s["start"], s["end"]) for s in read_json(d / "clip.json")["shots"]}
+    first, back, rain = sound.beds(d)
+    assert (first["start"], first["end"], first["into"]) == (0, at["S02"][1], 0)
+    assert (back["name"], back["start"], back["end"], back["into"]) == ("ren-ren", *at["S04"], at["S04"][0])
+    assert (rain["name"], rain["start"]) == ("rain", at["S04"][0])
+
+    frames = at["S04"][1]
+    inputs, graph = sound.mix(d, frames, 0)
+    ff(*inputs, "-filter_complex", graph, "-map", "[sound]", str(tmp_path / "mix.wav"))
+    x = samples(tmp_path / "mix.wav")
+    assert len(x) == frames * 1600 and np.abs(x).max() < 0.9
+    level = lambda a, b: np.sqrt((x[a * 1600:b * 1600] ** 2).mean())
+    assert level(at["S03"][0] + 8, at["S03"][1] - 2) < 0.1 * level(at["S04"][0] + 8, at["S04"][1] - 20)
+
+
+def test_changing_only_the_music_mixes_again_and_keeps_the_yes(tmp_path, monkeypatch):
+    _, d = script_job(tmp_path, monkeypatch)
+    before = sound.signature(d)
+    atomic_write_json(d / "film.json", {**read_json(d / "film.json"), "music": "tung-tang"})
+    assert sound.signature(d) != before and approval_state(d) == "valid"
+
+
+def test_a_tune_that_goes_round_is_as_long_as_the_film(tmp_path, monkeypatch):
+    _, d = script_job(tmp_path, monkeypatch, script(shots=[SHOTS[0], {**SHOTS[1], "tail": 9.9}, *({"id": f"S0{k}", "set": "near", "lead": 5, "tail": 10, "people": []} for k in (3, 4))], music="cuong-quit"))
+    frames = read_json(d / "clip.json")["shots"][-1]["end"]
+    assert frames / 30 > 40                                             # the tune is 23 s
+    inputs, graph = sound.mix(d, frames, 0)
+    ff(*inputs, "-filter_complex", graph, "-map", "[sound]", str(tmp_path / "mix.wav"))
+    x = samples(tmp_path / "mix.wav")
+    assert len(x) == frames * 1600 and np.sqrt((x[-10 * 48000:-2 * 48000] ** 2).mean()) > 0.01

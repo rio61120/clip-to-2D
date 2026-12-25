@@ -605,7 +605,7 @@
       return (s.inkD ? line(sway ? hs(s.inkD) : s.inkD, INK, 2 * (s.w || c.headInk || c.ink)) : s.w ? path(d, INK, `stroke="${INK}" stroke-width="${f1(2 * s.w)}"`) : '') + path(d, f)
     }).join('')
     const tail = (s) => (h.tail && p.tail ? `<g transform="rotate(${f1(p.tail)} ${h.tail.join(' ')})">${s}</g>` : s)   // a ponytail swings about its tie
-    const ear = (side) => (h['ear_' + side] ? g('ear_' + side, art(h['ear_' + side])) : '')
+    const ear = (side) => (h['ear_' + side] && !c.hooded ? g('ear_' + side, art(h['ear_' + side])) : '')
     let eyes = '', brows = ''
     for (const e of h.eyes) {
       const S1 = e.side === 'right' ? 'R' : 'L'
@@ -632,14 +632,20 @@
       const down = chain(inv(N), T(light.dx * 14 * size, Math.max(light.dy, 0.5) * 34 * size), M)
       onNeck = `<clipPath id="${px}lit_neck"><path d="${v.neck}"/></clipPath><g ${NM}><g clip-path="url(#${px}lit_neck)"><g data-shade="1" ${dim}><path ${tf(down)} d="${h.face}"/></g></g></g>`
     }
+    // a hat goes over a hair tie, but under glasses and earrings
+    // hair is seen only where a hat leaves it free; ponytail, bun and what holds them are tucked away in it
+    const free = c.clothes ? c.clothes.hair(h, p.view) : null, mass = (h.hair_front || []).filter((a) => a.fill === 'hair').map((a) => `<path d="${hs(a.d)}"/>`).join('')
+    const tucked = (s) => (free ? `<clipPath id="${px}under_hat"><path d="${free.clip}"/></clipPath><g clip-path="url(#${px}under_hat)">${s}${free.edge && mass ? `<clipPath id="${px}cut_hair">${mass}</clipPath><g clip-path="url(#${px}cut_hair)">${line(free.edge, INK, 2 * (c.headInk || c.ink))}</g>` : ''}</g>` : s)
+    const loose = (a) => a.fill !== 'skin'     // single hairs and wrinkles go under a hat; a nose seen from behind does not
+    const hat = c.clothes ? c.clothes.head(h, p.view, px) : '', trinkets = (which) => Object.entries(h.accessories || {}).filter(([n]) => which(n)).map(([n, a]) => g(n, art(a, n.startsWith('hair')))).join('')
     return {
-      back: `<g ${HM}>${tail(g('hair_back', art(h.hair_back || (h.hair_front || []).slice(0, 1), true)))}${h.far_ear ? ear(h.far_ear) : ''}</g>`,
-      ink: `<g id="${px}neck_ink" ${NM}>${path(v.neck, INK, sw)}</g><g id="${px}head_base_ink" ${HM}>${path(h.face, INK, sw)}${h.face_extra ? path(h.face_extra, INK, sw) : ''}</g>`,
-      ink_face: `<g id="${px}head_base_ink" ${HM}>${path(h.face, INK, sw)}${h.face_extra ? path(h.face_extra, INK, sw) : ''}</g>`,
+      back: `<g ${HM}>${c.clothes ? c.clothes.head(h, p.view, px, true) : ''}${free ? '' : tail(g('hair_back', art(h.hair_back || (h.hair_front || []).slice(0, 1), true)))}${h.far_ear ? ear(h.far_ear) : ''}</g>`,
+      ink: `<g id="${px}neck_ink" ${NM}>${path(v.neck, INK, sw)}</g><g id="${px}head_base_ink" ${HM}>${path(h.face, INK, sw)}${h.face_extra && !c.hooded ? path(h.face_extra, INK, sw) : ''}</g>`,
+      ink_face: `<g id="${px}head_base_ink" ${HM}>${path(h.face, INK, sw)}${h.face_extra && !c.hooded ? path(h.face_extra, INK, sw) : ''}</g>`,
       neck: `<g id="${px}neck" ${NM}>${path(v.neck, skin)}</g>${onNeck}`,
       face: `<g ${HM}>` + g('head_base', path(h.face, skin) + art(h.shade) + onFace) +
-        `<g id="${px}face"${p.nod ? ` transform="translate(0 ${f1(p.nod * (h.box[3] - h.box[1]) * 0.05)})"` : ''}>` + (under + (h.nose_under ? g('nose', art(h.nose)) : '') + `<g id="${px}eyes">${eyes}</g><g id="${px}eyebrows">${brows}</g>` + glasses(c, h, p.glasses, px) + faceClip + (faceClip ? `<g clip-path="url(#${px}clip_face)">${mouthSvg}</g>` : mouthSvg) + (h.moustache ? g('moustache', art(h.moustache)) : '') + (h.nose && !h.nose_under ? g('nose', art(h.nose)) : '') + art(h.details)) + '</g>' +
-        g('hair_front', art(h.hair_front, true) + onHair) + (c.clothes ? g('headwear', c.clothes.head(h, p.view, px)) : '') + (h.near_ears || []).map(ear).join('') + g('head_accessories', Object.entries(h.accessories || {}).map(([n, a]) => g(n, art(a, n.startsWith('hair')))).join('')) + `<g id="${px}fx">${over}</g></g>`,
+        `<g id="${px}face"${p.nod ? ` transform="translate(0 ${f1(p.nod * (h.box[3] - h.box[1]) * 0.05)})"` : ''}>` + (under + (h.nose_under ? g('nose', art(h.nose)) : '') + `<g id="${px}eyes">${eyes}</g><g id="${px}eyebrows">${free && brows ? `<clipPath id="${px}brow_face"><path d="${h.face}"/></clipPath><g clip-path="url(#${px}brow_face)">${brows}</g>` : brows}</g>` + glasses(c, h, p.glasses, px) + faceClip + (faceClip ? `<g clip-path="url(#${px}clip_face)">${mouthSvg}</g>` : mouthSvg) + (h.moustache ? g('moustache', art(h.moustache)) : '') + (h.nose && !h.nose_under ? g('nose', art(h.nose)) : '') + art(free ? (h.details || []).filter((a) => !loose(a) && !c.hooded) : h.details)) + '</g>' +
+        g('hair_front', tucked(art(h.hair_front, true) + onHair + (free ? art((h.details || []).filter(loose)) : ''))) + (hat ? trinkets((n) => (n.startsWith('hair') ? !free : free && n === 'glasses')) : '') + (c.clothes ? g('headwear', hat) : '') + (h.near_ears || []).map(ear).join('') + g('head_accessories', trinkets((n) => !hat || !(n.startsWith('hair') || c.hooded || (free && n === 'glasses')))) + `<g id="${px}fx">${over}</g></g>`,
     }
   }
 
@@ -714,6 +720,7 @@
     const torso = g('torso', `<g ${PM}>` + inkG('torso', g('torso_upper_ink', parts.slice(0, -1).map((d) => path(d, INK, sw)).join('')) + g('torso_lower_ink', path(parts[parts.length - 1], INK, sw))) +
       g('torso_lower', cloth(c, 'shirt', parts[parts.length - 1], px)) + g('torso_upper', parts.slice(0, -1).map((d, i) => (bare && i < balls.length ? path(d, c.colors.skin) : cloth(c, 'shirt', d, px))).join('')) + g('clothing_' + (p.view.startsWith('back') ? 'back' : 'front'), detail(v.torso_art) + onChest) + thrown() + '</g>')
     const under = c.clothes ? c.clothes.below(v, p.view, B, (d) => cloth(c, 'pants', d, px)) : ''
+    const above = c.clothes ? c.clothes.above(v, p.view, B, tw, (d, part) => cloth(c, part, d, px), light, px) : ''
     const head = headParts(c, v, sol, face, px, light)
     // far shoulder: sleeve and chest are one cloth, so the sleeve colour covers the chest line, and that line grows
     // back out of the armpit, thin to full weight
@@ -739,7 +746,7 @@
     const RM = tf(B.root), scene = (s) => (s ? `<g ${RM}>${s}</g>` : '')
     const worn = defs ? `<defs>${defs}</defs>` : ''
     const body = worn + scene(p.behind) + A('back').map(drawArm).join('') + Lg('back').map(drawLeg).join('') + pelvis + Lg('back').map(hipCap).join('') + Lg('mid').map(drawLeg).join('') + (under ? g('below_shirt', `<g ${PM}>${under}</g>`) : '') +
-      torso + A('back').map(caps).join('') + Lg('front').map(drawLeg).join('') + scene(p.mid) + A('mid').map(drawArm).join('') + HM + A('top').map(drawArm).join('') + scene(p.front)
+      torso + A('back').map(caps).join('') + Lg('front').map(drawLeg).join('') + (above ? g('above_legs', `<g ${PM}>${above}</g>`) : '') + scene(p.mid) + A('mid').map(drawArm).join('') + HM + A('top').map(drawArm).join('') + scene(p.front)
     // face_only: the head without its neck, for in front of something tied round that neck
     // over: arms that belong in front of someone else; head: the head again (with a hand held to it), for in front of such an arm
     const other = (q) => (q ? worn + q : '')

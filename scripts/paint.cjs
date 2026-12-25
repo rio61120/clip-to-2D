@@ -6,12 +6,30 @@
 const fs = require('fs')
 const path = require('path')
 const things = require('./things.cjs')
+const folk = require('./folk.cjs')      // these are drawn on the rig of the cast and give SVG
 const PLACES = path.join(__dirname, '../assets/places')
+const WHEN = JSON.parse(fs.readFileSync(path.join(__dirname, '../assets/when.json'), 'utf8'))
 const INK = '#1f1d24'
 const f = (v) => Math.round(v * 10) / 10
 
-function painter(line, first) {
-  let seed = first, uid = 0
+/** Night, rain, a feast: what `when` does to the colours, one after the other. set: of everything; seen: of what a window shows; sky: top and bottom */
+function mood(when, inside, moon = [300, 104]) {
+  const names = [when || []].flat(), out = { set: [1, 1, 1], names, moon }
+  for (const n of names) {
+    if (!WHEN[n]) throw new Error(`no such time or weather "${n}" (have: ${Object.keys(WHEN).join(', ')})`)
+    const m = WHEN[n][inside ? 'inside' : 'outside'] || {}, by = (a, b) => (b ? (a || [1, 1, 1]).map((v, i) => v * b[i]) : a)
+    out.set = by(out.set, m.set)
+    out.seen = by(out.seen, m.seen)
+    out.sky = out.sky || m.sky
+    out.stars = out.stars || m.stars
+  }
+  out.stars = out.stars && !names.some((n) => ['giong', 'mua'].includes(n))
+  return out
+}
+const dyed = (svg, by) => (by.every((v) => v === 1) ? svg : svg.replace(/#([0-9a-fA-F]{6})(?=[0-9a-fA-F]{2}"|")/g, (all, h) => (all === INK ? all : '#' + by.map((v, i) => Math.round(Math.min(255, parseInt(h.slice(2 * i, 2 * i + 2), 16) * v)).toString(16).padStart(2, '0')).join(''))))
+
+function painter(line, first, air = mood()) {
+  let seed = first, uid = 0, tone = air.set
   const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const ink = (w = line, c = INK) => `fill="none" stroke="${c}" stroke-width="${f(w)}"`
   const each = (n, make) => [...Array(Math.max(0, Math.round(n)))].map((_, i) => make(i)).join('')
@@ -23,6 +41,13 @@ function painter(line, first) {
       const id = `sky${uid++}`
       return `<defs>${fade(id, [[0, top], [0.8, bottom]], 0, low, ' gradientUnits="userSpaceOnUse"')}</defs><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${id})"/>`
     },
+    /** light round a lamp or out of a door, at night */
+    glow: (_, x, y, rx, ry = rx, colour = '#ffdf8a', opacity = 0.6) => {
+      const id = `glow${uid++}`
+      return `<defs><radialGradient id="${id}"><stop offset="0" stop-color="${colour}" stop-opacity="${opacity}"/><stop offset="0.45" stop-color="${colour}" stop-opacity="${f(opacity * 4) / 10}"/><stop offset="1" stop-color="${colour}" stop-opacity="0"/></radialGradient></defs><ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx)}" ry="${f(ry)}" fill="url(#${id})"/>`
+    },
+    /** pieces that keep their colours whatever the hour: a lamp that burns, a lit window */
+    lit: (box, list) => toned([1, 1, 1], () => paint(box, list)),
     /** n soft strokes of a wide brush in this field: thin cloud, light on grass, dust on a path */
     brush: (_, n, x0, x1, y0, y1, colour = '#ffffff', opacity = 0.18, shortest = 80, longest = 260) => `<g opacity="${opacity}">${each(n, () => {
       const x = x0 + (x1 - x0) * R(), y = y0 + (y1 - y0) * R(), w = shortest + (longest - shortest) * R(), h = 4 + 12 * R()
@@ -87,37 +112,45 @@ function painter(line, first) {
     /** words, their middle at x */
     text: (_, words, x, y, size, colour = INK, turn = 0) => `<text x="${f(x)}" y="${f(y)}" font-size="${f(size)}" font-weight="700" font-family="Arial, 'Liberation Sans', 'DejaVu Sans', sans-serif" text-anchor="middle" fill="${colour}"${turn ? ` transform="rotate(${turn} ${f(x)} ${f(y)})"` : ''}>${words}</text>`,
     /** pieces seen only inside this rectangle */
-    clip: (box, x, y, w, h, list) => { const id = `clip${uid++}`; return `<clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#${id})">${paint(box, list)}</g>` },
+    clip: (box, x, y, w, h, list) => { const id = `clip${uid++}`; return `<clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#${id})">${toned(air.seen || tone, () => paint(box, list))}${air.names.includes('mua') && air.seen ? `<path d="${each(16, (i) => `M${f(x + (w * (i + R())) / 16)} ${f(y + h * R())}l-3 ${f(h * 0.13)}`)}" ${ink(2, '#e6f1f8')} opacity=".8"/>` : ''}</g>` },
     /** pieces under one id: "floor", or something `ambient` moves */
     group: (box, id, list) => `<g id="${id}">${paint(box, list)}</g>`,
   }
+  const toned = (by, make) => { const was = tone; tone = by; try { return make() } finally { tone = was } }
+  /** stars and the moon */
+  const night = ([x, y, w], low) => `<g fill="#fff8dc">${each(46, () => `<circle cx="${f(x + w * R())}" cy="${f(y + (low - y) * 0.75 * R())}" r="${f(1.2 + 1.8 * R())}" opacity="${f(4 + 6 * R()) / 10}"/>`)}</g><g transform="translate(${air.moon.map(Number).join(' ')})"><circle r="62" fill="#fff3c4" opacity=".16"/><circle r="38" fill="#fff3c4"/><circle cx="-12" cy="-8" r="7" fill="#e8d79a"/><circle cx="12" cy="12" r="5" fill="#e8d79a"/></g>`
+  const HOLDS = ['group', 'clip', 'lit', 'glow']      // what is inside them has its tone already
   const escape = (v) => (typeof v === 'string' ? v.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`) : v)
   const flat = (list) => list.flatMap((q) => (typeof q[0] === 'string' ? [q] : flat(q)))
   const paint = (box, list) => flat(list).map(([name, ...args]) => {
     if (things[name]) return paint(box, [things[name](...args)])
-    if (!pieces[name]) throw new Error(`no piece "${name}" (have: ${[...Object.keys(pieces), ...Object.keys(things)].join(', ')})`)
-    return pieces[name](box, ...args.map(escape))
+    if (folk[name]) return dyed(folk[name](`folk${uid++}_`, ...args.map(Number)), tone)
+    if (!pieces[name]) throw new Error(`no piece "${name}" (have: ${[...Object.keys(pieces), ...Object.keys(things), ...Object.keys(folk)].join(', ')})`)
+    if (name === 'sky' && air.sky) return pieces.sky(box, args[0], ...air.sky) + (air.stars ? night(box, args[0] || 900) : '')
+    const art = pieces[name](box, ...args.map(escape))
+    return HOLDS.includes(name) ? art : dyed(art, tone)
   }).join('\n')
   return { paint, names: Object.keys(pieces) }
 }
 
-/** A fixed place: {place, view, add} -> the set of assets/places/<place>.json, with the pieces of `add` in front. */
+/** A fixed place: {place, view, when, add} -> the set of assets/places/<place>.json, with what this hour or feast puts there and the pieces of `add` in front. */
 function placed({ place, view = 'wide', add = [], ...own }) {
   const have = fs.readdirSync(PLACES).filter((n) => n.endsWith('.json')).map((n) => n.slice(0, -5))
   if (!have.includes(place)) throw new Error(`no place "${place}" (have: ${have.join(', ')})`)
-  const { views } = JSON.parse(fs.readFileSync(path.join(PLACES, `${place}.json`), 'utf8'))
+  const { views, inside, moon, when = {} } = JSON.parse(fs.readFileSync(path.join(PLACES, `${place}.json`), 'utf8'))
   if (!views[view]) throw new Error(`${place} has no view "${view}" (have: ${Object.keys(views).join(', ')})`)
-  return { viewBox: [-40, -40, 800, 1360], ...views[view], ...own, pieces: [...views[view].pieces, ...add] }
+  const more = [own.when || []].flat().flatMap((w) => (when[w] || {})[view] || [])
+  return { viewBox: [-40, -40, 800, 1360], inside, moon, ...views[view], ...own, pieces: [...views[view].pieces, ...more, ...add] }
 }
 
-/** set: {viewBox: [x, y, w, h], line: outline width, seed, pieces: [[name, ...values], ...] from far to near}, or a fixed place */
+/** set: {viewBox: [x, y, w, h], line: outline width, seed, when: a name of assets/when.json or several, inside: under a roof, pieces: [[name, ...values], ...] from far to near}, or a fixed place */
 function svg(set) {
   if (set.place) set = placed(set)
   const box = set.viewBox
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.map(Number).join(' ')}" stroke-linecap="round" stroke-linejoin="round">\n${painter(set.line || 4, set.seed || 7).paint(box, set.pieces)}\n</svg>\n`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.map(Number).join(' ')}" stroke-linecap="round" stroke-linejoin="round">\n${painter(set.line || 4, set.seed || 7, mood(set.when, set.inside, set.moon)).paint(box, set.pieces)}\n</svg>\n`
 }
 
-module.exports = { svg, names: painter(4, 7).names, things: Object.keys(things) }
+module.exports = { svg, names: painter(4, 7).names, things: [...Object.keys(things), ...Object.keys(folk)] }
 if (require.main === module) {
   const [, , from, to] = process.argv
   fs.writeFileSync(to, svg(JSON.parse(fs.readFileSync(from, 'utf8'))))

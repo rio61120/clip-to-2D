@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "license": "Composed for this skill by compose.py; free for any use, monetised videos too.",
+  "pieces": [
+    {
+      "name": "tung-tang",
+      "file": "tung-tang.ogg",
+      "duration_s": 35.556,
+      "bpm": 108,
+      "use": "Đời thường, tưng tửng: mở đầu, nói chuyện phiếm, khoe khoang"
+    },
+    {
+      "name": "ren-ren",
+      "file": "ren-ren.ogg",
+      "duration_s": 41.739,
+      "bpm": 92,
+      "use": "Rón rén, giấu giếm, mưu mẹo, sắp bị lộ"
+    },
+    {
+      "name": "lang-xa",
+      "file": "lang-xa.ogg",
+      "duration_s": 50.526,
+      "bpm": 76,
+      "use": "Ấm áp, thật lòng, nhớ nhà, kết phim nhẹ nhàng"
+    },
+    {
+      "name": "ngay-tet",
+      "file": "ngay-tet.ogg",
+      "duration_s": 29.091,
+      "bpm": 132,
+      "use": "Tết, hội hè, tin vui, khoe quần áo mới"
+    },
+    {
+      "name": "cuong-quit",
+      "file": "cuong-quit.ogg",
+      "duration_s": 23.415,
+      "bpm": 164,
+      "use": "Cuống cuồng, đuổi bắt, muộn học, hỏng việc"
+    }
+  ]
+}

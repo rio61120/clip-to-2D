@@ -1,4 +1,4 @@
-{"name": "Bếp và chỗ ăn cơm", "views": {
+{"name": "Bếp và chỗ ăn cơm", "inside": true, "views": {
  "wide": {"line": 3.6, "seed": 7, "pieces": [
   ["wall",330,806,"#f6e3b0",null],
   ["whitetiles",-60,470,440,640],
@@ -21,4 +21,11 @@
   ["window",-10,130,190,210,[["cloud",0,290,170,70]],null],
   ["cupboard",590,330,1400],
   ["foodcover",698,336],
-  ["whitetiles",-60,590,1000,1400]]}}}
+  ["whitetiles",-60,590,1000,1400]]}},
+"when": {
+ "dem": {"wide": [["tube",420,110]],
+  "near-left": [["tube",300,60,210]],
+  "near-right": [["tube",400,60,210]]},
+ "tet": {"wide": [["ricecakes",24,640,0.82],["fruits",350,612,0.9],["bunting",-40,760,24,24,14]],
+  "near-left": [["bunting",-60,780,92,34,13],["couplet",640,-200,330,62]],
+  "near-right": [["bunting",-60,780,92,34,13]]}}}

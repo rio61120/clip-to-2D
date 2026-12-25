@@ -4,10 +4,11 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
-from clip2d import outfit, render
+from clip2d import film, outfit, render
 from clip2d.jsonio import atomic_write_json
 from clip2d.result import Result
-from clip2d.schemas import Print, Wardrobe
+from clip2d.schemas import Print
+from scripts_media import SHOTS, script
 from test_cast import _job_with_tracks
 from test_render import job
 
@@ -58,13 +59,26 @@ def test_only_a_face_gives_only_a_shirt():
     assert set(got) == {"top"} and near(got["top"]["colour"], SHIRT)
 
 
-def test_shots_change_single_parts():
-    w = Wardrobe.model_validate({"people": {"P1": {"top": {"colour": "#112233"}, "shoes": {"kind": "sandals"}}},
-                                 "shots": {"S02": {"P1": {"top": {"colour": "#445566", "sleeve": "long"}}}}})
-    assert outfit.outfit_of(w, "P1", "S01")["top"]["colour"] == "#112233"
-    second = outfit.outfit_of(w, "P1", "S02")
+def test_shots_change_single_parts(tmp_path):
+    atomic_write_json(tmp_path / outfit.FILE, {"people": {"P1": {"top": {"colour": "#112233"}, "shoes": {"kind": "sandals"}}}, "shots": {"S02": {"P1": {"top": {"colour": "#445566", "sleeve": "long"}}}}})
+    assert outfit.worn(tmp_path, "S01")["P1"]["top"]["colour"] == "#112233"
+    second = outfit.worn(tmp_path, "S02")["P1"]
     assert second["top"]["colour"] == "#445566" and second["shoes"] == {"kind": "sandals"}
-    assert outfit.outfit_of(w, "P9", "S01") is None
+    assert "P9" not in outfit.worn(tmp_path, "S01")
+
+
+def test_a_script_names_the_occasion_and_a_shot_another(tmp_path):
+    shots = [SHOTS[0], {**SHOTS[1], "wear": {"teo": "di-ngu", "batam": "o-nha"}}]
+    story = script(shots=shots, wear={"teo": "tet", "batam": "tet"})
+    assert not film.problems(story)
+    atomic_write_json(tmp_path / film.FILM, story.model_dump(exclude_none=True))
+    atomic_write_json(tmp_path / "cast.json", film.cast_of(story).model_dump())
+    person = {p.character: p.id for p in film.cast_of(story).people}
+    first, second = outfit.worn(tmp_path, "S01"), outfit.worn(tmp_path, "S02")
+    assert first[person["teo"]]["head"]["kind"] == "turban" and person["batam"] in first
+    assert "head" not in second[person["teo"]] and person["batam"] not in second       # nothing of the feast is left at night
+    assert any("no occasion 'di-bien'" in p for p in film.problems(script(wear={"teo": "di-bien"})))
+    assert any("batam has nothing for 'di-hoc'" in p for p in film.problems(script(wear={"batam": "di-hoc"})))
 
 
 def test_lettering_is_short_and_plain():

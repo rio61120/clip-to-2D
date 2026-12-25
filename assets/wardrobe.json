@@ -1,0 +1,599 @@
+{
+ "o-nha": {
+  "what": "as the owner drew them; every film begins here",
+  "who": {}
+ },
+ "di-hoc": {
+  "what": "to school: white shirt, red scarf; Mi Lém in the white áo dài of the upper school",
+  "who": {
+   "teo": {
+    "top": {
+     "colour": "#fbfaf6",
+     "sleeve": "short",
+     "collar": "shirt",
+     "closure": "buttons"
+    },
+    "bottom": {
+     "kind": "trousers",
+     "colour": "#27375f"
+    },
+    "neck": {
+     "colour": "#d8282f"
+    },
+    "shoes": {
+     "kind": "sandals",
+     "colour": "#3b2a24"
+    }
+   },
+   "beou": {
+    "top": {
+     "colour": "#fbfaf6",
+     "sleeve": "short",
+     "collar": "shirt",
+     "closure": "buttons"
+    },
+    "bottom": {
+     "kind": "trousers",
+     "colour": "#27375f"
+    },
+    "neck": {
+     "colour": "#d8282f"
+    },
+    "shoes": {
+     "kind": "sandals",
+     "colour": "#3b2a24"
+    }
+   },
+   "milem": {
+    "top": {
+     "colour": "#fbfaf6",
+     "sleeve": "long",
+     "collar": "stand",
+     "closure": "side",
+     "length": "panels"
+    },
+    "bottom": {
+     "kind": "trousers",
+     "cut": "wide",
+     "colour": "#fbfaf6"
+    },
+    "shoes": {
+     "kind": "sandals",
+     "colour": "#c9a06a"
+    }
+   }
+  }
+ },
+ "di-ngu": {
+  "what": "for the night: a set of one patterned cloth; Ông Cộc in vest and shorts",
+  "who": {
+   "teo": {
+    "top": {
+     "colour": "#8fbfe0",
+     "sleeve": "short",
+     "collar": "round",
+     "closure": "buttons",
+     "pattern": {
+      "kind": "stripes",
+      "colour": "#f4f8fb"
+     }
+    },
+    "bottom": {
+     "kind": "trousers",
+     "colour": "#8fbfe0",
+     "cut": "wide",
+     "pattern": {
+      "kind": "stripes",
+      "colour": "#f4f8fb"
+     }
+    },
+    "shoes": {
+     "kind": "sandals",
+     "colour": "#f3efe2"
+    }
+   },
+   "beou": {
+    "top": {
+     "colour": "#f3c86a",
+     "sleeve": "short",
+     "collar": "round",
+     "closure": "buttons",
+     "pattern": {
+      "kind": "dots",
+      "colour": "#ffffff"
+     }
+    },
+    "bottom": {
+     "kind": "trousers",
+     "colour": "#f3c86a",
+     "cut": "wide",
+     "pattern": {
+      "kind": "dots",
+      "colour": "#ffffff"
+     }
+    },
+    "shoes": {
+     "kind": "sandals",
+     "colour": "#f3efe2"
+    }
+   },
+   "milem": {
+    "top": {
+     "colour": "#f4a9bd",
+     "sleeve": "short",
+     "collar": "round",
+     "closure": "buttons",
+     "pattern": {
+      "kind": "flowers",
+      "colour": "#ffffff",
+      "colour2": "#f2c230"
+     }
+    },
+    "bottom": {
+     "kind": "trousers",
+     "colour": "#f4a9bd",
+     "cut": "wide",
+     "pattern": {
+      "kind": "flowers",
+      "colour": "#ffffff",
+      "colour2": "#f2c230"
+     }
+    },
+    "shoes": {
+     "kind": "sandals",
+     "colour": "#f3efe2"
+    }
+   },
+   "batam": {
+    "top": {
+     "colour": "#2f8f83",
+     "sleeve": "short",
+     "collar": "round",
+     "closure": "buttons",
+     "pattern": {
+      "kind": "flowers",
+      "colour": "#f6d7e0",
+      "colour2": "#f2c230"
+     }
+    },
+    "bottom": {
+     "kind": "trousers",
+     "colour": "#2f8f83",
+     "cut": "wide",
+     "pattern": {
+      "kind": "flowers",
+      "colour": "#f6d7e0",
+      "colour2": "#f2c230"
+     }
+    },
+    "shoes": {
+     "kind": "sandals",
+     "colour": "#f3efe2"
+    }
+   },
+   "ongcoc": {
+    "top": {
+     "colour": "#fbfaf6",
+     "sleeve": "none",
+     "collar": "round"
+    },
+    "bottom": {
+     "kind": "shorts",
+     "colour": "#5d7fa8",
+     "pattern": {
+      "kind": "check",
+      "colour": "#dbe6f0"
+     }
+    },
+    "shoes": {
+     "kind": "sandals",
+     "colour": "#f3efe2"
+    }
+   },
+   "metro": {
+    "top": {
+     "colour": "#b9a3dc",
+     "sleeve": "short",
+     "collar": "round",
+     "closure": "buttons",
+     "pattern": {
+      "kind": "flowers",
+      "colour": "#ffffff",
+      "colour2": "#f2c230"
+     }
+    },
+    "bottom": {
+     "kind": "trousers",
+     "colour": "#b9a3dc",
+     "cut": "wide",
+     "pattern": {
+      "kind": "flowers",
+      "colour": "#ffffff",
+      "colour2": "#f2c230"
+     }
+    },
+    "shoes": {
+     "kind": "sandals",
+     "colour": "#f3efe2"
+    }
+   }
+  }
+ },
+ "di-mua": {
+  "what": "in the rain: a long raincoat, the hood up or a leaf hat",
+  "who": {
+   "teo": {
+    "top": {
+     "colour": "#f2c230",
+     "sleeve": "long",
+     "collar": "hood",
+     "closure": "zip",
+     "length": "coat"
+    },
+    "head": {
+     "kind": "hood",
+     "colour": "#f2c230"
+    },
+    "shoes": {
+     "kind": "sandals",
+     "colour": "#f3efe2"
+    }
+   },
+   "beou": {
+    "top": {
+     "colour": "#4f9ed8",
+     "sleeve": "long",
+     "collar": "hood",
+     "closure": "zip",
+     "length": "coat"
+    },
+    "head": {
+     "kind": "hood",
+     "colour": "#4f9ed8"
+    },
+    "shoes": {
+     "kind": "sandals",
+     "colour": "#f3efe2"
+    }
+   },
+   "milem": {
+    "top": {
+     "colour": "#ef7f9f",
+     "sleeve": "long",
+     "collar": "hood",
+     "closure": "zip",
+     "length": "coat"
+    },
+    "head": {
+     "kind": "conical",
+     "colour": "#ecd593"
+    },
+    "shoes": {
+     "kind": "sandals",
+     "colour": "#f3efe2"
+    }
+   },
+   "batam": {
+    "top": {
+     "colour": "#8e6bbf",
+     "sleeve": "long",
+     "collar": "hood",
+     "closure": "zip",
+     "length": "coat"
+    },
+    "head": {
+     "kind": "conical",
+     "colour": "#ecd593"
+    },
+    "shoes": {
+     "kind": "sandals",
+     "colour": "#f3efe2"
+    }
+   },
+   "ongcoc": {
+    "top": {
+     "colour": "#6f9a63",
+     "sleeve": "long",
+     "collar": "hood",
+     "closure": "zip",
+     "length": "coat"
+    },
+    "head": {
+     "kind": "conical",
+     "colour": "#ecd593"
+    },
+    "shoes": {
+     "kind": "sandals",
+     "colour": "#f3efe2"
+    }
+   },
+   "metro": {
+    "top": {
+     "colour": "#e8604f",
+     "sleeve": "long",
+     "collar": "hood",
+     "closure": "zip",
+     "length": "coat"
+    },
+    "head": {
+     "kind": "hood",
+     "colour": "#e8604f"
+    },
+    "shoes": {
+     "kind": "sandals",
+     "colour": "#f3efe2"
+    }
+   }
+  }
+ },
+ "tet": {
+  "what": "for Tết and weddings: áo dài, with a wound turban for all but Mi Lém",
+  "who": {
+   "teo": {
+    "top": {
+     "colour": "#c8262c",
+     "sleeve": "long",
+     "collar": "stand",
+     "closure": "side",
+     "length": "panels",
+     "trim": "#e8b93c",
+     "pattern": {
+      "kind": "flowers",
+      "colour": "#e8b93c",
+      "scale": 1.3
+     }
+    },
+    "bottom": {
+     "kind": "trousers",
+     "cut": "wide",
+     "colour": "#fbfaf6"
+    },
+    "shoes": {
+     "kind": "shoes",
+     "colour": "#3b2a24"
+    },
+    "head": {
+     "kind": "turban",
+     "colour": "#c8262c"
+    }
+   },
+   "beou": {
+    "top": {
+     "colour": "#e0a02c",
+     "sleeve": "long",
+     "collar": "stand",
+     "closure": "side",
+     "length": "panels",
+     "trim": "#c8262c",
+     "pattern": {
+      "kind": "flowers",
+      "colour": "#c8262c",
+      "scale": 1.3
+     }
+    },
+    "bottom": {
+     "kind": "trousers",
+     "cut": "wide",
+     "colour": "#fbfaf6"
+    },
+    "shoes": {
+     "kind": "shoes",
+     "colour": "#3b2a24"
+    },
+    "head": {
+     "kind": "turban",
+     "colour": "#e0a02c"
+    }
+   },
+   "milem": {
+    "top": {
+     "colour": "#e8557f",
+     "sleeve": "long",
+     "collar": "stand",
+     "closure": "side",
+     "length": "panels",
+     "trim": "#ffffff",
+     "pattern": {
+      "kind": "flowers",
+      "colour": "#ffffff",
+      "scale": 1.3
+     }
+    },
+    "bottom": {
+     "kind": "trousers",
+     "cut": "wide",
+     "colour": "#fbfaf6"
+    },
+    "shoes": {
+     "kind": "shoes",
+     "colour": "#ffffff"
+    }
+   },
+   "batam": {
+    "top": {
+     "colour": "#6b2350",
+     "sleeve": "long",
+     "collar": "stand",
+     "closure": "side",
+     "length": "panels",
+     "trim": "#e8b93c",
+     "pattern": {
+      "kind": "flowers",
+      "colour": "#e8b93c",
+      "scale": 1.3
+     }
+    },
+    "bottom": {
+     "kind": "trousers",
+     "cut": "wide",
+     "colour": "#fbfaf6"
+    },
+    "shoes": {
+     "kind": "shoes",
+     "colour": "#3b2a24"
+    },
+    "head": {
+     "kind": "turban",
+     "colour": "#6b2350"
+    }
+   },
+   "ongcoc": {
+    "top": {
+     "colour": "#26416f",
+     "sleeve": "long",
+     "collar": "stand",
+     "closure": "side",
+     "length": "panels",
+     "trim": "#26416f",
+     "pattern": {
+      "kind": "swirls",
+      "colour": "#4f73ad",
+      "scale": 1.3
+     }
+    },
+    "bottom": {
+     "kind": "trousers",
+     "cut": "wide",
+     "colour": "#fbfaf6"
+    },
+    "shoes": {
+     "kind": "shoes",
+     "colour": "#3b2a24"
+    },
+    "head": {
+     "kind": "turban",
+     "colour": "#26416f"
+    }
+   },
+   "metro": {
+    "top": {
+     "colour": "#1f7a6c",
+     "sleeve": "long",
+     "collar": "stand",
+     "closure": "side",
+     "length": "panels",
+     "trim": "#e8b93c",
+     "pattern": {
+      "kind": "flowers",
+      "colour": "#e8b93c",
+      "scale": 1.3
+     }
+    },
+    "bottom": {
+     "kind": "trousers",
+     "cut": "wide",
+     "colour": "#fbfaf6"
+    },
+    "shoes": {
+     "kind": "shoes",
+     "colour": "#3b2a24"
+    },
+    "head": {
+     "kind": "turban",
+     "colour": "#1f7a6c"
+    }
+   }
+  }
+ },
+ "nau-an": {
+  "what": "an apron over what they have on",
+  "who": {
+   "teo": {
+    "over": {
+     "colour": "#7fb7a4",
+     "pattern": {
+      "kind": "check",
+      "colour": "#ffffff"
+     }
+    }
+   },
+   "beou": {
+    "over": {
+     "colour": "#f0a7b4",
+     "pattern": {
+      "kind": "dots",
+      "colour": "#ffffff"
+     }
+    }
+   },
+   "milem": {
+    "over": {
+     "colour": "#f2c86b",
+     "pattern": {
+      "kind": "flowers",
+      "colour": "#ffffff"
+     }
+    }
+   },
+   "batam": {
+    "over": {
+     "colour": "#f3efe2",
+     "pattern": {
+      "kind": "flowers",
+      "colour": "#d8576f"
+     }
+    }
+   },
+   "ongcoc": {
+    "over": {
+     "colour": "#5d7fa8",
+     "pattern": {
+      "kind": "pinstripes",
+      "colour": "#dbe6f0"
+     }
+    }
+   },
+   "metro": {
+    "over": {
+     "colour": "#f6e7c8",
+     "trim": "#e8604f",
+     "pattern": {
+      "kind": "check",
+      "colour": "#e8604f"
+     }
+    }
+   }
+  }
+ },
+ "ra-nang": {
+  "what": "out in the sun: a leaf hat, or a cap",
+  "who": {
+   "teo": {
+    "head": {
+     "kind": "cap",
+     "colour": "#3d6fb4"
+    }
+   },
+   "beou": {
+    "head": {
+     "kind": "cap",
+     "colour": "#c43d4b"
+    }
+   },
+   "milem": {
+    "head": {
+     "kind": "conical",
+     "colour": "#ecd593"
+    }
+   },
+   "batam": {
+    "head": {
+     "kind": "conical",
+     "colour": "#ecd593"
+    }
+   },
+   "ongcoc": {
+    "head": {
+     "kind": "conical",
+     "colour": "#ecd593"
+    }
+   },
+   "metro": {
+    "head": {
+     "kind": "conical",
+     "colour": "#ecd593"
+    }
+   }
+  }
+ }
+}

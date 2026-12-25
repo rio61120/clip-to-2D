@@ -8,8 +8,8 @@ const Toon = require(path.join(TOON, 'toon.js'))
 const { svgProblems } = require(path.join(TOON, 'rig', 'qa.cjs'))
 const close = (a, b, d = 1) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= d
 
-test('the cast is the owner five', () => {
-  assert.deepStrictEqual(Toon.ids.map((id) => Toon.characters[id].name), ['Tèo', 'Béo Ú', 'Mi Lém', 'Bà Tám', 'Ông Cộc'])
+test('the cast is the six of the series', () => {
+  assert.deepStrictEqual(Toon.ids.map((id) => Toon.characters[id].name), ['Tèo', 'Béo Ú', 'Mi Lém', 'Bà Tám', 'Ông Cộc', 'Mẹ Tèo'])
 })
 
 test('a shot can ask for every face, and the guide names them', () => {

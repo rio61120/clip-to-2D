@@ -1,6 +1,6 @@
 ---
 name: clip-to-2d
-description: Make 2D cartoons with the owner's five toon characters (Tèo, Béo Ú, Mi Lém, Bà Tám, Ông Cộc). Two inputs. (1) A short clip (TikTok, Reels, Shorts link or a video file): everyone in it becomes one of the characters, with the clip's cuts, timing, gestures, contacts, expressions, clothes and sound. (2) A script, dialogue or story idea for these characters: script and storyboard with the owner, then the film with a Vietnamese voice for each character, moving lips, held poses, fixed Vietnamese places and their cat Cơm Nguội. Use for "biến clip này thành hoạt hình", "make this clip into animation", "re-animate this video with Tèo", "làm phim hoạt hình từ kịch bản này", "làm tập tiếp theo của Tèo", and to change a film made here. Not for narrated explainers without these characters.
+description: Make 2D cartoons with the owner's six toon characters (Tèo, Béo Ú, Mi Lém, Mẹ Tèo, Bà Tám, Ông Cộc). Two inputs. (1) A short clip (TikTok, Reels, Shorts link or a video file): everyone in it becomes one of the characters, with the clip's cuts, timing, gestures, contacts, expressions, clothes and sound. (2) A script, dialogue or story idea for these characters: script and storyboard with the owner, then the film with a Vietnamese voice for each character, moving lips, held poses, fixed Vietnamese places and their cat Cơm Nguội. Use for "biến clip này thành hoạt hình", "make this clip into animation", "re-animate this video with Tèo", "làm phim hoạt hình từ kịch bản này", "làm tập tiếp theo của Tèo", and to change a film made here. Not for narrated explainers without these characters.
 ---
 
 # Clip to 2D
@@ -67,7 +67,7 @@ The owner approves the words and the pictures; the voices are the clock; you cho
 | 3 | Write it down for the machine | [film sheet](references/film.md) | `$C2D new film.json` | 0 |
 | 4 | Voices, and with them the time | [voices](references/film.md#voices) | `$C2D voice JOB` | no line that is hard to make out |
 | 5 | Record the owner's yes | [approval](references/film.md#approval) | `$C2D approve JOB` | after their yes to words, voices and storyboard |
-| 6 | Clothes, only when the story changes them | [clothes](references/cast.md#clothes) | write `outfits.json`, `$C2D dress JOB` | you checked `cast.png` |
+| 6 | Clothes for the occasion | [clothes](references/world.md#clothes) | `wear` in `film.json`, `$C2D dress JOB` | you checked `cast.png` |
 | 7 | Sets, things, sounds | [sets and things](references/film.md#sets-and-things) | write `set.json` and `shot.json`, `$C2D paint JOB`, `$C2D direct JOB` | 0 or 10 |
 | 8 | Poses | [what it reports](references/film.md#what-it-reports) | `$C2D retarget JOB` | nothing left in its report that is not meant |
 | 9 | Render | [render](references/render.md) | `$C2D render JOB` | frames match |
@@ -88,5 +88,5 @@ The owner approves the words and the pictures; the voices are the clock; you cho
 | Changing what someone in a clip does; hand and face names for both | [overrides](references/overrides.md) |
 | How to frame, move, colour, draw | `engines/motion/`, `engines/hyperframes/rules/`: guides opened from a step, not steps |
 | Fixed places, Vietnamese things, the cat Cơm Nguội | [Tèo's world](references/world.md) |
-| The five characters and how they are built | [CHARACTERS](assets/toon/CHARACTERS.md); only `assets/toon/rig/` is edited |
+| The six characters and how they are built | [CHARACTERS](assets/toon/CHARACTERS.md); only `assets/toon/rig/` is edited |
 | Sound | [sound](references/sound.md) |

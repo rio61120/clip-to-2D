@@ -1,14 +1,15 @@
 # Toon cast
 
-The owner's five drawings (`src/<id>.svg`, untouched) rebuilt as jointed vector characters on one engine. Same proportions, colours, line weight and features as the drawings in every view and expression.
+The owner's six drawings (`src/<id>.svg`, untouched) rebuilt as jointed vector characters on one engine. Same proportions, colours, line weight and features as the drawings in every view and expression. Roles and traits come from [`characters/characteristic.md`](characters/characteristic.md); keep the two in step.
 
-| Id | Name | Role | Pose of the drawing |
-|---|---|---|---|
-| `teo` | Tèo | main character | fist on hip, pointing |
-| `beou` | Béo Ú | chubby friend | fist on hip, thumbs up |
-| `milem` | Mi Lém | girl | hand on hip, palm up |
-| `batam` | Bà Tám | old lady | arms crossed |
-| `ongcoc` | Ông Cộc | grumpy old man | hand on cane, gesturing |
+| Id | Name | Age | Role | Comic trait | Pose of the drawing |
+|---|---|---|---|---|---|
+| `teo` | Tèo | 15 | main character | pushy and quick to jump in, full of "bright" ideas that backfire | fist on hip, pointing |
+| `beou` | Béo Ú | 15 | Tèo's best friend | always hungry, gentle, yet often blurts out the plain truth | fist on hip, thumbs up |
+| `milem` | Mi Lém | 15 | Tèo's best friend | clever, deadpan, the one who exposes the other two | hand on hip, palm up |
+| `metro` | Mẹ Tèo | 35 | Tèo's mother | finds out everything, adds up the bill in a flash | hand on hip |
+| `batam` | Bà Tám | 60 | Tèo's grandmother | spoils her grandson no matter what, makes him eat more | arms crossed |
+| `ongcoc` | Ông Cộc | 65 | Tèo's grandfather | likes to act tech-savvy, always "back in my day…" | hand on cane, gesturing |
 
 ## Files
 

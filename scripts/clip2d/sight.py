@@ -33,6 +33,21 @@ def _at(f: PuppetFrame, who: str, pts: np.ndarray) -> np.ndarray:
     return np.array([flexed(f, who, on_body(f, _rot(p, NECK, f.tilt))) for p in pts])
 
 
+def face_spans(params: Params) -> list[tuple[float, float]]:
+    """From where to where down the picture each face is, people and animals, in the middle of the shot and at its ends."""
+    out = []
+    for i in sorted({0, params.frames // 2, params.frames - 1}):
+        for p in params.people:
+            if f := p.frames[i]:
+                v = rig_points(p.character)["views"][f.view]
+                ys = [on_screen(params, i, tuple(q))[1] for q in _at(f, p.character, np.concatenate([_grid(v["eyes"]), _grid(v["mouth"])]))]
+                out.append((min(ys), max(ys)))
+        for a in params.animals:        # the sitting cat is 220 high, its face the upper half
+            f = a.frames[i]
+            out.append((on_screen(params, i, (f.x, f.y - 220 * f.s))[1], on_screen(params, i, (f.x, f.y - 90 * f.s))[1]))
+    return out
+
+
 def _in_round(pts: np.ndarray, a, b, radius: float) -> np.ndarray:
     """Which points are closer than radius to the line from a to b."""
     a, d = np.asarray(a, float), np.asarray(b, float) - a

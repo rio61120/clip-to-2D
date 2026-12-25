@@ -1,11 +1,11 @@
 # clip-to-2D
 
-Skill cho Claude Code (và các agent đọc được `SKILL.md`): làm phim hoạt hình 2D với năm nhân vật vẽ tay Tèo, Béo Ú, Mi Lém, Bà Tám, Ông Cộc. Có hai kiểu đầu vào:
+Skill cho Claude Code (và các agent đọc được `SKILL.md`): làm phim hoạt hình 2D với sáu nhân vật vẽ tay Tèo, Béo Ú, Mi Lém, Mẹ Tèo, Bà Tám, Ông Cộc. Có hai kiểu đầu vào:
 
 | Bạn đưa | Nhận lại | Tình trạng |
 |---|---|---|
 | Một clip ngắn (link hoặc file) | Hoạt hình 2D: mỗi người trong clip thành một nhân vật, giữ nguyên nhịp cắt cảnh, cử chỉ, nét mặt, quần áo và **tiếng của clip gốc** | Dùng được |
-| Kịch bản, lời thoại hoặc một ý tưởng | Kịch bản và bảng phân cảnh để bạn duyệt, rồi phim có **giọng nói tiếng Việt riêng cho từng nhân vật**, miệng khớp lời, bối cảnh xóm Việt Nam cố định (nhà Tèo, phòng Tèo, bếp, đầu ngõ) và mèo Cơm Nguội | Dùng được, cần cài thêm phần giọng |
+| Kịch bản, lời thoại hoặc một ý tưởng | Kịch bản và bảng phân cảnh để bạn duyệt, rồi phim có **giọng nói tiếng Việt riêng cho từng nhân vật**, miệng khớp lời, bối cảnh xóm Việt Nam cố định (nhà Tèo, phòng Tèo, bếp, đầu ngõ) và mèo Cơm Nguội; tiếng chim, dế, mưa, sấm tự có theo giờ và thời tiết | Dùng được, cần cài thêm phần giọng |
 
 Đầu ra: MP4 1080×1920, 30 fps (đổi cỡ được: 720p, 1440p, 4K, xem [render](references/render.md)). Dò chuyển động và dựng video chạy ngay trên máy bạn, không cần API key riêng cho skill. Agent có xem một số khung hình của clip để vẽ bối cảnh và nhận người.
 
@@ -89,7 +89,7 @@ Cập nhật: `git -C .claude/skills/clip-to-2d pull`, rồi chạy lại lệnh
 ## Bản quyền
 
 - Bạn tự chịu trách nhiệm về quyền đăng bản làm lại từ clip của người khác, gồm cả nhạc và giọng nói trong tiếng gốc. TikTok, YouTube có thể tắt tiếng hoặc đánh bản quyền.
-- Kho hiệu ứng âm thanh kèm theo là CC0, xem `assets/sfx/LICENSES.md`. Giấy phép của các hướng dẫn chuyển động nằm trong `engines/`.
-- Giọng nói: [VieNeu-TTS v3 Turbo](https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo), [MOSS-Audio-Tokenizer-Nano](https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano) và bộ [nhận giọng tiếng Việt](https://huggingface.co/XDcobra/wav2vec2-large-xlsr-53-vietnamese-ONNX), đều Apache 2.0. Tác giả VieNeu ghi rõ các giọng có sẵn được dùng trong video kiếm tiền. Đừng nhái giọng người thật khi chưa được phép.
+- Kho âm thanh kèm theo là CC0 hoặc thuộc phạm vi công cộng, dùng được trong video kiếm tiền, xem `assets/sfx/LICENSES.md`. Nhạc nền trong `assets/music/` do skill tự soạn. Giấy phép của các hướng dẫn chuyển động nằm trong `engines/`.
+- Giọng nói: [VieNeu-TTS v3 Turbo](https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo), [MOSS-Audio-Tokenizer-Nano](https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano) và bộ [nhận giọng tiếng Việt](https://huggingface.co/XDcobra/wav2vec2-large-xlsr-53-vietnamese-ONNX), đều Apache 2.0. Tác giả VieNeu ghi rõ các giọng có sẵn được dùng trong video kiếm tiền. Đừng nhái giọng người thật khi chưa được phép. Giọng trẻ và giọng già chỉnh bằng [Praat qua Parselmouth](https://github.com/YannickJadoul/Parselmouth) (GPL 3), bộ cài tải riêng, không nằm trong repo.
 - Các chương trình bộ cài tải về (Python, Node, FFmpeg bản GPL, trình duyệt) không nằm trong repo; nguồn và mã băm ghi ở `toolchain.lock`, `voices.lock` và `assets/voices.json`.
-- Skill và năm nhân vật chưa có giấy phép mở: muốn dùng lại cho việc khác, hãy hỏi chủ repo.
+- Skill và sáu nhân vật chưa có giấy phép mở: muốn dùng lại cho việc khác, hãy hỏi chủ repo.

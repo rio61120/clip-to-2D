@@ -24,15 +24,21 @@ One file says what is spoken, how it is cut and how people act. `$C2D new film.j
 
 ## Voices
 
-| Character | Voice | `pitch` |
-|---|---|---|
-| Tèo | Hải Đăng | 1.08 |
-| Béo Ú | Phạm Tuyên | 1 |
-| Mi Lém | Trúc Ly | 1 |
-| Bà Tám | Đoan Trang | 0.91 |
-| Ông Cộc | Quốc Tuấn | 0.88 |
+| Character | Voice | `pitch` | `body` | `age` |
+|---|---|---|---|---|
+| Tèo | Hải Đăng | 1.24 | 1.09 | 0 |
+| Béo Ú | Adam bựa | 1.06 | 1.06 | 0 |
+| Mi Lém | Trúc Ly | 1.04 | 1.05 | 0 |
+| Mẹ Tèo | Mai Anh | 1 | 1 | 0 |
+| Bà Tám | Đoan Trang | 0.78 | 0.96 | 0.8 |
+| Ông Cộc | Quốc Tuấn | 0.9 | 0.95 | 0.9 |
 
-These stay the same in every film (`VOICES` in `scripts/clip2d/film.py`). Only when the owner asks: `"voices": {"teo": {"name": "Xuân Vĩnh", "pitch": 1.05, "rate": 4.9}}`; `pitch` below 1 is older and heavier, `rate` is words a second (4.9: fast, as this comedy wants it). Other Northern voices: men Xuân Vĩnh, Adam bựa, Minh Đức, Thanh Bình, Thiện Minh; women Ngọc Huyền, Mai Anh, Ngọc Linh, Quỳnh Anh.
+These stay the same in every film (`VOICES` in `scripts/clip2d/film.py`): the three friends sound about fifteen, the grandparents old. Only when the owner asks: `"voices": {"teo": {"name": "Xuân Vĩnh", "pitch": 1.2, "body": 1.08, "rate": 5}}`, all of it, as nothing is taken over from the table.
+
+- `pitch`: how high the voice is. `body`: the size of the throat, above 1 a younger one. For a younger voice raise both; `pitch` alone sounds like a tape run too fast.
+- `age`, 0 to 1: how much the voice shakes and scratches. From 0.7 on somebody is plainly old.
+- `rate`: words a second (4.9: fast, as this comedy wants it; the old 4 to 4.2).
+- Other Northern voices: men Xuân Vĩnh, Phạm Tuyên, Minh Đức, Thanh Bình, Thiện Minh; women Ngọc Huyền, Ngọc Linh, Quỳnh Anh.
 
 `$C2D voice JOB` speaks every new or changed line several times on this machine, keeps the clearest take, times the shots round it and writes `sound.flac`. It needs the voices installed ([setup](intake.md#setup)).
 
@@ -50,9 +56,15 @@ These stay the same in every film (`VOICES` in `scripts/clip2d/film.py`). Only w
 | `camera` | `[x, y, zoom]`: the middle of the picture in the set's own units. For two shots of one drawing at two distances |
 | `lens` | `slide_left`, `slide_right`: the cut slides into place. Or keys `{"at", "x", "y", "zoom", "over"}` on the 720×1280 picture, middle 360, 640: a move from the key before, done in `over` frames |
 | `people` | Back to front; for each `who`, `stand`, `poses`, `shakes`. May be `[]` |
+| `music`, `air` | Another [tune or background sound](sound.md#music-and-the-air-of-a-place) than in the rest of the film, or `"none"` |
+| `wear` | Other [clothes](world.md#clothes) than in the rest of the film: `{"teo": "di-ngu"}` |
 | `animals` | [Cơm Nguội](world.md#cơm-nguội): `who`, `stand`, `behind`, `poses` |
 
 `stand`: left out, they stand where `places` puts them (x of the feet, y of the floor, height; in the set's units, in every shot of that set). `"half"`: alone, from the belly up. Or their own `[x, floor, height]`. Everybody who stands side by side has floors within 15 px of each other; whoever is further back stands higher up and is smaller.
+
+## Subtitles
+
+They come by themselves: a phrase at a time, the word being said in yellow, low in the picture and above the buttons of the apps; at the top in a shot with a face down there. Keep what matters in the acting (a thing shown, a cat's look) out of y 823–963, x 65–655. `"subtitles": false` beside `title` only when the owner wants none.
 
 ## Poses
 

@@ -49,3 +49,10 @@ def test_stage_errors_keep_the_exit_code_contract(tmp_path, capsys):
     atomic_write_json(d / "clip.json", {"schema_version": 9})
     assert main(["--workspace", str(tmp_path), "--json", "track", job_id]) == 30
     assert "rerun intake" in capsys.readouterr().out
+
+
+def test_a_film_sheet_that_cannot_be_read_makes_no_job_and_says_which_field(tmp_path, capsys):
+    sheet = tmp_path / "film.json"
+    atomic_write_json(sheet, {"title": "Thử", "lines": [], "shots": [{"id": "S01", "set": "yard", "lead": 9, "people": []}]})
+    assert main(["--workspace", str(tmp_path / "ws"), "new", str(sheet)]) == 30
+    assert "shots.0.lead" in capsys.readouterr().out and not (tmp_path / "ws/jobs").exists()

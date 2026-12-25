@@ -12,7 +12,7 @@ from clip2d.jsonio import read_json
 PERSON = r"^P\d+$"
 SHOT = r"^S\d{2,3}$"
 State = Literal["measured", "interpolated", "missing", "body"]
-Character = Literal["teo", "batam", "beou", "milem", "ongcoc"]   # the owner's toon cast
+Character = Literal["teo", "batam", "beou", "milem", "ongcoc", "metro"]   # the owner's toon cast
 Animal = Literal["comnguoi"]                                        # assets/animals: they act and never speak
 Num = float | None
 Point = tuple[float, float] | None
@@ -188,7 +188,8 @@ class Top(Strict):
     colour: str = Field(pattern=HEX)
     sleeve: Literal["none", "short", "long"] = "short"
     collar: Literal["round", "v", "polo", "shirt", "stand", "hood"] = "round"
-    closure: Literal["none", "half", "buttons", "zip", "open"] = "none"     # half: two buttons under the collar; open: worn open over `inner`
+    closure: Literal["none", "half", "buttons", "zip", "open", "side"] = "none"     # half: two buttons under the collar; open: worn open over `inner`; side: from the collar to the armpit
+    length: Literal["waist", "coat", "panels"] = "waist"     # coat: to the knees all round; panels: an áo dài, slit at the sides
     trim: str | None = Field(default=None, pattern=HEX)      # collar, neckline and sleeve ends, when of another colour
     inner: str | None = Field(default=None, pattern=HEX)
     pattern: Pattern | None = None
@@ -214,7 +215,17 @@ class Shoes(Strict):
 
 
 class HeadWear(Strict):
-    kind: Literal["headband", "cap", "beanie"]
+    kind: Literal["headband", "cap", "beanie", "conical", "turban", "hood"]     # conical: a leaf hat; turban: wound, with an áo dài; hood: up over hair and ears
+    colour: str = Field(pattern=HEX)
+    trim: str | None = Field(default=None, pattern=HEX)
+    pattern: Pattern | None = None
+
+
+class Kerchief(Strict):
+    colour: str = Field(pattern=HEX)     # tied under the throat, two ends hanging
+
+
+class Apron(Strict):
     colour: str = Field(pattern=HEX)
     trim: str | None = Field(default=None, pattern=HEX)
     pattern: Pattern | None = None
@@ -231,7 +242,15 @@ class Outfit(Strict):
     bottom: Bottom | None = None
     shoes: Shoes | None = None
     head: HeadWear | None = None
+    neck: Kerchief | None = None
+    over: Apron | None = None
     wrist: WristWatch | None = None
+
+
+class Occasion(Strict):
+    """What the cast wears on one occasion (assets/wardrobe.json), all through the series."""
+    what: str
+    who: dict[Character, Outfit]
 
 
 class Wardrobe(Strict):
@@ -376,7 +395,7 @@ class CameraMove(Strict):
 
 class Ambient(Strict):
     """One thing of the set that keeps moving gently (engines/hyperframes/rules/ambient-world.md)."""
-    kind: Literal["sway", "cloth", "bob", "drift", "flicker", "motes", "rain", "snow"]
+    kind: Literal["sway", "cloth", "bob", "drift", "flicker", "motes", "rain", "snow", "lightning"]
     target: str | None = None                                  # id of a <g> or shape in bg.svg or a prop; not for particles
     pivot: tuple[float, float] | None = None                   # sway, cloth: where it hangs or grows, in the drawing's units
     amp: float | None = Field(default=None, gt=0)
@@ -451,7 +470,9 @@ At = int | str        # a frame of the shot, or a word: "bt1.3" its third word, 
 
 class Voice(Strict):
     name: str                                                  # a preset voice of the speaking model (references/script.md)
-    pitch: float = Field(default=1, ge=0.7, le=1.4)            # lower is older and heavier
+    pitch: float = Field(default=1, ge=0.6, le=1.6)            # how high it speaks, times the preset
+    body: float = Field(default=1, ge=0.85, le=1.25)           # above 1 a smaller throat: younger; below 1 a big one
+    age: float = Field(default=0, ge=0, le=1)                  # 0 clear, 1 shaky, hoarse and short of breath
     rate: float = Field(default=4.9, ge=2.5, le=7)             # words a second
 
 
@@ -546,12 +567,20 @@ class FilmShot(Strict):
     lens: Literal["slide_left", "slide_right"] | list[LensKey] = []
     people: list[Actor]
     animals: list[Beast] = []
+    wear: dict[Character, str] = {}                            # other clothes than in the rest of the film: an occasion of assets/wardrobe.json
+    music: str | None = None                                   # another tune than the rest of the film, or "none": silence
+    air: str | None = None
 
 
 class Film(Strict):
     schema_version: Literal[1] = 1
     title: str
+    subtitles: bool = True                                     # the words on the picture as they are spoken (subtitles.py)
     voices: dict[Character, Voice] = {}
+    wear: dict[Character, str] = {}                            # an occasion of assets/wardrobe.json; left out: as the owner drew them
+    music: str | None = None                                   # a tune of assets/music under the voices
+    music_gain: float = Field(default=-6, ge=-30, le=6)        # dB; every tune is at -20 LUFS, the voices at -15
+    air: str | None = None                                     # what the place sounds like: a sound of assets/sfx that goes round
     places: dict[str, dict[Character | Animal, tuple[float, float, float]]] = {}       # set -> who -> x of the feet, y of the floor, height; the set's own units
     lines: list[Line]
     shots: list[FilmShot] = Field(min_length=1)
@@ -763,6 +792,14 @@ class FloorSeen(Strict):
     deep: float
 
 
+class Subtitle(Strict):
+    """One phrase on frames start..end (exclusive) of the shot; y: the middle of its rows on the canvas; each word with the frame it is said on."""
+    start: int
+    end: int
+    y: int
+    rows: list[list[tuple[str, int]]]
+
+
 class Params(Strict):
     schema_version: Literal[1] = 1
     shot: str = Field(pattern=SHOT)
@@ -775,6 +812,7 @@ class Params(Strict):
     lens: list[LensFrame] | None = None         # over everything, sky and all: the camera of a film from a script
     people: list[Puppet]
     animals: list[AnimalPath] = []
+    subtitles: list[Subtitle] = []
     cords: list[CordPath] = []
     floor: FloorSeen | None = None
     props: list[PropPath] = []                  # the ones that move, canvas units at the widest frame

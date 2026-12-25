@@ -1,4 +1,5 @@
-"""The sound of final.mp4: the clip's own sound, and over it the effects of assets/sfx the owner asks for. All of it is here."""
+"""The sound of final.mp4: the clip's own sound or the voices of a script, the effects of assets/sfx over it, and under a script
+its music (assets/music) and the air of its places. All of it is here."""
 from __future__ import annotations
 
 import re
@@ -6,13 +7,20 @@ from pathlib import Path
 
 import numpy as np
 
+from clip2d import weather
 from clip2d.ffmpeg import channels, run as ff
 from clip2d.jsonio import digest, file_sha, read_json
 from clip2d.paths import ASSETS
 from clip2d.series import spans
-from clip2d.schemas import Clip, Params, ShotSheet, load
+from clip2d.schemas import Clip, Film, Params, ShotSheet, load
+from clip2d.workspace import FILM
 
 LIBRARY = ASSETS / "sfx"
+MUSIC = ASSETS / "music"
+SILENT = "none"    # `music` or `air` of a shot without any
+AIR_GAIN = -6      # dB; the loops of assets/sfx are at -26 LUFS, the voices at -15
+THUNDER, THUNDER_GAIN, AFTER = "thunder", -3, 9     # its frames after the lightning
+WALL = "lowpass=f=1900,volume=-3dB,"      # what is outside, heard from a room
 TRACK = "sound.flac"   # in the job folder; exported with it, so that a restored job still has it
 SAME_BEAT = 6      # frames: what stops and starts again within this is one beat
 CLOSE = 8          # frames: two sounds starting nearer than this blur into one
@@ -22,6 +30,45 @@ CEILING = 0.84     # limiter, about -1.5 dBFS
 
 def library() -> dict[str, dict]:
     return {s["name"]: s for s in read_json(LIBRARY / "manifest.json")["sounds"]}
+
+
+def tunes() -> dict[str, dict]:
+    return {p["name"]: p for p in read_json(MUSIC / "manifest.json")["pieces"]}
+
+
+def airs() -> dict[str, dict]:
+    """The sounds that go round without a seam: what a place sounds like."""
+    return {n: s for n, s in library().items() if s.get("loop")}
+
+
+def beds(job_dir: Path) -> list[dict]:
+    """The music and the air under a script, each from its first shot to its last in a row, on the frames of the video. A tune that
+    was silent for a shot comes back where it would have been by then. A place without an `air` of its own sounds like its hour and weather."""
+    if not (job_dir / FILM).is_file():
+        return []
+    film, out, first = load(Film, job_dir / FILM), [], {}
+    spans_ = {s.id: s for s in load(Clip, job_dir / "clip.json").shots}
+    for kind, known, folder, gain in (("music", tunes(), MUSIC, film.music_gain), ("air", airs(), LIBRARY, AIR_GAIN)):
+        last = None
+        for s in film.shots:
+            name, walled = getattr(s, kind) or getattr(film, kind), False
+            if name is None and kind == "air":
+                name, walled = weather.air(job_dir / "shots" / s.id / "set.json") or (None, False)
+            start, end = spans_[s.id].start, spans_[s.id].end
+            if name in (None, SILENT):
+                last = None
+            elif last and (last["name"], last["walled"]) == (name, walled):
+                last["end"] = end
+            else:
+                last = {"name": name, "file": folder / known[name]["file"], "start": start, "end": end, "gain": gain, "into": start - first.setdefault(name, start), "walled": walled}
+                out.append(last)
+    thunder, own = library()[THUNDER], {c["shot"] for c in cues(job_dir) if c["sound"] == THUNDER}
+    for s in film.shots:
+        inside = weather.storms(job_dir).get(s.id)
+        if inside is not None and s.id not in own and (s.air or film.air) != SILENT:
+            start = spans_[s.id].start + AFTER
+            out.append({"name": THUNDER, "file": LIBRARY / thunder["file"], "start": start, "end": min(start + int(thunder["duration_s"] * 30), max(q.end for q in spans_.values())), "gain": THUNDER_GAIN, "into": 0, "walled": inside})
+    return out
 
 
 def problems(sheet: ShotSheet, frames: int) -> list[str]:
@@ -83,7 +130,8 @@ def clip_sound(job_dir: Path) -> Path | None:
 def signature(job_dir: Path) -> str:
     """Everything that decides how final.mp4 sounds; render stamps it, review compares."""
     own = clip_sound(job_dir)
-    return digest([cues(job_dir), file_sha(own) if own else None])
+    under = [{**b, "file": b["file"].name} for b in beds(job_dir)]
+    return digest([cues(job_dir), file_sha(own) if own else None, *([under] if under else [])])
 
 
 def _stereo(path: Path) -> str:
@@ -93,9 +141,9 @@ def _stereo(path: Path) -> str:
 
 def mix(job_dir: Path, frames: int, first_input: int) -> tuple[list[str], str] | None:
     """(ffmpeg inputs, filter graph ending in [sound]) for a track exactly as long as the video, or None for a silent one.
-    The clip's own sound keeps its level and its time, and dips under each effect."""
-    own, items, known, length = clip_sound(job_dir), cues(job_dir), library(), frames / 30
-    if not own and not items:
+    The clip's own sound (a script's voices) keeps its level and its time, and dips under each effect; music and air dip under the voices."""
+    own, items, under, known, length = clip_sound(job_dir), cues(job_dir), beds(job_dir), library(), frames / 30
+    if not own and not items and not under:
         return None
     inputs, graph = [], []
 
@@ -105,8 +153,19 @@ def mix(job_dir: Path, frames: int, first_input: int) -> tuple[list[str], str] |
 
     if own:
         add(own, "anull", "own")
+    if under:
+        for k, b in enumerate(under):
+            seconds = (b["end"] - b["start"]) / 30
+            out = min(0.8 if b["end"] == frames else 0.15, seconds / 2)
+            add(b["file"], f"aloop=-1:size=2147483647,atrim=start={b['into'] / 30:.6f}:duration={seconds:.6f},asetpts=PTS-STARTPTS,{WALL if b['walled'] else ''}volume={b['gain']:g}dB,"
+                           f"afade=t=in:d=0.1,afade=t=out:st={seconds - out:.6f}:d={out:g},adelay={b['start'] * 1600}S:all=1", f"b{k}")
+        graph.append("".join(f"[b{k}]" for k in range(len(under))) + f"amix=inputs={len(under)}:normalize=0[bed]")
+        graph += ["[own]asplit[say][over]", "[bed][over]sidechaincompress=threshold=0.03:ratio=2.2:attack=30:release=450[low]",
+                  f"[say][low]amix=inputs=2:normalize=0{'' if items else f',alimiter=limit={CEILING}:level=0:latency=1'}[own]"] if own else ["[bed]anull[own]"]
+        own = True
     if not items:
-        return inputs, ";".join(graph).replace("[own]", "[sound]")
+        graph[-1] = graph[-1].removesuffix("[own]") + "[sound]"
+        return inputs, ";".join(graph)
     for k, c in enumerate(items):
         add(LIBRARY / known[c["sound"]]["file"], f"volume={c['gain']:g}dB,adelay={c['frame'] * 1600}S:all=1", f"s{k}")
     fade = min(TAIL, length / 2)

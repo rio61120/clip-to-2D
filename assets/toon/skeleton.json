@@ -1358,5 +1358,273 @@
     "speed": 0
    }
   }
+ },
+ "metro": {
+  "name": "Mẹ Tèo",
+  "neck": [
+   300,
+   403
+  ],
+  "shoulder_l": [
+   210.2,
+   542.2
+  ],
+  "shoulder_r": [
+   389.8,
+   542.2
+  ],
+  "rest_l": [
+   176.7,
+   703.9
+  ],
+  "rest_r": [
+   461.9,
+   767.6
+  ],
+  "hang_l": [
+   176,
+   776
+  ],
+  "hang_r": [
+   425.9,
+   775.9
+  ],
+  "palm": 53.4,
+  "chest": [
+   300,
+   599.8
+  ],
+  "belly": [
+   300,
+   706.8
+  ],
+  "head_top": [
+   300,
+   -9.2
+  ],
+  "tall": 1068.7,
+  "bone": 118.6,
+  "floor": 1187.7,
+  "views": {
+   "front": {
+    "eyes": [
+     188.9,
+     234.4,
+     411.1,
+     337
+    ],
+    "mouth": [
+     246.6,
+     396.9,
+     353.4,
+     443.9
+    ],
+    "ground": 300,
+    "waist": [
+     300,
+     706.8
+    ],
+    "facing": 1,
+    "feet": [
+     -76.9,
+     76.9
+    ]
+   },
+   "right3": {
+    "eyes": [
+     233.7,
+     204.5,
+     447.5,
+     334.9
+    ],
+    "mouth": [
+     315,
+     390.5,
+     417.6,
+     437.5
+    ],
+    "ground": 329.9,
+    "waist": [
+     329.9,
+     706.8
+    ],
+    "facing": 1,
+    "feet": [
+     -91.9,
+     66.3
+    ]
+   },
+   "left3": {
+    "eyes": [
+     152.5,
+     204.5,
+     366.3,
+     334.9
+    ],
+    "mouth": [
+     182.4,
+     390.5,
+     285,
+     437.5
+    ],
+    "ground": 270.1,
+    "waist": [
+     270.1,
+     706.8
+    ],
+    "facing": -1,
+    "feet": [
+     -66.3,
+     91.9
+    ]
+   }
+  },
+  "moves": {
+   "stand_idle": {
+    "dur": 4,
+    "loop": true,
+    "speed": 0
+   },
+   "breathing": {
+    "dur": 3,
+    "loop": true,
+    "speed": 0
+   },
+   "blinking": {
+    "dur": 2,
+    "loop": true,
+    "speed": 0
+   },
+   "look_around": {
+    "dur": 3.6,
+    "loop": true,
+    "speed": 0
+   },
+   "scratch_head": {
+    "dur": 3,
+    "loop": false,
+    "speed": 0
+   },
+   "walk": {
+    "dur": 1,
+    "loop": true,
+    "speed": 347.3
+   },
+   "run": {
+    "dur": 0.6,
+    "loop": true,
+    "speed": 1051.3
+   },
+   "sneak": {
+    "dur": 2.2,
+    "loop": true,
+    "speed": 144.3
+   },
+   "jump": {
+    "dur": 1.5,
+    "loop": false,
+    "speed": 0
+   },
+   "land": {
+    "dur": 0.9,
+    "loop": false,
+    "speed": 0
+   },
+   "turn_around": {
+    "dur": 1.6,
+    "loop": false,
+    "speed": 0
+   },
+   "wave": {
+    "dur": 2.4,
+    "loop": false,
+    "speed": 0
+   },
+   "point": {
+    "dur": 1.8,
+    "loop": false,
+    "speed": 0
+   },
+   "pick_up": {
+    "dur": 2.4,
+    "loop": false,
+    "speed": 0
+   },
+   "hold_object": {
+    "dur": 2,
+    "loop": true,
+    "speed": 0
+   },
+   "throw": {
+    "dur": 1.6,
+    "loop": false,
+    "speed": 0
+   },
+   "push": {
+    "dur": 1.6,
+    "loop": true,
+    "speed": 80.2
+   },
+   "pull": {
+    "dur": 1.6,
+    "loop": true,
+    "speed": 0
+   },
+   "sit_down": {
+    "dur": 1.4,
+    "loop": false,
+    "speed": 0
+   },
+   "stand_up": {
+    "dur": 1.3,
+    "loop": false,
+    "speed": 0
+   },
+   "slip": {
+    "dur": 2,
+    "loop": false,
+    "speed": 0
+   },
+   "fall": {
+    "dur": 1.9,
+    "loop": false,
+    "speed": 0
+   },
+   "dramatic_surprise": {
+    "dur": 1.6,
+    "loop": false,
+    "speed": 0
+   },
+   "laugh_hard": {
+    "dur": 1.6,
+    "loop": true,
+    "speed": 0
+   },
+   "angry_tantrum": {
+    "dur": 1.2,
+    "loop": true,
+    "speed": 0
+   },
+   "facepalm": {
+    "dur": 2.2,
+    "loop": false,
+    "speed": 0
+   },
+   "panic": {
+    "dur": 0.9,
+    "loop": true,
+    "speed": 0
+   },
+   "embarrassed": {
+    "dur": 2.6,
+    "loop": false,
+    "speed": 0
+   },
+   "talk": {
+    "dur": 2.4,
+    "loop": true,
+    "speed": 0
+   }
+  }
  }
 }

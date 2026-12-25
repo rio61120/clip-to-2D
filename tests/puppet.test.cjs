@@ -138,7 +138,7 @@ test('without a light the drawing is the owner\'s, colour for colour; with one e
     assert.ok(!/NaN|undefined/.test(lit), `${id} ${view}`)
     // a sleeve that is drawn twice brings its clip twice: both have to be the same
     const clips = {}
-    for (const [, id2, inner] of lit.matchAll(/<(?:clipPath|mask) id="([^"]+)"[^>]*>(.*?)<\/(?:clipPath|mask)>/g)) (clips[id2] = clips[id2] || new Set()).add(inner)
+    for (const [, id2, inner] of lit.matchAll(/<(?:clipPath|mask|pattern) id="([^"]+)"[^>]*>(.*?)<\/(?:clipPath|mask|pattern)>/g)) (clips[id2] = clips[id2] || new Set()).add(inner)
     for (const [, ref] of lit.matchAll(/url\(#([^)]+)\)/g)) assert.ok(clips[ref] && clips[ref].size === 1, `${id} ${view}: ${ref}`)
   }
 })

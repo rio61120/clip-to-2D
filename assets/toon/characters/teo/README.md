@@ -1,6 +1,6 @@
 # Tèo (`teo`)
 
-Nhân vật chính, tò mò, lạc quan, hay hớn hở. Dựng từ bản vẽ gốc `../../src/teo.svg`; góc 3/4 trước bám theo nét của bản vẽ, các góc còn lại dựng theo đúng tỉ lệ đó.
+Nhân vật chính, 15 tuổi, lanh chanh, nhiều "tối kiến". Dựng từ bản vẽ gốc `../../src/teo.svg`; góc 3/4 trước bám theo nét của bản vẽ, các góc còn lại dựng theo đúng tỉ lệ đó.
 
 Thư mục này được sinh ra bằng `node assets/toon/rig/export.cjs`. Muốn sửa nhân vật thì sửa `assets/toon/rig/chars/teo.js` rồi chạy lại, đừng sửa file ở đây.
 

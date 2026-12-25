@@ -9,21 +9,22 @@ from collections.abc import Callable
 from html import escape as html_escape
 from pathlib import Path
 
-from clip2d import light, sound
+from clip2d import light, sound, weather
 from clip2d.props import moving
 from clip2d.cast import require_approval
 from clip2d.config import SIZES, load_config
 from clip2d.direct import viewbox
 from clip2d.ffmpeg import channels, count_frames, run as ff
 from clip2d.machine import browser, clean_env, hyperframes
-from clip2d.outfit import dressed, wardrobe
+from clip2d.outfit import dressed, worn
 from clip2d.jsonio import atomic_write_json, digest, file_sha, read_json
 from clip2d.paths import ASSETS, TOON_RUNTIME
 from clip2d.result import Result
 from clip2d.schemas import Clip, ShotSheet, load
 from clip2d.workspace import Workspace
 
-RUNTIME = {"life.js": ASSETS / "life.js", "ambient.js": ASSETS / "ambient.js", "puppet.js": ASSETS / "puppet.js", "animals.js": ASSETS / "animals" / "animals.js", **{p.name: p for p in TOON_RUNTIME}}
+RUNTIME = {"life.js": ASSETS / "life.js", "ambient.js": ASSETS / "ambient.js", "puppet.js": ASSETS / "puppet.js", "animals.js": ASSETS / "animals" / "animals.js", "subtitles.js": ASSETS / "subtitles.js",
+           "subtitles.ttf": ASSETS / "fonts" / "Baloo2-ExtraBold.ttf", **{p.name: p for p in TOON_RUNTIME}}
 
 
 class RenderError(RuntimeError):
@@ -49,9 +50,9 @@ def build_scene(job_dir: Path, ws: Workspace, shot: str) -> Path:
     bg = job_dir / sheet.background.svg
     template = ASSETS / "scene.html"
     start = next((s.start for s in load(Clip, job_dir / "clip.json").shots if s.id == shot), 0) / 30
-    params = dressed(read_json(folder / "params.json"), wardrobe(job_dir), shot)
-    lit = light.of_shot(job_dir, shot)
-    signature = digest([lit, load_config(ws.root).output.size, file_sha(folder / "params.json"), [p.get("outfit") for p in params["people"]], sheet.model_dump(exclude={"sfx"}), file_sha(bg), file_sha(template),
+    params = dressed(read_json(folder / "params.json"), worn(job_dir, shot))
+    lit, ambient = light.of_shot(job_dir, shot), [a.model_dump() for a in weather.falling(job_dir, shot, sheet.ambient or [])]
+    signature = digest([lit, load_config(ws.root).output.size, file_sha(folder / "params.json"), [p.get("outfit") for p in params["people"]], sheet.model_dump(exclude={"sfx"}), ambient, file_sha(bg), file_sha(template),
                         *(file_sha(p) for p in RUNTIME.values()), *(file_sha(job_dir / p.svg) for p in sheet.props), start])
     if (scene / ".signature").is_file() and (scene / ".signature").read_text() == signature:
         return scene
@@ -70,7 +71,7 @@ def build_scene(job_dir: Path, ws: Workspace, shot: str) -> Path:
                     _embed(bg.read_text(encoding="utf-8")), count=1)
     html = (template.read_text(encoding="utf-8")
             .replace("{{PARAMS}}", json.dumps(params, separators=(",", ":"), ensure_ascii=False).replace("<", "\\u003c"))
-            .replace("{{AMBIENT}}", json.dumps({"t0": start, "items": [a.model_dump() for a in sheet.ambient or []]}).replace("<", "\\u003c"))
+            .replace("{{AMBIENT}}", json.dumps({"t0": start, "items": ambient}).replace("<", "\\u003c"))
             .replace("{{LIGHT}}", json.dumps(lit))
             .replace("{{BG}}", world + bg_svg + "</g>")
             .replace("{{PROPS_BACK}}", world + "".join(props[True]) + "</g>")

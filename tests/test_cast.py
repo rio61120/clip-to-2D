@@ -105,7 +105,7 @@ def test_characters_by_presence():
 
     assert assign_characters({"P1": 1.0, "P2": 5.0, "P3": 3.0}) == {"P2": "teo", "P3": "beou", "P1": "milem"}
     six = assign_characters({f"P{k}": float(10 - k) for k in range(1, 7)})
-    assert [six[f"P{k}"] for k in range(1, 7)] == ["teo", "beou", "milem", "batam", "ongcoc", "beou"]
+    assert [six[f"P{k}"] for k in range(1, 7)] == ["teo", "beou", "milem", "batam", "ongcoc", "metro"]
 
 
 def test_single_person_clip_is_teo():

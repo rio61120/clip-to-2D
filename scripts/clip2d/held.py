@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from clip2d import posing, props
+from clip2d import posing, props, subtitles
 from clip2d.acting import blinks
 from clip2d.camera import CANVAS_H, CANVAS_W
 from clip2d.cast import require_approval
@@ -128,7 +128,7 @@ def warnings(film: Film, time: Timeline) -> list[str]:
 # ---------- drawings ----------
 
 def _place(name: str, side: str, rig: dict, view: str) -> tuple[float, float]:
-    """A named place on this character's own body: the five are built too differently for one set of numbers."""
+    """A named place on this character's own body: they are built too differently for one set of numbers."""
     out, r = 1 if side == "r" else -1, rig["reach"]
     (sx, sy), mouth, eyes = rig["shoulder"][side], rig["views"][view]["mouth"], rig["views"][view]["eyes"]
     if name in ("up", "out"):       # raised beside the head; held out in front of the shoulder
@@ -399,8 +399,9 @@ def build(film: Film, shot: FilmShot, sheet: ShotSheet, cast: Cast, time: Timeli
     for t in things:         # things move on twos, like the people
         t.frames = [t.frames[i - i % 2] for i in range(n)]
     animals = [beast(b, shot.id, n, cam, film.places[shot.set][b.who] if b.stand == "place" else b.stand, time) for b in shot.animals]
-    return Params(shot=shot.id, frames=n, camera=cam, lens=lens(shot, n, time), people=list(figures.values()), animals=animals, props=things,
-                  cords=[props.cord(c, figures, things, n, cam, hand_at) for c in sheet.cords])
+    params = Params(shot=shot.id, frames=n, camera=cam, lens=lens(shot, n, time), people=list(figures.values()), animals=animals, props=things,
+                    cords=[props.cord(c, figures, things, n, cam, hand_at) for c in sheet.cords])
+    return params.model_copy(update={"subtitles": subtitles.of_shot(film, params, time)})
 
 
 def check(film: Film, params: Params, time: Timeline) -> list[tuple[str, str]]:

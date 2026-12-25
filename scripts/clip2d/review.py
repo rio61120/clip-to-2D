@@ -90,7 +90,7 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
             r.error(f"cut at source frame {shot.start} lands at {offset} in final.mp4")
     asked: set[int] = set()
     if script:
-        from clip2d import held
+        from clip2d import held, weather
 
         story = film.load_film(job_dir)
         if why := film.out_of_step(job_dir, story):
@@ -98,6 +98,7 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
             return
         time = film.timeline(story, load(Speech, job_dir / film.LINES))
         asked = held.meant(story, {s.id: load(ShotSheet, job_dir / "shots" / s.id / "shot.json") for s in clip.shots}, time)
+        asked |= {s.start + i for s in clip.shots if s.id in weather.storms(job_dir) for i in range(weather.FLASH)}
     # Re-detection is only a hint: shots that share a drawn set may change too little to score as a cut.
     found = cut_frames(*scene_changes(final), fps=30)
     expected = {c["source"] for c in cuts}

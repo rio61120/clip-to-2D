@@ -23,17 +23,17 @@
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
     const rig = require('./rig/rig.js')
-    for (const id of ['teo', 'beou', 'milem', 'batam', 'ongcoc']) require(`./rig/chars/${id}.js`)(rig)
+    for (const id of ['teo', 'beou', 'milem', 'batam', 'ongcoc', 'metro']) require(`./rig/chars/${id}.js`)(rig)
     require('./rig/clothes.js')(rig)
     module.exports = factory(rig, require('./rig/anims.js'))
   } else root.Toon = factory(root.ToonRig, root.ToonAnims)
 })(typeof self !== 'undefined' ? self : this, function (Rig, Anims) {
-  const IDS = ['teo', 'beou', 'milem', 'batam', 'ongcoc']
+  const IDS = ['teo', 'beou', 'milem', 'batam', 'ongcoc', 'metro']
   const HEAD = [300, 290], NECK = [300, 403], FACE_W = 280
   const { at, inv, chain, T, S, R, f1, clamp } = Rig.kit
   // centre and width of the face on the owner's drawing, in the character's own units
-  const FACE = { teo: [474, 296.8], beou: [369.1, 190], milem: [300, 213.6], batam: [347.1, 255.4], ongcoc: [300.7, 211.6] }
-  const WIDTH = { teo: 272.1, beou: 355.6, milem: 201.6, batam: 282.9, ongcoc: 256.2 }
+  const FACE = { teo: [474, 296.8], beou: [369.1, 190], milem: [300, 213.6], batam: [347.1, 255.4], ongcoc: [300.7, 211.6], metro: [482, 290] }
+  const WIDTH = { teo: 272.1, beou: 355.6, milem: 201.6, batam: 282.9, ongcoc: 256.2, metro: 262 }
   const VIEWS = { front: ['front', 1], right3: ['front34', 1], left3: ['front34', -1] }
   const FACES = {
     neutral: { expr: 'neutral' },

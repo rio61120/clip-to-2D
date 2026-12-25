@@ -72,8 +72,8 @@ def match_across_shots(shots: dict[str, list[tuple]], max_delta_e: float = MAX_D
     return [[(s, t) for s, t, _, _ in p["members"]] for p in people]
 
 
-SUPPORTING = ("beou", "milem", "batam", "ongcoc")
-CHARACTER_NAMES = {"teo": "Tèo (vai chính)", "batam": "Bà Tám", "beou": "Béo Ú", "milem": "Mi Lém", "ongcoc": "Ông Cộc"}
+SUPPORTING = ("beou", "milem", "batam", "ongcoc", "metro")
+CHARACTER_NAMES = {"teo": "Tèo (vai chính)", "batam": "Bà Tám", "beou": "Béo Ú", "milem": "Mi Lém", "ongcoc": "Ông Cộc", "metro": "Mẹ Tèo"}
 
 
 def assign_characters(presence: dict[str, float]) -> dict[str, str]:

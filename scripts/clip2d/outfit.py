@@ -12,12 +12,14 @@ import numpy as np
 
 from clip2d.colours import far, to_hex, to_lab
 from clip2d.ffmpeg import read_frames
-from clip2d.jsonio import atomic_write_json
+from clip2d.jsonio import atomic_write_json, read_json
+from clip2d.paths import ASSETS
 from clip2d.result import Result
-from clip2d.schemas import Cast, Clip, Track, Wardrobe, load
-from clip2d.workspace import Workspace
+from clip2d.schemas import Cast, Clip, Film, Occasion, Track, Wardrobe, load
+from clip2d.workspace import FILM, Workspace
 
 FILE = "outfits.json"
+HOME = "o-nha"      # as the owner drew them
 LOOKS = 9           # frames looked at per person
 BUSY = 0.3          # share of a shirt that is far from its main colour: patterned, or printed on
 Pixel = tuple[float, float]
@@ -29,14 +31,27 @@ def wardrobe(job_dir: Path) -> Wardrobe:
     return load(Wardrobe, path) if path.is_file() else Wardrobe()
 
 
-def outfit_of(w: Wardrobe, person: str, shot: str | None = None) -> dict | None:
-    own = w.people[person].model_dump(exclude_none=True) if person in w.people else {}
-    there = w.shots.get(shot or "", {}).get(person)
-    return {**own, **(there.model_dump(exclude_none=True) if there else {})} or None
+def closet() -> dict[str, Occasion]:
+    """assets/wardrobe.json: the clothes of the series, occasion by occasion."""
+    return {name: Occasion.model_validate(o) for name, o in read_json(ASSETS / "wardrobe.json").items()}
 
 
-def dressed(params: dict, w: Wardrobe, shot: str) -> dict:
-    return {**params, "people": [{**p, **({"outfit": o} if (o := outfit_of(w, p["person"], shot)) else {})} for p in params["people"]]}
+def worn(job_dir: Path, shot: str | None = None) -> dict[str, dict]:
+    """Person id -> outfit, in this shot or most of the time: what the occasion asks for in a film from a script, and over it
+    the parts that outfits.json names."""
+    w, out = wardrobe(job_dir), {}
+    if (job_dir / FILM).is_file():
+        film, have = load(Film, job_dir / FILM), closet()
+        wear = {**film.wear, **next((s.wear for s in film.shots if s.id == shot), {})}
+        out = {p.id: have[wear[p.character]].who[p.character].model_dump(exclude_none=True) for p in load(Cast, job_dir / "cast.json").people if wear.get(p.character, HOME) != HOME}
+    for more in (w.people, w.shots.get(shot or "", {})):
+        for person, o in more.items():
+            out[person] = {**out.get(person, {}), **o.model_dump(exclude_none=True)}
+    return {person: o for person, o in out.items() if o}
+
+
+def dressed(params: dict, outfits: dict[str, dict]) -> dict:
+    return {**params, "people": [{**p, **({"outfit": outfits[p["person"]]} if p["person"] in outfits else {})} for p in params["people"]]}
 
 
 def _patch(img: np.ndarray, p: Pixel, r: float) -> np.ndarray | None:
@@ -191,15 +206,17 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
     if have is None:
         have = Wardrobe.model_validate({"people": people})
         atomic_write_json(job_dir / FILE, have.model_dump(exclude_none=True))
-        r.info(f"compare cast/P#-clothes.jpg with cast.png and complete {FILE} (collar, zip, pattern, headwear, shoes), then run dress again")
+        if people:
+            r.info(f"compare cast/P#-clothes.jpg with cast.png and complete {FILE} (collar, zip, pattern, headwear, shoes), then run dress again")
     for where, pids in [("people", have.people), *((s, q) for s, q in have.shots.items())]:
         for pid in pids:
             if pid not in ids:
                 r.warn(f"{FILE}: {where}.{pid} is nobody in cast.json")
     for s in set(have.shots) - {s.id for s in clip.shots}:
         r.warn(f"{FILE}: there is no shot {s}")
+    now = worn(job_dir)
     for p in cast.people:
-        if not outfit_of(have, p.id) and p.id in people:
+        if p.id not in now and p.id in people:
             r.warn(f"{p.id} wears the character's own clothes: {FILE} says nothing about them")
-    draw_sheet(job_dir, ws, cast, {p.id: outfit_of(have, p.id) for p in cast.people})
-    r.outputs.update(outfits=str(job_dir / FILE), dressed=sorted(set(have.people) & ids), sheet=str(job_dir / "cast.png"))
+    draw_sheet(job_dir, ws, cast, now)
+    r.outputs.update(outfits=str(job_dir / FILE), dressed=sorted(set(now) & ids), sheet=str(job_dir / "cast.png"))

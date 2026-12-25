@@ -20,6 +20,7 @@ For every shot of a film from a clip. A film from a script stands as still as it
 | `drift` | Slides on at a steady speed: clouds | 6 px/s | 15 px/s |
 | `flicker` | Dims a little: lamp glow, screen, sun patch | 8% | 20% |
 | `motes`, `snow`, `rain` | Particles in two depths, behind and in front of people | 18, 34, 44 pieces | 60 each, 120 in all |
+| `lightning` | Two flashes as the shot begins; at `amp` 1 the fork stands in the sky | 1 | under a roof 0.45 |
 
 `target` is the id of a group in `bg.svg` or a prop. `pivot` is in the drawing's own coordinates.
 
@@ -35,7 +36,7 @@ For every shot of a film from a clip. A film from a script stands as still as it
 
 ## Rules
 
-- One or two elements are enough. Weather only when the clip or the script has it.
+- One or two elements are enough. Weather only when the clip or the script has it; a place [in the rain](../../../references/world.md#places) brings its rain and lightning itself.
 - Never move anything touching a face.
 - Motion runs on the video's own clock, so a set that returns after a cut has not jumped, as long as every shot of that `set_id` has the same `ambient`.
 - New kinds go into `assets/ambient.js` as pure functions of time.

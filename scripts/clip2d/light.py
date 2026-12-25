@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
+from clip2d import weather
 from clip2d.colours import of_hex, to_hex
 from clip2d.schemas import Clip, Colour, Scenery, ShotLight, ShotSheet, load
 
@@ -49,4 +50,8 @@ def of_shot(job_dir: Path, shot: str) -> dict | None:
         asked = asked or sheet.light
         if (folder / other / "scenery.json").is_file():
             colours += load(Scenery, folder / other / "scenery.json").colours
-    return of_place(colours, mine.light or asked)
+    light, tone = of_place(colours, mine.light or asked), weather.hour(folder / shot / "set.json")
+    if not tone:
+        return light
+    light = light or {"dx": 0, "dy": 1, "colour": to_hex(PLUM), "k": 0, "tint": [1, 1, 1]}
+    return {**light, "hour": tone, "tint": [round(a * b, 3) for a, b in zip(light["tint"], tone)]}

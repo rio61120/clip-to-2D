@@ -94,6 +94,7 @@ def new_cmd(args: argparse.Namespace) -> int:
     from pathlib import Path
 
     from clip2d import film, intake
+    from clip2d.schemas import Film, load
 
     ws = Workspace(workspace_root(args.workspace))
     script = args.source.lower().endswith(".json")
@@ -101,6 +102,8 @@ def new_cmd(args: argparse.Namespace) -> int:
         r = Result("new")
         r.error(f"source file not found: {args.source}")
         return r.emit(args.json)
+    if script:
+        load(Film, Path(args.source).expanduser())      # a sheet that cannot be read makes no job
     job_id, d = ws.new_job(args.source)
     r = Result("new", job_id)
     r.outputs["job_dir"] = str(d)

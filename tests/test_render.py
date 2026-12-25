@@ -116,7 +116,7 @@ def test_scene_ships_the_toon_rig(tmp_path):
     ws, d = job(tmp_path)
     scene = render.build_scene(d, ws, "S01")
     html = (scene / "index.html").read_text()
-    order = ["rig.js", "teo.js", "beou.js", "milem.js", "batam.js", "ongcoc.js", "toon.js", "puppet.js"]
+    order = ["rig.js", "teo.js", "beou.js", "milem.js", "batam.js", "ongcoc.js", "metro.js", "toon.js", "puppet.js"]
     assert all((scene / f).is_file() for f in order)
     assert (at := [html.index(f'<script src="{f}">') for f in order]) == sorted(at)
 

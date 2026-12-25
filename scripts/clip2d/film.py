@@ -17,19 +17,22 @@ import numpy as np
 from clip2d import machine
 from clip2d.ffmpeg import run as ff
 from clip2d.jsonio import atomic_write_json, digest, file_sha, read_json
+from clip2d.outfit import HOME, closet
 from clip2d.paths import SKILL
 from clip2d.result import Result
 from clip2d.schemas import Cast, Clip, Film, FilmShot, Person, Probe, ShotRef, Speech, Voice, Work, load
-from clip2d.sound import TRACK
+from clip2d.sound import CEILING, SILENT, TRACK, airs, tunes
 from clip2d.workspace import FILM, Workspace
 
 FPS = 30
 CANVAS = (720, 1280)
 LINES = "voice/lines.json"
 # whose voice is whose, all through the series; a film can say otherwise in `voices`
-VOICES = {"teo": Voice(name="Hải Đăng", pitch=1.08), "beou": Voice(name="Phạm Tuyên"), "milem": Voice(name="Trúc Ly"),
-          "batam": Voice(name="Đoan Trang", pitch=0.91), "ongcoc": Voice(name="Quốc Tuấn", pitch=0.88)}
+VOICES = {"teo": Voice(name="Hải Đăng", pitch=1.24, body=1.09, rate=5), "beou": Voice(name="Adam bựa", pitch=1.06, body=1.06), "milem": Voice(name="Trúc Ly", pitch=1.04, body=1.05, rate=5),      # about fifteen
+          "metro": Voice(name="Mai Anh"),
+          "batam": Voice(name="Đoan Trang", pitch=0.78, body=0.96, age=0.8, rate=4.2), "ongcoc": Voice(name="Quốc Tuấn", pitch=0.9, body=0.95, age=0.9, rate=4)}      # about seventy-five
 CLEAR = 0.7          # share of a line's letters the recogniser has to get
+LEVEL = -15          # LUFS of the voices: right for phones
 AIR = 0.008          # the quiet of a place: total silence between two lines sounds like a fault
 REF = re.compile(r"([a-z][a-z0-9_]*)(?:\.(\d+|end))?([+-]\d+)?")
 
@@ -109,6 +112,11 @@ def problems(film: Film) -> list[str]:
             out.append(f"line {l.id}: write numbers as words, the way they are said")
         if not words(l.text):
             out.append(f"line {l.id} has no words")
+    for kind, have in (("music", tunes()), ("air", airs())):
+        for where in (film, *film.shots):
+            name = getattr(where, kind)
+            if name not in (None, SILENT, *have):
+                out.append(f"no {kind} {name!r} (have: {', '.join(have)}, {SILENT})")
     ids = [s.id for s in film.shots]
     if ids != [f"S{k:02d}" for k in range(1, len(ids) + 1)]:
         out.append("shots must be S01, S02, S03... in order")
@@ -132,6 +140,10 @@ def problems(film: Film) -> list[str]:
                 out.append(f"{s.id}: places.{s.set} does not say where {a.who} stands")
             if a.stand == "half" and len(s.people) > 1:
                 out.append(f"{s.id}: `half` is for one person alone in the picture")
+    have = closet()
+    for where, wear in [("wear", film.wear), *((f"{s.id}: wear", s.wear) for s in film.shots)]:
+        out += [f"{where}: there is no occasion {o!r} in assets/wardrobe.json (have {', '.join(have)})" if o not in have else f"{where}: {who} has nothing for {o!r}: add it to assets/wardrobe.json"
+                for who, o in wear.items() if o != HOME and who not in getattr(have.get(o), "who", {})]
     out += [f"line {i} is in no shot" for i in known if i not in seen]
     out += [f"line {i} stops at a cut and no later shot goes on with it" for i, v in seen.items() if v == "goes on"]
     return out
@@ -184,7 +196,7 @@ def _speak(job_dir: Path, ws: Workspace, film: Film, todo: list, r: Result) -> d
     lines = []
     for l in todo:
         v = film.voices.get(l.who) or VOICES[l.who]
-        lines.append({"id": l.id, "text": l.text, "words": words(l.text), "voice": v.name, "pitch": v.pitch, "rate": v.rate, "wav": str(job_dir / l.wav) if l.wav else None})
+        lines.append({"id": l.id, "text": l.text, "words": words(l.text), **v.model_dump(exclude={"name"}), "voice": v.name, "wav": str(job_dir / l.wav) if l.wav else None})
     atomic_write_json(request, {"aligner": str(home / "aligner"), "lines": lines})
     got = subprocess.run([str(python), str(SKILL / "scripts" / "speak.py"), str(request), str(job_dir / "voice")], capture_output=True, text=True, encoding="utf-8",
                          errors="replace", env=machine.clean_env(ws.tools, HF_HOME=str(home / "hf"), HF_HUB_OFFLINE="1", PYTHONUTF8="1"))
@@ -211,7 +223,10 @@ def _mix(job_dir: Path, time: Timeline) -> None:
     mix *= np.clip(np.minimum(t / 0.15, (n / 48000 - t) / 0.4), 0, 1)
     raw = job_dir / "voice" / "mix.tmp"
     raw.write_bytes((np.clip(mix, -1, 1) * 32767).astype("<i2").tobytes())
-    ff(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "s16le", "-ar", "48000", "-ac", "1", "-i", str(raw), "-af", "loudnorm=I=-15:TP=-1.5:LRA=11",
+    source = ["-f", "s16le", "-ar", "48000", "-ac", "1", "-i", str(raw)]
+    log = ff(["ffmpeg", "-nostdin", "-hide_banner", "-nostats", *source, "-af", "ebur128=framelog=quiet", "-f", "null", "-"], "voice level").stderr.decode()
+    gain = max(-30.0, min(30.0, LEVEL - float(re.findall(r"I:\s+(-?[\d.]+) LUFS", log)[-1])))      # one gain for the whole film: a pause stays as quiet as it is
+    ff(["ffmpeg", "-nostdin", "-v", "error", "-y", *source, "-af", f"volume={gain:.2f}dB,alimiter=limit={CEILING}:level=0:latency=1",
         "-ar", "48000", "-ac", "2", "-sample_fmt", "s16", str(job_dir / TRACK)], "voice track")
     raw.unlink()
 

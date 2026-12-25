@@ -1,6 +1,6 @@
 # Ông Cộc (`ongcoc`)
 
-Ông già cộc cằn, lưng còng, luôn chống gậy. Dựng từ bản vẽ gốc `../../src/ongcoc.svg`; góc 3/4 trước bám theo nét của bản vẽ, các góc còn lại dựng theo đúng tỉ lệ đó.
+Ông của Tèo, 65 tuổi, thích ra vẻ sành công nghệ, hay kể "hồi xưa ông...". Dựng từ bản vẽ gốc `../../src/ongcoc.svg`; góc 3/4 trước bám theo nét của bản vẽ, các góc còn lại dựng theo đúng tỉ lệ đó.
 
 Thư mục này được sinh ra bằng `node assets/toon/rig/export.cjs`. Muốn sửa nhân vật thì sửa `assets/toon/rig/chars/ongcoc.js` rồi chạy lại, đừng sửa file ở đây.
 

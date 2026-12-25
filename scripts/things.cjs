@@ -27,6 +27,40 @@ const teapot = (x, y, s) => {
 }
 
 module.exports = {
+  // ---------- light, rain, the feast ----------
+  /** a tube light on the wall, burning; x, y: its middle */
+  tube: (x, y, w = 170) => [box(x - w / 2 - 8, y - 9, w + 16, 11, '#e9edef', 0.9, 3), ['lit', [['glow', x, y + 14, w * 1.7, w * 1.25, '#fff6d8', 0.75], ['box', x - w / 2, y + 2, w, 12, '#fffdf2', 0.8, 6]]]],
+  /** the lamp of a street, held out from its pole at x, y; side 1 or -1; `on` at night */
+  streetlamp: (x, y, side = 1, on = true) => [line(`M${x} ${y + 26}Q${x + side * 30} ${y - 14} ${x + side * 74} ${y - 6}`, 1.8), path(`M${x + side * 58} ${y - 14}Q${x + side * 92} ${y - 22} ${x + side * 112} ${y + 6}H${x + side * 62}Z`, '#8b9298'), on ? ['lit', [['glow', x + side * 86, y + 12, 330, 300, '#ffe3a0', 0.7], ['oval', x + side * 86, y + 8, 22, 7, '#fff6d0', 0.8]]] : []],
+  /** a puddle with rings where drops fall */
+  puddle: (x, y, w) => [['oval', x, y, w / 2, w * 0.085, '#a9c6d4', 0.5], ['stroke', `M${x - w * 0.3} ${y}a${f(w * 0.1)} ${f(w * 0.022)} 0 1 0 ${f(w * 0.2)} 0a${f(w * 0.1)} ${f(w * 0.022)} 0 1 0 ${f(-w * 0.2)} 0M${x + w * 0.06} ${f(y + w * 0.02)}a${f(w * 0.13)} ${f(w * 0.028)} 0 1 0 ${f(w * 0.26)} 0a${f(w * 0.13)} ${f(w * 0.028)} 0 1 0 ${f(-w * 0.26)} 0`, '#eef7fa', 2.5]],
+  /** a peach tree in its pot, in blossom */
+  peach: (x, y, s = 1) => {
+    const [X, Y] = at(x, y, s), twigs = [[-70, -170], [-46, -216], [-8, -240], [36, -222], [74, -176], [-84, -126], [86, -128]]
+    return [pot(x, y, s), twigs.map(([a, b]) => stroke(`M${x} ${Y(-54)}Q${X(a * 0.15)} ${Y(-110)} ${X(a)} ${Y(b)}`, '#1f1d24', f(9 * s))), twigs.map(([a, b]) => stroke(`M${x} ${Y(-54)}Q${X(a * 0.15)} ${Y(-110)} ${X(a)} ${Y(b)}`, '#7a4d33', f(5 * s))),
+      twigs.flatMap(([a, b], i) => [[0.45, 9], [0.62, -11], [0.78, 9], [0.9, -9], [1, 0]].map(([u, d], j) => {
+        const q = [a * 0.15 * 2 * u * (1 - u) + a * u * u, -54 * (1 - u) ** 2 - 110 * 2 * u * (1 - u) + b * u * u], r = (9 + ((i * 3 + j * 5) % 5)) * s, cx = X(q[0] + d), cy = Y(q[1] - d * 0.4)
+        return (i + j) % 4 === 3 ? path(`M${cx} ${cy}q${f(3 * s)} ${f(-14 * s)} ${f(14 * s)} ${f(-14 * s)}q${f(-1 * s)} ${f(13 * s)} ${f(-14 * s)} ${f(14 * s)}Z`, '#8dc25a', 0.5) : [oval(cx, cy, f(r), f(r * 0.92), (i + j) % 2 ? '#f48fb1' : '#f9b4cb', 0.55), oval(cx, cy, f(r * 0.3), f(r * 0.3), '#f7d14a', 0)]
+      }))]
+  },
+  /** the flag of the feast on its pole; x, y: the foot */
+  flag: (x, y, h = 330, w = 120) => {
+    const t = y - h, k = w * 0.66, star = rep(10, (i) => { const r = i % 2 ? 0.105 * w : 0.25 * w * 1.05, a = (i * Math.PI) / 5; return `${i ? 'L' : 'M'}${f(x + 6 + w / 2 + r * Math.sin(a))} ${f(t + 12 + k / 2 + 5 - r * Math.cos(a))}` }).join('') + 'Z'
+    return [line(`M${x} ${y}V${t}`, 2.2), path(`M${x + 4} ${t + 10}Q${x + w * 0.3} ${t - 4} ${x + w * 0.55} ${t + 14}T${x + w + 6} ${t + 14}V${f(t + 14 + k)}Q${x + w * 0.75} ${f(t + 30 + k)} ${x + w * 0.5} ${f(t + 12 + k)}T${x + 4} ${f(t + 10 + k)}Z`, '#da251d'), ['path', star, '#ffde3b', 0]]
+  },
+  /** two red strips with a wish, one word under the other */
+  couplet: (x0, x1, y, w = 38, left = 'TẾT ĐẾN MỌI NHÀ', right = 'XUÂN VỀ KHẮP NGÕ') => [[x0, left], [x1, right]].map(([x, words]) => {
+    const all = words.split(' '), step = w * 0.86
+    return [box(x - w / 2, y, w, step * all.length + w * 0.5, '#cf2a27', 0.9, 2), all.map((q, i) => text(q, x, y + w * 0.75 + step * i, w * 0.36, '#ffdf5c'))]
+  }),
+  /** a red cloth across the lane; x, y: its middle */
+  banner: (x, y, w = 420, words = 'CHÚC MỪNG NĂM MỚI') => [line(`M${x - w / 2 - 90} ${y - 34}L${x - w / 2} ${y - 22}M${x + w / 2} ${y - 22}L${x + w / 2 + 90} ${y - 34}`, 0.7), path(`M${x - w / 2} ${y - 26}Q${x} ${y - 12} ${x + w / 2} ${y - 26}V${y + 22}Q${x} ${y + 38} ${x - w / 2} ${y + 22}Z`, '#cf2a27'), text(words, x, y + 17, w * 0.076, '#ffdf5c')],
+  /** little flags on a string from x0 to x1, sagging */
+  bunting: (x0, x1, y, sag = 40, n = 12) => [line(`M${x0} ${y}Q${(x0 + x1) / 2} ${y + 2 * sag} ${x1} ${y}`, 0.6), rep(n, (i) => { const u = (i + 0.5) / n, x = x0 + (x1 - x0) * u, t = y + 4 * sag * u * (1 - u); return path(`M${f(x - 13)} ${f(t - 1)}H${f(x + 13)}L${f(x)} ${f(t + 32)}Z`, ['#e04a3f', '#f6c945', '#3f8fcf', '#5cb161'][i % 4], 0.6) })],
+  /** two square rice cakes in their leaves; x, y: the middle of what they lie on */
+  ricecakes: (x, y, s = 1) => { const [X, Y] = at(x, y, s); return [[-6, 0], [8, -34]].map(([a, b]) => [box(X(a - 42), Y(b - 36), 84 * s, 36 * s, '#5b9a4b', 0.9, 4), path(`M${X(a - 42)} ${Y(b - 36)}L${X(a - 26)} ${Y(b - 52)}H${X(a + 56)}L${X(a + 42)} ${Y(b - 36)}Z`, '#79b562', 0.9), stroke(`M${X(a - 14)} ${Y(b)}V${Y(b - 36)}L${X(a + 1)} ${Y(b - 52)}M${X(a + 14)} ${Y(b)}V${Y(b - 36)}L${X(a + 29)} ${Y(b - 52)}M${X(a - 42)} ${Y(b - 18)}H${X(a + 42)}`, '#f2e6b8', f(3 * s))]) },
+  /** the tray of five fruits */
+  fruits: (x, y, s = 1) => { const [X, Y] = at(x, y, s); return [path(`M${X(-30)} ${y}L${X(-14)} ${Y(-18)}H${X(14)}L${X(30)} ${y}Z`, '#d9a441'), rep(6, (i) => path(`M${X(-54 + i * 21)} ${Y(-30)}Q${X(-70 + i * 26)} ${Y(-62)} ${X(-52 + i * 21)} ${Y(-84 + Math.abs(i - 2.5) * 6)}Q${X(-40 + i * 19)} ${Y(-58)} ${X(-34 + i * 17)} ${Y(-28)}Z`, '#8fc250', 0.8)), oval(x, Y(-62), 32 * s, 32 * s, '#e6d15a'), oval(X(-36), Y(-36), 17 * s, 17 * s, '#e2553f', 0.9), oval(X(36), Y(-36), 17 * s, 17 * s, '#f39a2c', 0.9), oval(X(-4), Y(-30), 15 * s, 13 * s, '#7c4a8c', 0.9), path(`M${X(-66)} ${Y(-30)}H${X(66)}Q${X(56)} ${Y(-14)} ${X(30)} ${Y(-14)}H${X(-30)}Q${X(-56)} ${Y(-14)} ${X(-66)} ${Y(-30)}Z`, '#cf3f36')] },
   // ---------- houses and streets ----------
   /** a tiled roof: eaves from x0 to x1 at y, the ridge `h` above and `inset` shorter on each side */
   roof: (x0, x1, y, h, inset, fill = '#cf6648', rows = 6) => [path(`M${x0} ${y}L${x0 + inset} ${y - h}H${x1 - inset}L${x1} ${y}Z`, fill), path(`M${(x0 + x1) / 2 + 60} ${y - h}H${x1 - inset}L${x1} ${y}H${(x0 + x1) / 2 + 110}Z`, '#3a123020', 0),
@@ -35,7 +69,7 @@ module.exports = {
       return line(`M${f(a)} ${f(y - h + h * u)}` + `q${f((b - a) / n / 2)} ${f(5 + 7 * u)} ${f((b - a) / n)} 0`.repeat(n), 0.7)
     }), box(x0 + inset - 8, y - h - 12, x1 - x0 - 2 * inset + 16, 16, '#b4553b', 1, 6)],
   /** a window with iron bars and wooden shutters; `out`: the pieces seen through it */
-  window: (x, y, w, h, out = [], leaf = '#3f9a72', dark = '#2f805c') => [box(x, y, w, h, '#bfeafb', 0), ['clip', x, y, w, h, out], bars(x, y, w, h, Math.round(w / 30)), box(x, y, w, h, '#00000000', 1.3),
+  window: (x, y, w, h, out = [], leaf = '#3f9a72', dark = '#2f805c') => [['clip', x, y, w, h, [box(x, y, w, h, '#bfeafb', 0), ...out]], bars(x, y, w, h, Math.round(w / 30)), box(x, y, w, h, '#00000000', 1.3),
     leaf ? [shutter(x - w * 0.34, y - 5, w * 0.34, h + 10, leaf, dark), shutter(x + w, y - 5, w * 0.34, h + 10, leaf, dark)] : [], box(x - 13, y + h, w + 26, 12, '#c99a5b', 1, 3)],
   shutter: (x, y, w, h, colour = '#3f9a72', dark = '#2f805c') => shutter(x, y, w, h, colour, dark),
   /** the blue plate with the number of the house */

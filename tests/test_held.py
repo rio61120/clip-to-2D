@@ -12,7 +12,7 @@ from media import colors
 from scripts_media import SHOTS, job, script
 from test_film import times
 
-CAST = ("teo", "beou", "milem", "batam", "ongcoc")
+CAST = ("teo", "beou", "milem", "batam", "ongcoc", "metro")
 
 
 def sheet(shot, **more):

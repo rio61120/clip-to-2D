@@ -1,6 +1,6 @@
 # Mi Lém (`milem`)
 
-Cô gái lém lỉnh, liếc xéo, mỉa mai nhẹ. Dựng từ bản vẽ gốc `../../src/milem.svg`; góc 3/4 trước bám theo nét của bản vẽ, các góc còn lại dựng theo đúng tỉ lệ đó.
+Bạn thân của Tèo, 15 tuổi, thông minh, tỉnh bơ, chuyên "bóc phốt" hai bạn. Dựng từ bản vẽ gốc `../../src/milem.svg`; góc 3/4 trước bám theo nét của bản vẽ, các góc còn lại dựng theo đúng tỉ lệ đó.
 
 Thư mục này được sinh ra bằng `node assets/toon/rig/export.cjs`. Muốn sửa nhân vật thì sửa `assets/toon/rig/chars/milem.js` rồi chạy lại, đừng sửa file ở đây.
 

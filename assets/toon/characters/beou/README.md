@@ -1,6 +1,6 @@
 # Béo Ú (`beou`)
 
-Bạn thân mũm mĩm, xởi lởi, cười to. Dựng từ bản vẽ gốc `../../src/beou.svg`; góc 3/4 trước bám theo nét của bản vẽ, các góc còn lại dựng theo đúng tỉ lệ đó.
+Bạn thân của Tèo, 15 tuổi, ham ăn, hiền, nhưng hay nói trúng sự thật. Dựng từ bản vẽ gốc `../../src/beou.svg`; góc 3/4 trước bám theo nét của bản vẽ, các góc còn lại dựng theo đúng tỉ lệ đó.
 
 Thư mục này được sinh ra bằng `node assets/toon/rig/export.cjs`. Muốn sửa nhân vật thì sửa `assets/toon/rig/chars/beou.js` rồi chạy lại, đừng sửa file ở đây.
 

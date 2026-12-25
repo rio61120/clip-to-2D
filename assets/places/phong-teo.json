@@ -1,4 +1,4 @@
-{"name": "Phòng của Tèo", "views": {
+{"name": "Phòng của Tèo", "inside": true, "views": {
  "wide": {"line": 3.6, "seed": 7, "pieces": [
   ["wall",640,800],
   ["window",268,170,190,220,[["cloud",290,300,130,46],["bush",240,500,400,80,40],["leaf",430,190,35,0.62],["leaf",450,220,70,0.6]],"#5aabc9","#3f8caa"],
@@ -19,4 +19,11 @@
   ["wall",980,1400],
   ["calendar",70,190],
   ["fan",610,250,1.35],
-  ["net",-420,130]]}}}
+  ["net",-420,130]]}},
+"when": {
+ "dem": {"wide": [["tube",366,84]],
+  "near-left": [["tube",300,60,210]],
+  "near-right": [["tube",330,60,210]]},
+ "tet": {"wide": [["peach",585,632,0.62],["bunting",-40,760,16,20,14],["ricecakes",694,640,0.55]],
+  "near-left": [["bunting",-60,780,92,34,13]],
+  "near-right": [["bunting",-60,780,92,34,13],["couplet",240,-200,120,58]]}}}

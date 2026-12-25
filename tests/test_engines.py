@@ -41,7 +41,7 @@ def test_guides_name_what_the_code_has():
     assert all(f"`{s}`" in (rules / "moving-holds.md").read_text() for s in STILL)
     kinds = Ambient.model_fields["kind"].annotation.__args__
     assert all(f"`{k}`" in (rules / "ambient-world.md").read_text() for k in kinds)
-    assert set(kinds) == set(re.search(r"kinds: \[(.*?)\.\.\.", (ASSETS / "ambient.js").read_text()).group(1).replace("'", "").replace(" ", "").strip(",").split(",")) | {"motes", "rain", "snow"}
+    assert set(kinds) == set(re.search(r"kinds: \[(.*?)\.\.\.", (ASSETS / "ambient.js").read_text()).group(1).replace("'", "").replace(" ", "").strip(",").split(",")) | {"motes", "rain", "snow", "lightning"}
 
 
 def test_every_guide_is_reached_from_the_entry():
@@ -74,8 +74,8 @@ def test_the_guide_of_the_film_sheet_says_what_the_code_does():
     fields = {f for m in (Actor, FilmShot, LensKey, Pose, Shake) for f in m.model_fields}
     assert {f for f in fields if not re.search(rf'[`"]{f}[`"]', text)} == set()
     assert all(f"`{s}`" in text for s in SPOTS)
-    rows = {(name, float(pitch)) for name, pitch in re.findall(r"^\| [^|]+ \| ([^|]+) \| ([\d.]+) \|$", text, re.M)}
-    assert rows == {(v.name, v.pitch) for v in CAST.values()}
+    rows = {(name, *map(float, how)) for name, *how in re.findall(r"^\| [^|]+ \| ([^|]+) \| ([\d.]+) \| ([\d.]+) \| ([\d.]+) \|$", text, re.M)}
+    assert rows == {(v.name, v.pitch, v.body, v.age) for v in CAST.values()}
 
 
 def test_the_guide_of_the_world_names_what_the_cat_can_do():

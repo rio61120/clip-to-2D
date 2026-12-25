@@ -2,7 +2,7 @@
  * Everything comes from rig.js, anims.js and chars/<id>.js; edit those and run this again, never the exported files. */
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process')
 const R = require('./rig.js'), A = require('./anims.js')
-const NAMES = ['teo', 'beou', 'milem', 'batam', 'ongcoc']
+const NAMES = ['teo', 'beou', 'milem', 'batam', 'ongcoc', 'metro']
 for (const id of NAMES) require(`./chars/${id}.js`)(R)
 const { f1 } = R.kit, W = R.canvas.width, GROUND = R.canvas.ground
 const HAND_LIST = R.HAND_IDS.flatMap((h) => [h, h + '_inner']), POSES = ['neutral', 'relaxed', 'a_pose'], FACE_VIEWS = ['front34', 'front', 'side']
@@ -11,9 +11,12 @@ const FEET = {
   standing: {}, tiptoe: { pitch: 44, toe: -38 }, heel_contact: { pitch: -24 }, walk_contact: { pitch: -14 }, walk_passing: { lift: 34, pitch: 24 }, running: { lift: 60, pitch: 62 }, jumping: { lift: 70, pitch: 48, toe: -16 },
 }
 const ABOUT = {
-  teo: ['nhân vật chính, tò mò, lạc quan, hay hớn hở', 'curious, upbeat, quick to react'], beou: ['bạn thân mũm mĩm, xởi lởi, cười to', 'big-hearted, loud laugh, slow and heavy moves'],
-  milem: ['cô gái lém lỉnh, liếc xéo, mỉa mai nhẹ', 'sly, teasing, quick light moves'], batam: ['bà hàng xóm nhiều chuyện, điệu đà, chu môi', 'nosy, theatrical, small fussy moves'],
-  ongcoc: ['ông già cộc cằn, lưng còng, luôn chống gậy', 'grumpy, stooped, short sharp moves; keeps the cane while standing and walking'],
+  teo: ['nhân vật chính, 15 tuổi, lanh chanh, nhiều "tối kiến"', 'main character, 15; jumps in first, full of bad bright ideas; quick, eager moves'],
+  beou: ['bạn thân của Tèo, 15 tuổi, ham ăn, hiền, nhưng hay nói trúng sự thật', "Tèo's best friend, 15; hungry, gentle, blurts out the truth; slow, heavy moves"],
+  milem: ['bạn thân của Tèo, 15 tuổi, thông minh, tỉnh bơ, chuyên "bóc phốt" hai bạn', "Tèo's best friend, 15; clever, deadpan, exposes the other two; small dry moves"],
+  metro: ['mẹ Tèo, 35 tuổi, phát hiện mọi thứ, tính tiền cực nhanh', "Tèo's mother, 35; notices everything, adds up the bill in a flash; brisk, hand on hip"],
+  batam: ['bà của Tèo, 60 tuổi, cưng cháu vô điều kiện, ép ăn', "Tèo's grandmother, 60; spoils him no matter what, makes him eat; small fussy moves"],
+  ongcoc: ['ông của Tèo, 65 tuổi, thích ra vẻ sành công nghệ, hay kể "hồi xưa ông..."', 'Tèo\'s grandfather, 65; acts tech-savvy, always "back in my day"; stooped, keeps the cane while standing and walking'],
 }
 /** Child -> parent of every part. Parts drawn on a bone turn with it. */
 const PARENT = {
@@ -41,7 +44,8 @@ function around(svg, id) {
 }
 const inPlace = (svg, id) => {
   const t = around(svg, id), clips = [...t.join(' ').matchAll(/url\(#([^)]+)\)/g)].map(([, k]) => svg.match(new RegExp(`<clipPath id="${k}">.*?</clipPath>`))[0])
-  return t.map((x) => `<g ${x}>`).join('') + clips.join('') + element(svg, id) + '</g>'.repeat(t.length)
+  const own = element(svg, id), cloths = [...new Set([...own.matchAll(/url\(#(weave_[^)]+)\)/g)].map(([, k]) => k))].filter((k) => !own.includes(`<pattern id="${k}"`)).map((k) => svg.match(new RegExp(`<pattern id="${k}".*?</pattern>`))[0])
+  return t.map((x) => `<g ${x}>`).join('') + [...clips, ...cloths].join('') + own + '</g>'.repeat(t.length)
 }
 const wrap = (body, vb = `0 0 ${W} ${W}`, attrs = '') => { const [, , w, h] = vb.split(' ').map(Number); return `<svg xmlns="http://www.w3.org/2000/svg" width="${f1(w)}" height="${f1(h)}" viewBox="${vb}"${attrs}><g stroke-linecap="round" stroke-linejoin="round">${body}</g></svg>\n` }
 const empty = (s) => !/<path/.test(s)

@@ -1,4 +1,7 @@
 """film.json: what is wrong with it, when everything happens, and what voids the owner's yes."""
+import subprocess
+
+import numpy as np
 import pytest
 
 from clip2d import film
@@ -39,6 +42,8 @@ def test_a_line_goes_on_over_a_cut():
     ({"shots": [SHOTS[0]]}, "line b1 is in no shot"),
     ({"shots": [SHOTS[0], {**SHOTS[1], "id": "S03"}]}, "in order"),
     ({"shots": [SHOTS[0], {**SHOTS[1], "lines": ["b1", "a1"]}]}, "already spoken"),
+    ({"music": "nhac-trend"}, "no music 'nhac-trend'"),
+    ({"shots": [SHOTS[0], {**SHOTS[1], "air": "meow"}]}, "no air 'meow'"),
     ({"shots": [{**SHOTS[0], "until": 3}, SHOTS[1]]}, "no later shot goes on"),
     ({"shots": [SHOTS[0], {**SHOTS[1], "until": 9}]}, "after the last word"),
     ({"shots": [{**SHOTS[0], "set": "street"}, SHOTS[1]]}, "places.street does not say where teo stands"),
@@ -84,6 +89,14 @@ def test_a_step_of_the_other_kind_of_film_says_so(tmp_path, monkeypatch, capsys)
     for step in ("track", "cast", "intake"):
         assert main(["--workspace", str(ws.root), step, d.name]) == 30
         assert "film from a clip" in capsys.readouterr().out
+
+
+def test_a_long_silence_before_the_first_word_stays_silent(tmp_path, monkeypatch):
+    _, d = job(tmp_path, monkeypatch, script(shots=[{**SHOTS[0], "lead": 5}, SHOTS[1]]))
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(d / "sound.flac"), "-ac", "1", "-f", "s16le", "-"], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, "<i2") / 32768
+    level = [np.sqrt((x[int(a * 48000):int(b * 48000)] ** 2).mean()) for a, b in ((1, 4.5), (5.1, 6))]
+    assert level[0] < 0.02 * level[1]
 
 
 def test_without_the_voices_it_says_how_to_get_them(tmp_path, monkeypatch):

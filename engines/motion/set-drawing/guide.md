@@ -40,6 +40,8 @@ Pieces lie from far to near. After the name come its values in this order; what 
 | `stroke` | the `d` of a path, colour, width: a coloured line |
 | `text` | the words, x of their middle, y, size \| colour, degrees |
 | `clip` | x, y, width, height, a list of pieces seen only inside: a view through a window |
+| `glow` | x, y, half width \| half height, colour, opacity: light round a lamp, at night |
+| `lit` | a list of pieces that keep their colours at night: a lamp that burns, a lit window |
 | `group` | an id, a list of pieces |
 
 - `viewBox` is what `direct` prints as `draw_viewbox`.
