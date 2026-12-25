@@ -126,6 +126,11 @@ def ease(u):
     return u * u * u * (u * (6 * u - 15) + 10)
 
 
+def during(f: np.ndarray, start: int, end: int, over: float) -> np.ndarray:
+    """1 on frames start..end, eased to 0 over the `over` frames before and after them."""
+    return ease(1 - np.maximum(np.maximum(start - f, f - end), 0) / over)
+
+
 def plant(want: np.ndarray, reach: float) -> tuple[np.ndarray, dict[str, np.ndarray]]:
     """Feet that stay put until the body is more than `reach` away, then step after it.
     Returns the body's place over the feet, and per screen side (frames × 2) how far that foot is from its own place under

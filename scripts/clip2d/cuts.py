@@ -1,7 +1,6 @@
 """Cut detection in one decode: sampled frames catch dissolves, every frame catches flashes (after watchreel)."""
 from __future__ import annotations
 
-import math
 from pathlib import Path
 
 from clip2d.ffmpeg import run

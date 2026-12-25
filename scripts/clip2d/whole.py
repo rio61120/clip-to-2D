@@ -6,11 +6,10 @@ face; where heads would then cover each other, everyone in the shot is made smal
 """
 from __future__ import annotations
 
-import math
-
 import numpy as np
 
 from clip2d import posing
+from clip2d.series import fill, median, usual
 
 ARM_W = 3.8                 # shoulder to knuckles
 SOLE_W = 0.5                # ankle to the floor under it, as the camera sees it
@@ -44,27 +43,13 @@ def joints(body, first: int, last: int, n: int, to_canvas) -> dict[str, np.ndarr
 
 
 def _fill(v: np.ndarray, sigma: float = 0) -> np.ndarray:
-    ok = np.flatnonzero(np.isfinite(v))
-    if not len(ok):
-        return np.zeros(len(v))
-    out = np.interp(np.arange(len(v)), ok, v[ok])
-    return posing.gauss(out, sigma) if sigma else out
+    v = fill(v, 0.0)
+    return posing.gauss(v, sigma) if sigma else v
 
 
 def _middle(j: dict[str, np.ndarray], a: str) -> np.ndarray:
     l, r = j[a + "_l"], j[a + "_r"]
     return np.where(np.isfinite(l) & np.isfinite(r), (l + r) / 2, np.where(np.isfinite(l), l, r))
-
-
-def median(v: np.ndarray, half: int = 3) -> np.ndarray:
-    """A joint that jumps away for a frame or two was misread."""
-    out = v.copy()
-    for i in range(len(v)):
-        near = v[max(0, i - half):i + half + 1]
-        near = near[np.isfinite(near)]
-        if np.isfinite(v[i]) and len(near) > 2:
-            out[i] = np.median(near)
-    return out
 
 
 def shared_size(people: list[dict]) -> float:
@@ -125,7 +110,7 @@ def _back(j: dict[str, np.ndarray]) -> np.ndarray:
 def _rise(j: dict[str, np.ndarray], w: np.ndarray) -> float:
     """How far the hips are above the ankles, in face widths."""
     rise = (_middle(j, "an")[:, 1] - _middle(j, "hip")[:, 1]) / w
-    return float(np.nanmedian(rise)) if np.isfinite(rise).any() else math.nan
+    return usual(rise)
 
 
 def on_the_floor(j: dict[str, np.ndarray], w: np.ndarray) -> bool:

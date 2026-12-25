@@ -179,13 +179,6 @@ def _check_svg(path: Path) -> str | None:
     return f"{path.name}: {problem}" if problem else None
 
 
-def _angle(value: str) -> bool:
-    try:
-        return -30 <= float(value) <= 30
-    except ValueError:
-        return False
-
-
 def _check_move(shot: str, item, sheet: ShotSheet, cast: Cast, skeletons: dict, spec_of, r: Result) -> None:
     spec = spec_of(item.value)
     if spec is None:
@@ -249,9 +242,26 @@ def _numbers(count: int, lo: float, hi: float):
     return ok
 
 
-WHOLE = {"hand_left": _numbers(2, -360, 1640), "hand_right": _numbers(2, -360, 1640), "size": _numbers(1, 0.4, 2.5), "shift": _numbers(2, -720, 720), "nod": _numbers(1, 0, 1), "run": _numbers(2, -720, 720), "floor": _numbers(2, -720, 720), "hands": lambda v: 1 <= len(v.split()) <= 2 and set(v.split()) <= {*HAND_SHAPES, "auto"} - {"wrap"}, "mouth": lambda v: v in ("auto", "a", "e", "i", "o", "u", "sing"),
-         "feet": _numbers(4, -200, 200)}
-WHOLE_SAYS = {"hand_left": "'x y' in canvas pixels", "hand_right": "'x y' in canvas pixels", "size": "a factor from 0.4 to 2.5", "shift": "'dx dy' in canvas pixels", "nod": "a number from 0 to 1", "run": "'dx dy' in canvas pixels", "floor": "'dx dy' in canvas pixels", "hands": "one of " + ", ".join(s for s in HAND_SHAPES if s != "wrap") + " for both hands, or two for the screen-left and the right one (auto = as measured)", "mouth": "auto, a, e, i, o, u or sing", "feet": "'dx up dx up' in rig units, screen-left foot first"}
+XY, DXDY = "'x y' in canvas pixels", "'dx dy' in canvas pixels"
+SHAPES = [s for s in HAND_SHAPES if s != "wrap"]     # wrap needs the thing it goes round: the grip of a hold
+FACES = ("neutral", "happy", "laugh", "roll", "doubt", "panic", "angry", "cry", "sing", "sleepy", "startle", "gasp")    # of toon.js
+VOICED = ("auto", "a", "e", "i", "o", "u", "sing")
+# per override field: is the value right, and what a right one is; still, stand and move need the rest of the sheet and are checked in validate
+VALUES = {
+    "face": (lambda v: v in FACES, "one of " + ", ".join(FACES)),
+    "view": (lambda v: v in ("front", "left3", "right3"), "front, left3 or right3"),
+    "extend": (lambda v: v in ("start", "end", "both"), "start, end or both"),
+    "hand_left": (_numbers(2, -360, 1640), XY), "hand_right": (_numbers(2, -360, 1640), XY),
+    "shift": (_numbers(2, -720, 720), DXDY), "run": (_numbers(2, -720, 720), DXDY), "floor": (_numbers(2, -720, 720), DXDY),
+    "feet": (_numbers(4, -200, 200), "'dx up dx up' in rig units, screen-left foot first"),
+    "size": (_numbers(1, 0.4, 2.5), "a factor from 0.4 to 2.5"),
+    "nod": (_numbers(1, 0, 1), "a number from 0 to 1"),
+    "lean": (_numbers(1, -30, 30), "degrees between -30 and 30 (negative leans toward screen-left)"),
+    "arms_down": (lambda v: v in ("left", "right", "both", "none"), "left, right or both (screen sides), or none"),
+    "mouth": (lambda v: v in VOICED, "one of " + ", ".join(VOICED)),
+    "hands": (lambda v: 1 <= len(v.split()) <= 2 and set(v.split()) <= {*SHAPES, "auto"},
+              "one of " + ", ".join(SHAPES) + " for both hands, or two for the screen-left and the right one (auto = as measured)"),
+}
 
 
 def validate(job_dir: Path, r: Result) -> None:
@@ -273,7 +283,7 @@ def validate(job_dir: Path, r: Result) -> None:
             cam, _ = shot_camera(track, cast, clip.work.width, clip.work.height, *((sheet.camera.wide, sheet.camera.aside) if sheet.camera else ()))
             vx, vy, vw, vh = visible_region(cam)
             x0, y0, x1, y1 = vx, vy, vx + vw, vy + vh
-            if sheet.camera and (sheet.camera.background or sheet.camera.anchor in people_in_shot(cast, shot.id).values()) and all(_angle(o.value) for o in sheet.overrides if o.field == "lean"):
+            if sheet.camera and (sheet.camera.background or sheet.camera.anchor in people_in_shot(cast, shot.id).values()) and all(VALUES["lean"][0](o.value) for o in sheet.overrides if o.field == "lean"):
                 from clip2d.retarget import load_scenery, retarget_shot, world_view
 
                 params = retarget_shot(track, sheet, cast, clip.work.width, clip.work.height, scenery=load_scenery(folder))
@@ -307,14 +317,10 @@ def validate(job_dir: Path, r: Result) -> None:
                 r.error(f"{shot.id}: stand for {item.person} needs a still override too")
             if getattr(item, "field", None) == "stand" and standing(item.value) is None:
                 r.error(f"{shot.id}: stand for {item.person} must be 'x floor height' in canvas pixels, height 200-1280")
-            if getattr(item, "field", None) in WHOLE and not WHOLE[item.field](item.value):
-                r.error(f"{shot.id}: {item.field} for {item.person}: {item.value!r} is not {WHOLE_SAYS[item.field]}")
+            if getattr(item, "field", None) in VALUES and not VALUES[item.field][0](item.value):
+                r.error(f"{shot.id}: {item.field} for {item.person}: {item.value!r} is not {VALUES[item.field][1]}")
             if getattr(item, "field", None) == "move":
                 _check_move(shot.id, item, sheet, cast, _skeletons(), move_spec, r)
-            if getattr(item, "field", None) == "arms_down" and item.value not in ("left", "right", "both", "none"):
-                r.error(f"{shot.id}: arms_down for {item.person} must be left, right or both (screen sides), or none")
-            if getattr(item, "field", None) == "lean" and not _angle(item.value):
-                r.error(f"{shot.id}: lean for {item.person} must be degrees between -30 and 30 (negative leans toward screen-left)")
         if sheet.camera and sheet.camera.anchor and sheet.camera.anchor not in present:
             r.error(f"{shot.id}: camera anchor {sheet.camera.anchor} is not in this shot (present: {sorted(present)})")
         if sheet.camera and sheet.camera.moves:

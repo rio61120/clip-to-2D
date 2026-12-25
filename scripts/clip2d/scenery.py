@@ -4,12 +4,13 @@ The people are cut out of every frame; what is left is matched between many pair
 apart, and one frame seen by most of the shot), and the camera that fits all pairs best is solved for in one go, so it does not drift."""
 from __future__ import annotations
 
-import subprocess
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
 
+from clip2d.colours import to_hex, to_lab
+from clip2d.detect import frames_of
 from clip2d.jsonio import atomic_write_json, read_json
 from clip2d.probe import probe
 from clip2d.schemas import Scenery, ShotRef
@@ -42,18 +43,6 @@ def segmenter(models: Path) -> Segmenter:
         out = net.segment(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(rgb)))
         return np.asarray(out.confidence_masks[0].numpy_view(), float).reshape(rgb.shape[:2])
     return cut
-
-
-def _frames(work: Path, shot: ShotRef, w: int, h: int) -> Iterator[np.ndarray]:
-    seek = max(0.0, (shot.start - 0.5) / 30)
-    proc = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{seek:.6f}", "-i", str(work), "-frames:v", str(shot.end - shot.start),
-                             "-vf", f"scale={w}:{h}:flags=area", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    try:
-        while len(buf := proc.stdout.read(w * h * 3)) == w * h * 3:
-            yield np.frombuffer(buf, np.uint8).reshape(h, w, 3)
-    finally:
-        proc.stdout.close()
-        proc.wait()
 
 
 def _fit(p: np.ndarray, q: np.ndarray, centre: np.ndarray, tol: float, least: int = 6, agree: float = 0.0) -> tuple | None:
@@ -172,7 +161,7 @@ def colours(rgb: np.ndarray, known: np.ndarray, count: int = 7) -> list[dict]:
     if len(spots) < 200:
         return []
     spots = spots[:: max(1, len(spots) // 20000)]
-    lab = cv2.cvtColor(rgb[spots[:, 0], spots[:, 1]][None].astype(np.float32) / 255, cv2.COLOR_RGB2Lab)[0]
+    lab = to_lab(rgb[spots[:, 0], spots[:, 1]])
     cv2.setRNGSeed(1)
     _, label, _ = cv2.kmeans(lab, count, None, (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 40, 0.5), 4, cv2.KMEANS_PP_CENTERS)
     out: list[dict] = []
@@ -185,9 +174,9 @@ def colours(rgb: np.ndarray, known: np.ndarray, count: int = 7) -> list[dict]:
         if near:
             near["share"] += float(on.mean())
             continue
-        r, g, b = (int(round(float(v) * 255)) for v in np.clip(cv2.cvtColor(mid[None, None].astype(np.float32), cv2.COLOR_Lab2RGB)[0, 0], 0, 1))
+        rgb_mid = 255 * np.clip(cv2.cvtColor(mid[None, None].astype(np.float32), cv2.COLOR_Lab2RGB)[0, 0], 0, 1)
         y, x = np.median(spots[on], axis=0) / known.shape
-        out.append({"lab": mid, "hex": f"#{r:02X}{g:02X}{b:02X}", "share": float(on.mean()), "where": f"{ROWS[min(2, int(y * 3))]} {COLS[min(2, int(x * 3))]}"})
+        out.append({"lab": mid, "hex": to_hex(rgb_mid), "share": float(on.mean()), "where": f"{ROWS[min(2, int(y * 3))]} {COLS[min(2, int(x * 3))]}"})
     return [{"hex": o["hex"], "share": round(o["share"], 2), "where": o["where"]} for o in out]
 
 
@@ -200,7 +189,7 @@ def measure(work: Path, shot: ShotRef, cut: Segmenter) -> tuple[Scenery, np.ndar
     sift, kernel = cv2.SIFT_create(700, contrastThreshold=0.012), np.ones((EDGE, EDGE), np.uint8)
     hub, step = n // 2, max(1, n // 60)
     keys, links, samples, grey, mask = [], [], [], None, None
-    for i, rgb in enumerate(_frames(work, shot, w, h)):
+    for i, rgb in enumerate(frames_of(work, shot, (w, h))):
         before, was = grey, mask
         grey = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
         mask = cv2.erode((cut(rgb) > 0.8).astype(np.uint8), kernel)

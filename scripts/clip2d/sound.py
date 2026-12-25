@@ -9,10 +9,12 @@ import numpy as np
 from clip2d.ffmpeg import channels, run as ff
 from clip2d.jsonio import digest, file_sha, read_json
 from clip2d.paths import ASSETS
+from clip2d.series import spans
 from clip2d.schemas import Clip, Params, ShotSheet, load
 
 LIBRARY = ASSETS / "sfx"
 TRACK = "sound.flac"   # in the job folder; exported with it, so that a restored job still has it
+SAME_BEAT = 6      # frames: what stops and starts again within this is one beat
 CLOSE = 8          # frames: two sounds starting nearer than this blur into one
 TAIL = 0.25        # seconds of fade for an effect still ringing at the end
 CEILING = 0.84     # limiter, about -1.5 dBFS
@@ -125,17 +127,6 @@ def peak(path: Path) -> float | None:
     return float(found.group(1)) if found else None
 
 
-def _starts(mask: list[bool], gap: int = 6) -> list[int]:
-    """First frames of the runs of True; runs closer than `gap` count as one."""
-    out, last = [], None
-    for i, v in enumerate(mask):
-        if v:
-            if last is None or i - last > gap:
-                out.append(i)
-            last = i
-    return out
-
-
 def beats(params: Params, sheet: ShotSheet) -> list[str]:
     """What happens on which frame of the shot: the moments a sound can land on."""
     out = [(c.start, f"{c.actor} touches {c.target} ({c.part})") for c in sheet.contacts]
@@ -143,11 +134,11 @@ def beats(params: Params, sheet: ShotSheet) -> list[str]:
         f = p.frames
         for name, test in {"nod": lambda q: q.nod > 0.5, "wink": lambda q: (q.lid_l > 0.5) != (q.lid_r > 0.5),
                            "eye roll": lambda q: q.roll_eyes > 0.5}.items():
-            out += [(i, f"{p.person} {name}") for i in _starts([bool(q and test(q)) for q in f])]
+            out += [(i, f"{p.person} {name}") for i, _ in spans([bool(q and test(q)) for q in f], SAME_BEAT)]
         for side in ("arm_l", "arm_r"):
             over = [getattr(q, side).over if q and getattr(q, side) else None for q in f]
             touched = {c.start for c in sheet.contacts if c.actor == p.person}
-            out += [(i, f"{p.person} hand in front of {over[i]}") for i in _starts([bool(v) for v in over]) if not any(abs(i - k) <= CLOSE for k in touched)]
+            out += [(i, f"{p.person} hand in front of {over[i]}") for i, _ in spans([bool(v) for v in over], SAME_BEAT) if not any(abs(i - k) <= CLOSE for k in touched)]
         for i, q in enumerate(f):
             before = f[i - 1] if i else None
             if not q:

@@ -32,6 +32,7 @@ for (const p of P.people) for (const f of p.frames) if (f) {
   if (LIGHT) f.light = LIGHT;
   f.floor = !!P.floor || (LIGHT && f.y + f.s * Toon.skeleton(p.character).floor < 1900);   // their feet are in the picture: a shadow under them
 }
+P.people.forEach((p, k) => Puppet.turnHands(p.frames, p.character, k + 3));
 const FPS = 30, layer = document.getElementById("people"), shotCam = document.getElementById("shot-cam"), setCam = document.getElementById("set-cam");
 // people stand on the floor: when the set further away moves by itself, the floor goes with them
 const floor = P.set_path && document.querySelector("#bg #floor");

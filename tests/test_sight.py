@@ -7,7 +7,7 @@ import pytest
 from clip2d import sight
 from clip2d.detect import hand_sign
 from clip2d.props import problems
-from clip2d.retarget import _shape, calm, retarget_shot
+from clip2d.retarget import _shape, retarget_shot
 from clip2d.schemas import Cast, HandSeries, Prop, ShotSheet
 from clip2d.tracklets import whole_track
 from test_whole import H, W, as_seen, person
@@ -45,12 +45,6 @@ def test_a_sign_wins_over_the_reach_of_the_fingers_and_older_tracks_still_have_a
     assert _shape("open", 1.4, 90) == "offer" and _shape("open", 1.4, 0) == "open"
     assert _shape(None, 1.0, 0) == "fist" and _shape(None, 2.0, 0) == "open" and _shape(None, math.nan, 0) == "relaxed"
     assert HandSeries(cx=[0.1], cy=[0.1], curl=[1.0], palm_up=[None], state=["measured"]).sign is None
-
-
-def test_no_shape_is_only_a_flicker():
-    assert calm(["fist"] * 10 + ["open"] * 2 + ["fist"] * 10, 6) == ["fist"] * 22
-    assert calm(["fist"] * 10 + ["point"] * 3 + ["open"] * 8, 6) == ["fist"] * 13 + ["open"] * 8
-    assert calm([], 6) == []
 
 
 def seen(tmp_path, people, n=40, hand=None, **sheet):

@@ -10,6 +10,8 @@ import math
 
 import numpy as np
 
+from clip2d.series import median, spans, usual
+
 PROFILE_YAW = 0.5          # |yaw| above this: eye landmarks and mouth geometry are unreliable
 CLOSED_OF_REST = 0.35      # eyes closed below this share of the person's resting openness
 BLINK_OVER_REST = 0.2      # the blink blendshape must rise this far over rest to confirm a frontal blink
@@ -22,35 +24,12 @@ HAPPY_OVER_REST, HAPPY_MIN_FRAMES = 0.25, 6          # mouthSmile over the perso
 SURPRISE_OPEN, SURPRISE_BROW, SURPRISE_MIN_FRAMES = 1.35, 0.2, 4   # eyes wider than rest, brows up, mouth open
 
 
-def runs(mask: np.ndarray, min_len: int) -> np.ndarray:
-    mask = np.asarray(mask, bool)
-    out = np.zeros_like(mask)
-    i = 0
-    while i < len(mask):
-        if mask[i]:
-            j = i
-            while j < len(mask) and mask[j]:
-                j += 1
-            if j - i >= min_len:
-                out[i:j] = True
-            i = j
-        else:
-            i += 1
+def runs(mask: np.ndarray, least: int) -> np.ndarray:
+    """The mask without its runs shorter than `least`."""
+    out = np.zeros(len(mask), bool)
+    for a, b in spans(mask, least=least):
+        out[a:b] = True
     return out
-
-
-def _median(x: np.ndarray, window: int) -> np.ndarray:
-    half = window // 2
-    out = np.full(len(x), np.nan)
-    for i in range(len(x)):
-        chunk = x[max(0, i - half):i + half + 1]
-        if np.isfinite(chunk).any():
-            out[i] = np.nanmedian(chunk)
-    return out
-
-
-def _base(x: np.ndarray) -> float:
-    return float(np.nanmedian(x)) if np.isfinite(x).any() else math.nan
 
 
 def stabilize_eyes(eye_l: np.ndarray, eye_r: np.ndarray, yaw: np.ndarray, max_rot: float = PROFILE_YAW) -> np.ndarray:
@@ -93,7 +72,7 @@ def baselines(faces: list[dict]) -> dict[str, float]:
     cat = {k: np.concatenate([p.get(k, np.full(len(p["up"]), np.nan)) for p in parts])
            for k in ("squint", "brow_down", "up", "blink", "smile", "brow_up", "gaze_x", "gaze_y")}
     opens = [np.where(prof, np.nan, op) for op, prof in (_openness(p) for p in parts)]
-    return {**{k: _base(v) for k, v in cat.items()}, "open": _base(np.concatenate(opens))}
+    return {**{k: usual(v) for k, v in cat.items()}, "open": usual(np.concatenate(opens))}
 
 
 def expressions(face: dict, baseline: dict[str, float] | None = None) -> dict[str, np.ndarray]:
@@ -105,7 +84,7 @@ def expressions(face: dict, baseline: dict[str, float] | None = None) -> dict[st
 
     def rest_of(key: str, values: np.ndarray) -> float:
         v = own.get(key)
-        return float(v) if v is not None and np.isfinite(v) else _base(values)
+        return float(v) if v is not None and np.isfinite(v) else usual(values)
 
     rest = rest_of("open", np.where(profile, np.nan, openness))
     blink = f["blink"]
@@ -115,7 +94,7 @@ def expressions(face: dict, baseline: dict[str, float] | None = None) -> dict[st
     lids = openness < max(0.05, CLOSED_OF_REST * rest) if np.isfinite(rest) else np.zeros(n, bool)
     closed = np.where(profile, blink > 0.55, (lids & agrees) | (blink > 0.55))
 
-    up = _median(f["up"], 9)
+    up = median(f["up"], 4, bridge=True)
     roll = np.clip((up - rest_of("up", f["up"]) - (ROLL_OVER_REST - 0.05)) / 0.1, 0, 1)
     roll = np.where(runs(np.nan_to_num(roll) > 0.5, ROLL_MIN_FRAMES) & ~closed, np.nan_to_num(roll), 0.0)
 

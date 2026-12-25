@@ -1,4 +1,4 @@
-# Step 8 · Review and finish
+# Review and finish
 
 `$C2D review JOB` checks the frame count and every cut against the clip (±1 frame; errors otherwise), extra cuts (REVIEW), `still_ratio` (over 0.3 → REVIEW; right only when the owner asked for people who stand still), `mean_chroma` and dark frames (over half → REVIEW), `pops` (frames where the picture jumps once, away from a cut → warning), that the video has the sound the job asks for (the clip's own, any `sfx`), coverage, missing spans, overrides, illustration shots and people who appear late or leave early in a shot (REVIEW; fix with an `extend` override when the detector, not the person, was late), faces that are hidden or outside the picture and people of the wrong size ([what it reports](retarget.md#what-it-reports)), and writes `review/report.json`, `review/compare.mp4` (clip left, animation right, sound of `final.mp4`) and `review/strips/` around every contact and eye roll.
 

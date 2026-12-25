@@ -1,52 +1,63 @@
-# Step 5 · Direct each shot
+# Direct each shot
 
-`$C2D direct JOB` scaffolds `shots/Sxx/shot.json` and writes machine suggestions (contacts, camera anchor) to `suggestions.json`, then validates. Read first, every time:
+`$C2D direct JOB` creates `shots/Sxx/shot.json`, writes what the machine suggests to `suggestions.json` (contacts, camera anchor, floor), prints the region you have to draw (`draw_viewbox`), and checks everything. Work through the list below for every shot and rerun `direct` until it returns PASS; a warning you have read and accept is fine.
 
-- [Composition and camera](../engines/motion/shot-composition/guide.md), [colour](../engines/motion/color-motion/guide.md) and [drawing a set](../engines/motion/set-drawing/guide.md) before the background.
-- [Ambient world](../engines/hyperframes/rules/ambient-world.md) for every shot.
-- [Motion principles](../engines/motion/animation-principles/guide.md), [moving holds](../engines/hyperframes/rules/moving-holds.md) and [acting moves](../engines/hyperframes/rules/acting-moves.md) when the owner wants anyone to act differently from the clip.
+All places are in **work-video coordinates** (the clip's own pixels, `work` size in `clip.json`) unless a field says canvas pixels (the 720×1280 picture).
 
-For every shot:
+## Read first
 
-1. **Background** `shots/Sxx/bg.svg`: drawn in **work-video coordinates** (the clip's own pixels: `clip.json` work size), so the set lines up with where the people stand. `direct` prints `draw_viewbox` per shot: the region the camera shows (for a 9:16 clip that is `0 0 720 1280`; for a landscape clip it is the cropped window, or more than the frame when the faces need a zoom-out). Use a `viewBox` that covers it; draw beyond the clip's edges when it asks for more. Redraw the clip's set from `plate.jpg` (the set without its people; [track](track.md)): the same things in the same places, traced in work-video coordinates (`plate` in `scenery.json` says which x y w h the picture covers), in the clip's own `colours` ([colour](../engines/motion/color-motion/guide.md)), flat 2D. Invent only what is magenta. Put the floor and whatever stands on it in one `<g id="floor">`, last in the file, drawn well past the sides and the bottom, and run the wall on behind it: with a moving camera the floor goes with the people and the wall slides behind them. Only inert SVG: no scripts, event attributes, `<image>`, `<foreignObject>` or links outside the file. Describe it in `background.description`. Shots in the same place share one drawing (`set_id`). **The floor** is measured when people are seen from head to feet: `suggestions.json` gives `floor.horizon` (all lines of the floor that run away from us meet on that height, and the floor ends below it) and `floor.feet` (from where to where each person's feet go: all of it has to be drawn floor). When the horizon is plainly wrong (compare the tiles, skirting boards and shelves in `plate.jpg`), set `"floor": {"horizon": y}` in `shot.json`. Keep faces' area uncluttered. When the shot has a camera anchor (step 4), draw the set as seen in the **widest** frame (that view is the world) and extend it to the `draw_viewbox` `direct` prints: a handheld camera can pan past the widest view.
-2. **Props** (optional): static pieces as separate SVGs placed at `x, y` in work-video coordinates, `z` < 0 behind people, ≥ 0 in front. Whatever the story hangs on (what is lifted, handed over, put on) has to be there. A prop that moves is drawn about its own `0,0`, at the clip's size, and has one or more of:
-   - `keys`: `[{"at": frame, "x", "y", "rot", "scale"}]`, eased from key to key; in work-video coordinates while free, counted from the hand while held.
-   - `hold`: `[{"person": "P1", "hand": "left|right|both", "start", "end"}]`: it goes with the hand (`both`: half way between). It takes 6 frames to come and go. It follows the hand as it is drawn. From one hand to the other: let the second hold start on the frame after the first ends, or the thing goes back to its free place in between. For a microphone at the mouth, place the hand beside and under the mouth with `hand_left`/`hand_right`, so that its head and not the hand is in front of the face. Draw a held thing with a tight `viewBox`: `retarget` uses it to tell when the thing hides a face.
-     `grip` is how the hand is round it: `wrap` for whatever has a thickness (microphone, cup, bottle, phone, stick held up): the palm behind it, fingers and thumb round its edges in front, with `wide` = how wide the thing is where it is held, in its own drawing's units; `pinch` for something thin between finger and thumb (card, key, pen); `carry` for the side of something large (box, tray, usually `both`); `offer` for something lying on a flat hand; `fist` (the default) for a rope, a handle, a strap. Ông Cộc's hand with the cane (screen-left from the front) always stays a fist: give him things in the other one.
-   - `wear`: `"P1"`: a hat, a mask (glasses: see below); `x, y` from the middle of the face, drawn for a face 280 wide.
-   - `show`: `[first, last]` frame. `z` 0–1: under the hands; 2 and over: above everything.
-   - `shadow`: `{"wide": half its width on the floor, "floor": y of the floor under it}` for a thing that stands on the floor or is lifted off it; the shadow stays down and shrinks. A prop that never moves has its shadow in its own drawing.
+| Before | Open |
+|---|---|
+| the background | [composition](../engines/motion/shot-composition/guide.md), [colour](../engines/motion/color-motion/guide.md), [drawing a set](../engines/motion/set-drawing/guide.md), [ambient world](../engines/hyperframes/rules/ambient-world.md) |
+| a thing that moves, is held or worn, glasses, a rope | [props](props.md) |
+| changing what someone does | [overrides](overrides.md); for added acting also [motion principles](../engines/motion/animation-principles/guide.md), [moving holds](../engines/hyperframes/rules/moving-holds.md), [acting moves](../engines/hyperframes/rules/acting-moves.md) |
 
-   **Glasses** someone wears are part of the face, never a prop: `"glasses": [{"person", "start", "end", "colour"}]`. The rig draws a lens round each eye and an arm back to the ear, in every view, tilt and nod. When they are put on in the shot, `"at": [dx, dy, degrees]` is how far from the eyes they start and `"on"` the frame they sit; whoever puts them on follows the rim with `hand_left`/`hand_right`. Bà Tám has her own and gets no second pair.
+## 1. Background
 
-   A rope, a leash, a towel is a **cord**: `"cords": [{"name", "person", "start", "end", "width", "colour", "middle": [{"at", "on", "x", "y"}]}]`, from one hand through its middle to the other. `on`: `work` (the clip's pixels), `hands` (from half way between them), `neck P3` (round that person's neck: under the chin, behind the head, and it turns with them) or the name of a prop that moves. From a `neck` key to the next key it comes off; lift both hands (`hand_left`, `hand_right`) over the head while it does, and keep them beside the face, not in front of it.
-3. **Contacts**: open the strips/keyframes, copy the right suggestions into `contacts` and fix them: who touches whom (`actor`, `target`), which hand, which part (`head, shoulder_left, shoulder_right, chest, belly, hand`), first and last frame within the shot. Suggestions often get the part wrong (a pat on the shoulder can read as chest). Hands already land on the matching place of the other body by themselves: add a contact only where the clip's touch comes out wrong.
-4. **Camera** (when the camera moves): if the faces all shrink or grow together or drift with handheld shake, the camera moved, not the people. Set `"camera": {"anchor": "P#"}` to the person who stands still in the clip (`suggestions.json` proposes one when faces zoom by 1.2× or more; check it against the keyframes). The camera is then the one measured on the set (`scenery.json`); the anchor tells how much nearer than the wall people are, so they grow and slide past it as in the clip. The shake is taken out, and what is left of anyone's movement is their acting. Without a measurement the anchor's own zoom and drift are the camera. When nobody stands still, `{"background": true}` follows the set alone; `"background": false` ignores the measurement. Leave `camera` out for a locked-off shot. `"settle": 75` eases the camera to the widest view by that frame and locks it there (no handheld shake after it). `"wide": 1.3` (1 to 1.6, also without a moving camera) shows that much more of the set all round: for a landscape clip in which a big body or an arm stretched out is cut off by the edge; draw the set for the new `draw_viewbox`. `"aside": 80` moves the picture that many canvas pixels to the right (− left), when whoever acts is at the edge. `"settle": 0` with an anchor: the widest view from the first frame on, locked. `"moves"` adds a push, pull or pan the owner asks for ([numbers and rules](../engines/motion/shot-composition/guide.md#5-camera-moves)).
-5. **Overrides** (where the machine read wrong, or the owner asked for a change), each with `person`, `start`, `end`, `field`, `value` and a `reason`:
+Draw `shots/Sxx/bg.svg` from `plate.jpg`, the set without its people ([track](track.md)): the same things in the same places, traced at the clip's size (`plate` in `scenery.json` says which x y w h the picture covers), in flat 2D. Invent only what is magenta.
 
-   | `field` | `value` | What it does |
-   |---|---|---|
-   | `face`, `mouth`, `view`, `hidden` | a face, mouth or view of the rig; `true` | Corrects a misread; a `face` stops the clip from moving that face. `laugh` (eyes squeezed shut) is for who cannot stop laughing: the clip's face often cannot be read behind a hand; `startle` (eyes wide, a scream) and `panic` do not blink; `gasp` is short of breath with half-shut eyes. With `mouth` `auto` the mouth is the one of the face, not of the clip; `sing` opens and shuts it with the clip's sound |
-   | `feet` | `dx up dx up` in rig units | Where the screen-left and then the screen-right foot is, from where the drawing plants them: a knee pulled up in a dance `40 0 20 95`, legs crossed `150 0 -118 0`. A foot raised in the clip (a kick, a step of a dance) is copied by itself for someone seen whole; look at it first |
-   | `lean` | −30…30 degrees, negative = head toward screen-left | A person whose body is out of frame and whose profile turns to a close neighbour leans in by 16° on their own; `0` keeps them upright. Someone seen whole bends back or forward by it, eased over 4 frames |
-   | `extend` | `start`, `end`, `both` | Keeps a person on screen before their first or after their last detected frame. For review's "appears at frame N" when the clip shows them from the start (a close-up the detector missed). Never for someone who really walks in |
-   | `arms_down` | `left`, `right`, `both` (screen sides), `none` | Which idle arms hang. People who follow the clip hang both by themselves; `none` gives them the pose the owner drew. People who stand `still` keep the drawn pose unless this says otherwise |
-   | `still` | `hold`, `nod`, `hands`, `whisper`, `mumble`, `clip` | The person stops following the clip and stands in one place. What keeps moving: [moving holds](../engines/hyperframes/rules/moving-holds.md) |
-   | `stand` | `x floor height` in canvas pixels | Where a still person stands and how tall, for re-staging or when the character's proportions leave the feet out of frame. [Placing people](../engines/motion/shot-composition/guide.md#4-placing-people-with-stand) |
-   | `size` | a factor, 0.4–2.5 | A person whose size was misread. Someone seen whole already is as large as the floor makes them there: `size` on one of them breaks that, and `retarget` says so. Right for one case: someone lying in front of people who stand, whose big head would hide them: about 0.7, and the warning is accepted |
-   | `shift` | `dx dy` in canvas pixels | Lifts or pushes someone seen whole off their spot, at the same size, for those frames (eased over 4 at each end): `0 -55` for 2 frames is a jump of fright. To place someone, use `floor` |
-   | `floor` | `dx dy` in canvas pixels | Someone seen whole stands or lies elsewhere on the floor: up is further away and smaller, down is nearer and larger |
-   | `run` | `dx dy` | Someone seen whole comes running in a panic from `dx dy` canvas pixels away on the floor, and is where the clip has them on frame `end`; before `start` they stand over there. `0 0`: they run along the way they walk in the clip. Legs, hops and arms thrown up come by themselves; set `view` to the side they run to, `hands` `open`, and a `cord` they hold only after they arrive |
-   | `hand_left`, `hand_right` | `x y` in canvas pixels | Where the hand on that screen side is: a wrist that was guessed, a hand that covers its own face. Eases over 9 frames |
-   | `hands` | `fist`, `open`, `offer`, `relaxed`, `point`, `peace`, `ok`, `thumbs_up`, `thumbs_down`, `stop`, `wave`, `crossed` (fingers crossed), `grab` (about to take), `pinch`, `carry` | The shape of both hands, or two for the screen-left and the right one: `point auto` (`auto`: as measured). Fist, open, point, peace, ok and thumbs come from the clip by themselves; the others only from here. Thumbs point up or down in the picture whichever way the arm goes. A hand that holds something has the `grip` of its hold |
-   | `nod` | 0–1 | Looks down |
-   | `move` | `<name>` or `<name> <x>` | A move of the library over a `still`: [acting moves](../engines/hyperframes/rules/acting-moves.md) |
+- **Size.** The `viewBox` covers `draw_viewbox`: `0 0 720 1280` for a 9:16 clip, the cropped window for a landscape one, and more than the clip's own frame when the camera pans or the faces need a zoom-out. With a moving camera draw the set as the **widest** frame sees it and extend it from there.
+- **Floor.** The floor and whatever stands on it go in one `<g id="floor">`, last in the file, drawn well past the sides and the bottom, with the wall running on behind it: with a moving camera the floor goes with the people and the wall slides behind them.
+- **Where the floor is.** Measured when people are seen from head to feet. `suggestions.json` gives `floor.horizon` (all lines of the floor that run away from us meet at that height, and the floor ends below it) and `floor.feet` (from where to where each person's feet go: all of it has to be drawn floor). When the horizon is plainly wrong against the tiles, skirting boards and shelves of `plate.jpg`, set `"floor": {"horizon": y}`.
+- **File.** Only inert SVG: no scripts, event attributes, `<image>`, `<foreignObject>` or links outside the file. Say what it shows in `background.description`. Shots in the same place share one drawing and one `set_id`.
 
-   With everyone placed by `stand`, leave the anchor out so the shot is locked off. Use `still` with `camera.settle` otherwise, or the handheld shake still moves them on screen.
-6. **Ambient**: name one or two gentle motions of the set in `ambient` ([ambient world](../engines/hyperframes/rules/ambient-world.md)); `direct` warns until you decide.
-   **Light** comes by itself ([render](render.md#light-and-shadow)). Only when it is plainly wrong, or the owner asks: `"light": {"side": "left|right|above", "colour": "#RRGGBB", "strength": 0–2}`, any of them; one shot's `light` counts for all shots of its `set_id` that have none. `strength` 0 gives flat colours without shadows. Look which side the lamps and windows are on in `plate.jpg`: the measured colours only know which side is brighter.
-   **Who sings, who listens.** Listen for whose turn it is, or ask: with a microphone before the lips the detector guesses, and a grin reads as singing. `mouth` `sing` for the one whose turn it is, `mouth` `auto` for the others, for the whole shot.
-7. **Sound**: nothing to do, the clip's own sound comes along by itself. `sfx` only when the owner asks for effects, after retarget has printed the beats ([sound](sound.md#sound-effects)).
-8. **Layer order** (optional): back-to-front list of the shot's people; default is smaller faces behind.
+A shot with no people gets `illustration: true`: draw the moment as a scene of its own.
 
-A shot with no people gets `illustration: true`: draw the moment as a scene of its own. Rerun `direct` until it returns PASS (a warning you have read and accept is fine).
+## 2. Props
+
+What the story hangs on (what is lifted, handed over, put on) has to be there. A thing that never moves is a small SVG of its own placed at `x, y`: `z` < 0 behind people, ≥ 0 in front. Everything else: [props](props.md).
+
+## 3. Contacts
+
+Hands already land on the matching place of the other body by themselves. Add a contact only where the clip's touch comes out wrong: copy the suggestion into `contacts` and correct it against the keyframes: who touches whom (`actor`, `target`), which hand, which part (`head, shoulder_left, shoulder_right, chest, belly, hand`), first and last frame within the shot. Suggestions often get the part wrong (a pat on the shoulder can read as chest).
+
+## 4. Camera
+
+Leave `camera` out for a locked-off shot. When the faces all shrink or grow together or drift with handheld shake, the camera moved, not the people:
+
+| `camera` | What it does |
+|---|---|
+| `"anchor": "P1"` | The person who stands still in the clip (`suggestions.json` proposes one when faces zoom by 1.2× or more; check it on the keyframes). The camera is the one measured on the set (`scenery.json`); the anchor tells how much nearer than the wall people are, so they grow and slide past it as in the clip. The shake is taken out, and what is left of anyone's movement is their acting. Without a measurement the anchor's own zoom and drift are the camera |
+| `"background": true` | Nobody stands still: follow the set alone. `false` ignores the measurement |
+| `"settle": 75` | Eases to the widest view by that frame and locks it there. `0`: the widest view from the first frame on |
+| `"wide": 1.3` | 1 to 1.6: shows that much more of the set all round, for a landscape clip in which a big body or a stretched arm is cut off |
+| `"aside": 80` | Moves the picture that many canvas pixels to the right (− left), when whoever acts is at the edge |
+| `"moves": [...]` | A push, pull or pan the owner asks for: [numbers and rules](../engines/motion/shot-composition/guide.md#5-camera-moves) |
+
+`wide` and `aside` also work without a moving camera. All of them change `draw_viewbox`: run `direct` again before drawing. With everyone placed by `stand`, leave the anchor out; `still` people in a moving shot need `settle`, or the handheld shake still moves them.
+
+## 5. Changes to what people do
+
+Where the machine read wrong, or the owner asks for something else: `overrides`, each with `person`, `start`, `end`, `field`, `value` and a `reason`. All fields: [overrides](overrides.md).
+
+**Who sings, who listens.** Listen for whose turn it is, or ask: with a microphone before the lips the detector guesses, and a grin reads as singing. `mouth` `sing` for the one whose turn it is, `mouth` `auto` for the others, for the whole shot.
+
+## 6. Living set and light
+
+- `ambient`: one or two gentle motions of the set ([ambient world](../engines/hyperframes/rules/ambient-world.md)).
+- **Light** comes by itself ([render](render.md#light-and-shadow)). Only when it is plainly wrong, or the owner asks: `"light": {"side": "left|right|above", "colour": "#RRGGBB", "strength": 0–2}`, any of them; one shot's `light` counts for all shots of its `set_id` that have none. `strength` 0 gives flat colours without shadows. Look in `plate.jpg` which side the lamps and windows are on: the measured colours only know which side is brighter.
+
+## 7. The rest
+
+- `layer_order`: back-to-front list of the shot's people, when the default (smaller faces behind) is wrong.
+- `sfx`: only when the owner asks, after `retarget` has printed the beats ([sound](sound.md#sound-effects)).

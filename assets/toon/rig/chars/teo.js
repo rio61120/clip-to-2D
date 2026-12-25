@@ -107,7 +107,7 @@
     }).map(([k, v]) => [k, { ...v, head: head[k] }])),
     // the drawing's own stance, and the stances every view shares
     poses: {
-      reference: { view: 'front34', expr: 'happy', mouth: 'laugh', arms: { right: { u: -48, f: 97, wrist: 22, hand: 'fist' }, left: { u: 58, f: 96, wrist: -14, hand: 'point', flip: true } }, legs: { right: { x: 388 }, left: { x: 556 } } },
+      reference: { view: 'front34', expr: 'happy', mouth: 'laugh', arms: { right: { u: -48, f: 97, wrist: 22, hand: 'fist' }, left: { u: 58, f: 96, wrist: -14, hand: 'point' } }, legs: { right: { x: 388 }, left: { x: 556 } } },
     },
   }
 })

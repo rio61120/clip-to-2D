@@ -10,11 +10,12 @@ import numpy as np
 from clip2d.camera import CANVAS_H, CANVAS_W
 from clip2d.direct import people_in_shot, viewbox
 from clip2d.retarget import HEAD, NECK, RIG_FACE_W, _rot, flexed, hand_at, on_body, on_screen, rig_points
+from clip2d.series import spans
 from clip2d.schemas import Cast, Params, PuppetFrame, ShotSheet, Track
 
 COVERED = {"hand": 0.4, "body": 0.4, "thing": 0.55}      # share of the eyes, or of the mouth, that may be hidden; a thing does not fill its viewBox
 LONG = 10               # frames: shorter than this it is a hand on its way past
-GAP = 5                 # frames between two such spells that make them one
+GAP = 5                 # two such spells whose nearest frames are at most this far apart are one
 OUT = 0.4               # share of the face outside the picture
 LEVEL, APART = 1.2, 1.35    # somebody this much larger than the others: on a measured floor, and where there is none to compare by
 GROWS = 1.06            # one frame to the next
@@ -57,16 +58,6 @@ def _hand(p, i: int, side: str) -> tuple[np.ndarray, np.ndarray, float] | None:
     a = math.radians(arm.angle) if arm.angle is not None else math.atan2(arm.tx - joint[0], arm.ty - joint[1])
     way = np.array([math.sin(a), math.cos(a)])
     return mid - 0.5 * palm * way, mid + (1.1 if arm.hand in FLAT else 0.4) * palm * way, 0.68 * palm
-
-
-def spells(mask: np.ndarray, least: int = LONG) -> list[tuple[int, int]]:
-    out: list[list[int]] = []
-    for i in np.flatnonzero(mask):
-        if out and i - out[-1][1] <= GAP:
-            out[-1][1] = int(i)
-        else:
-            out.append([int(i), int(i)])
-    return [(a, b) for a, b in out if mask[a:b + 1].sum() >= least]
 
 
 def _hides(params: Params, boxes: dict[str, Box], pid: str, i: int, pts: np.ndarray) -> dict[tuple, np.ndarray]:
@@ -132,7 +123,7 @@ def faces(params: Params, sheet: ShotSheet, track: Track, cast: Cast, job_dir: P
         both = {what: (hidden.get(("eyes", *what)), hidden.get(("mouth", *what))) for what in dict.fromkeys(k[1:] for k in hidden)}
         for (kind, who, side), (eyes, mouth) in both.items():
             mask = eyes if mouth is None else mouth if eyes is None else eyes | mouth
-            for a, b in spells(mask):
+            for a, b in ((a, b - 1) for a, b in spans(mask, GAP, LONG)):
                 part = " and ".join(n for n, m in (("eyes", eyes), ("mouth", mouth)) if m is not None and m[a:b + 1].any())
                 name = f"{params.shot} {a}..{b}: {p.person}'s {part} behind "
                 if kind == "thing":
@@ -147,7 +138,7 @@ def faces(params: Params, sheet: ShotSheet, track: Track, cast: Cast, job_dir: P
                 out.append(("warning" if clip else "review", f"{name}{'their own' if who == p.person else who + chr(39) + 's'} {screen} hand"
                             + (": it is on the face in the clip too, so leave it when that is the story" if clip else ": the clip has no hand there")
                             + (f"; to clear it, hand_{screen} \"{spot}\"" if spot else f"; to clear it, hand_{screen} of {who}")))
-        out += [("review", f"{params.shot} {a}..{b}: {p.person}'s face is outside the picture: camera.wide or aside, or stand") for a, b in spells(gone, 12)]
+        out += [("review", f"{params.shot} {a}..{b - 1}: {p.person}'s face is outside the picture: camera.wide or aside, or stand") for a, b in spans(gone, GAP, 12)]
     return out
 
 

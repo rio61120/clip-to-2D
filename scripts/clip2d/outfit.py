@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
+from clip2d.colours import far, to_hex, to_lab
 from clip2d.ffmpeg import read_frames
 from clip2d.jsonio import atomic_write_json
 from clip2d.result import Result
@@ -38,16 +39,6 @@ def dressed(params: dict, w: Wardrobe, shot: str) -> dict:
     return {**params, "people": [{**p, **({"outfit": o} if (o := outfit_of(w, p["person"], shot)) else {})} for p in params["people"]]}
 
 
-def _lab(rgb: np.ndarray) -> np.ndarray:
-    import cv2
-
-    return cv2.cvtColor(np.asarray(rgb, np.float32).reshape(-1, 1, 3) / 255, cv2.COLOR_RGB2Lab).reshape(-1, 3)
-
-
-def _far(a, b) -> float:
-    return float(np.linalg.norm(_lab(np.asarray(a))[0] - _lab(np.asarray(b))[0]))
-
-
 def _patch(img: np.ndarray, p: Pixel, r: float) -> np.ndarray | None:
     """The pixels round a point, or None when it is out of the picture."""
     h, w = img.shape[:2]
@@ -67,14 +58,10 @@ def _colour(pixels: list[np.ndarray]) -> np.ndarray | None:
     if not pixels:
         return None
     rgb = np.concatenate(pixels).astype(float)
-    lab = _lab(rgb)
+    lab = to_lab(rgb)
     cells, n = np.unique(np.round(lab / 8), axis=0, return_counts=True)
     near = np.linalg.norm(lab - cells[n.argmax()] * 8, axis=1) < 14
     return np.median(rgb[near] if near.any() else rgb, axis=0)
-
-
-def _hex(c) -> str:
-    return "#" + "".join(f"{int(round(v)):02x}" for v in c)
 
 
 def measure(looks: list[tuple[np.ndarray, dict]]) -> tuple[dict, float]:
@@ -117,13 +104,13 @@ def measure(looks: list[tuple[np.ndarray, dict]]) -> tuple[dict, float]:
         return out, 0.0
     top, skin = col["top"], col.get("skin")
     # the clothes are where a limb looks more like the cloth than like the face
-    covered = lambda part, cloth: col.get(part) is not None and (skin is None or _far(col[part], cloth) < _far(col[part], skin))   # noqa: E731
+    covered = lambda part, cloth: col.get(part) is not None and (skin is None or far(col[part], cloth) < far(col[part], skin))   # noqa: E731
     sleeve = "long" if covered("fore", top) and covered("upper", top) else "none" if col.get("upper") is not None and not covered("upper", top) else "short"
-    out["top"] = {"colour": _hex(top), "sleeve": sleeve}
+    out["top"] = {"colour": to_hex(top), "sleeve": sleeve}
     if col.get("thigh") is not None:
-        out["bottom"] = {"kind": "shorts" if col.get("shin") is not None and not covered("shin", col["thigh"]) else "trousers", "colour": _hex(col["thigh"])}
-    lab = _lab(np.concatenate(spots["top"]))
-    return out, float((np.linalg.norm(lab - _lab(top)[0], axis=1) > 25).mean())
+        out["bottom"] = {"kind": "shorts" if col.get("shin") is not None and not covered("shin", col["thigh"]) else "trousers", "colour": to_hex(col["thigh"])}
+    lab = to_lab(np.concatenate(spots["top"]))
+    return out, float((np.linalg.norm(lab - to_lab(top)[0], axis=1) > 25).mean())
 
 
 JOINTS = [f"{n}_{s}" for n in ("sh", "el", "wr", "hip", "kn", "an") for s in "lr"]

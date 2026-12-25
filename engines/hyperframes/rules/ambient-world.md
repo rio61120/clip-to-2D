@@ -1,6 +1,6 @@
 # Ambient world: sets that feel alive
 
-Open in **step 5** for every shot. `ambient` in `shot.json` keeps something in the set moving gently for the whole shot. `direct` warns while it is missing. Write `[]` only when the owner wants the set still, or the clip's own camera never rests.
+For every shot. `ambient` in `shot.json` keeps something in the set moving gently for the whole shot. `direct` warns while it is missing. Write `[]` only when the owner wants the set still, or the clip's own camera never rests.
 
 ```json
 "ambient": [
@@ -29,11 +29,11 @@ Open in **step 5** for every shot. `ambient` in `shot.json` keeps something in t
 | Room at night | Lamp glow `flicker` |
 | Shop, office | Screen `flicker`, hanging sign `sway` |
 | Street, garden | Leaves `sway`, clouds `drift` |
-| Weather in the clip | `rain` or `snow`, and the light that goes with it; keep the colours |
+| Bad weather | `rain` or `snow`, and the light that goes with it; keep the colours |
 
 ## Rules
 
-- One or two elements are enough. Weather only when the clip has it.
-- Never move the accent colour or anything touching a face.
-- Shots with the same `set_id` get the same `ambient`: motion runs on the video's own clock, so a set that returns after a cut has not jumped.
+- One or two elements are enough. Weather only when the clip or the script has it.
+- Never move anything touching a face.
+- Motion runs on the video's own clock, so a set that returns after a cut has not jumped, as long as every shot of that `set_id` has the same `ambient`.
 - New kinds go into `assets/ambient.js` as pure functions of time.

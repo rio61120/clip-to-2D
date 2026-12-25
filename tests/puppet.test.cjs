@@ -44,7 +44,7 @@ test('nod, wink and gesture change only the part that acts', () => {
   assert.strictEqual(nod[0], body); assert.notStrictEqual(nod[1], head)
   assert.strictEqual(wink[0], body); assert.notStrictEqual(wink[1], head)
   assert.notStrictEqual(wink[1], parts({ lid_l: 1, lid_r: 1 })[1])
-  const at = (swing) => Toon.joints('ongcoc', { view: 'left3', swing }), a = at({ u: 8, f: 118, wrist: -34, hand: 'offer', flip: true }), b = at({ u: 26, f: 132, wrist: 0, hand: 'point' })
+  const at = (swing) => Toon.joints('ongcoc', { view: 'left3', swing }), a = at({ u: 8, f: 118, wrist: -34, hand: 'offer' }), b = at({ u: 26, f: 132, wrist: 0, hand: 'point' })
   assert.notDeepStrictEqual(a.wrist_left, b.wrist_left)
   for (const j of Object.keys(a)) if (!/^(elbow|wrist|hand|grip)_left$/.test(j)) assert.deepStrictEqual(a[j], b[j], j)
 })
@@ -208,6 +208,27 @@ test('a thumb points up or down in the picture whichever way the arm goes', () =
     const sgn = (side === 'right' ? 1 : -1) * (a.flip ? -1 : 1), way = a.u + a.f + a.wrist + (a.hand === 'thumbs_up_high' ? 0 : 90 * sgn)
     assert.ok(Math.cos((way - thumb) * Math.PI / 180) > 0.8, `${side} ${to} ${thumb}: ${way}`)
   }
+})
+
+test('the thumb is up, or in when the hand hangs, on every arm: back or palm is seen by the way a hand points', () => {
+  const Rig = require(path.join(A, 'toon', 'rig', 'rig.js'))
+  for (const facing of [1, -1]) for (const view of ['front', 'front34']) for (const side of ['right', 'left']) for (const [way, palm] of [[0, false], [60, false], [110, false], [-60, true], [-100, true], [180, true]]) {
+    const s = side === 'right' ? 1 : -1, { info } = Rig.solve(Rig.characters.teo, { view, facing, arms: { [side]: { u: way * s, f: 0, hand: 'open_palm' } } })
+    assert.strictEqual(info['arm_' + side].flip, palm, `${view} ${side} ${way}`)
+  }
+  // an arm seen from the side swings with the thumb in front, the near one and the far one
+  for (const [side, palm] of [['right', false], ['left', true]]) assert.strictEqual(Rig.solve(Rig.characters.teo, { view: 'side', arms: { [side]: { u: 10, f: 5 } } }).info['arm_' + side].flip, palm)
+  const { hand } = Rig.kit, c = Rig.characters.teo
+  for (const k of ['open_palm', 'fist', 'point', 'thumbs_up', 'peace', 'wrap']) assert.notStrictEqual(hand(k, c, 50, true).fill + hand(k, c, 50, true).front, hand(k, c, 50, false).fill + hand(k, c, 50, false).front, k)
+})
+
+test('a hand turns over once, without flickering where either side will do', () => {
+  const s = Toon.skeleton('teo'), at = (deg) => ({ ...base, arm_l: { tx: s.shoulder_l[0] - Math.sin(deg * Math.PI / 180) * 1.9 * s.bone, ty: s.shoulder_l[1] + Math.cos(deg * Math.PI / 180) * 1.9 * s.bone, hand: 'open', exact: true } })
+  const frames = Array.from({ length: 60 }, (_, i) => at(10 + i * 1.5 + 6 * (i % 2)))
+  Puppet.turnHands(frames, 'teo', 0)
+  const palm = frames.map((f) => f.arm_l.palm)
+  assert.ok(!palm[0] && palm[59] && palm.filter((v, i) => i && v !== palm[i - 1]).length === 1)
+  assert.strictEqual(frames.filter((f) => f.arm_l.turning < 1).length, 2)
 })
 
 test('every hand of the pipeline can be drawn', () => {

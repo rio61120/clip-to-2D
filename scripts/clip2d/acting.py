@@ -134,10 +134,10 @@ def nods(n: int, seed: int = 0) -> list[dict]:
 # ---------- the free arm ----------
 
 HANG = (13.0, -9.0, 0.0)
-GESTURES = (   # (upper arm, elbow, wrist), hand, flip, how far elbow and wrist beat, beats per second
-    ((8.0, 118.0, -34.0), "offer", True, 13.0, -10.0, 1.5),    # "what did I tell you": palm up, bobbing
-    ((46.0, 82.0, 0.0), "point", False, 10.0, 12.0, 2.2),      # wagging a finger
-    ((30.0, 78.0, 0.0), "open_palm", False, 20.0, 12.0, 1.6),  # "enough, enough": patting the air
+GESTURES = (   # (upper arm, elbow, wrist), hand, how far elbow and wrist beat, beats per second
+    ((8.0, 118.0, -34.0), "offer", 13.0, -10.0, 1.5),    # "what did I tell you": palm up, bobbing
+    ((46.0, 82.0, 0.0), "point", 10.0, 12.0, 2.2),      # wagging a finger
+    ((30.0, 78.0, 0.0), "open_palm", 20.0, 12.0, 1.6),  # "enough, enough": patting the air
 )
 
 
@@ -153,7 +153,7 @@ def gestures(n: int) -> list[dict]:
     """The free arm talks: anticipation, raise, beat, hang again, one gesture per phrase."""
     out = []
     for c, (start, long) in enumerate(phrases(n)):
-        pose, hand, flip, df, dw, hz = GESTURES[c % len(GESTURES)]
+        pose, hand, df, dw, hz = GESTURES[c % len(GESTURES)]
         low = long - 42
         for t in range(min(long, n - start)):
             up = reach((t - 4) / 18) * (1 - ease((t - low) / 18))
@@ -161,7 +161,7 @@ def gestures(n: int) -> list[dict]:
             u, f, wrist = (a + (b - a) * up for a, b in zip(HANG, pose))
             shown = up > 0.35
             out.append({"u": round(u + 0.15 * df * beat, 2), "f": round(f + df * beat, 2), "wrist": round(wrist + dw * beat, 2),
-                        "hand": hand if shown else "relaxed", "flip": flip and shown})
+                        "hand": hand if shown else "relaxed"})
     return _late_hand(out)
 
 
@@ -174,7 +174,7 @@ def whispers(n: int) -> list[dict]:
             clock += 1.15 + 0.25 * ((c * 7) % 3) / 2     # the pace changes a little from phrase to phrase
             beat = math.sin(2 * math.pi * clock / FPS) * (3.5 + 3.5 * low)
             out.append({"u": round(2 * low, 2), "f": round(140 - 16 * low + beat, 2), "wrist": round(-20 - 12 * low, 2),
-                        "hand": "offer", "flip": True})
+                        "hand": "offer"})
     return _late_hand(out)
 
 

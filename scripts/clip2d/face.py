@@ -10,6 +10,7 @@ from __future__ import annotations
 import numpy as np
 
 from clip2d.posing import gauss
+from clip2d.series import calm, fill
 from clip2d.signals import PROFILE_YAW, VOWELS, arrays
 
 HEIGHT = {"a": 62.0, "e": 42.0, "i": 28.0, "o": 66.0, "u": 35.0}     # of the rig's mouth drawings
@@ -57,11 +58,6 @@ def measure(face: dict, rest: dict[str, float] | None = None) -> dict[str, np.nd
     return out
 
 
-def _fill(v: np.ndarray) -> np.ndarray:
-    on = np.flatnonzero(np.isfinite(v))
-    return np.interp(np.arange(len(v)), on, v[on]) if len(on) else np.zeros(len(v))
-
-
 def fixate(look: np.ndarray, least: float = GLANCE) -> np.ndarray:
     """Eyes rest on one spot and jump to the next one (frames × 2)."""
     out, here, i, n = look.copy(), np.median(look[:7], axis=0), 0, len(look)
@@ -76,8 +72,8 @@ def fixate(look: np.ndarray, least: float = GLANCE) -> np.ndarray:
 
 def act(m: dict[str, np.ndarray], roll: np.ndarray) -> dict[str, np.ndarray]:
     """The measured face as it is drawn: gaps filled, noise gone, an eye roll (0..1) all the way up."""
-    out = {k: gauss(_fill(m[k]), 2.5 if k in ("upper", "lower") else 3.5) for k in ("lift", "knit", "upper", "lower", "curve")}
-    look = fixate(np.stack([_fill(m["look_x"]), _fill(m["look_y"])], axis=1))
+    out = {k: gauss(fill(m[k], 0.0), 2.5 if k in ("upper", "lower") else 3.5) for k in ("lift", "knit", "upper", "lower", "curve")}
+    look = fixate(np.stack([fill(m["look_x"], 0.0), fill(m["look_y"], 0.0)], axis=1))
     up = np.clip(gauss(np.nan_to_num(roll), 1.5), 0, 1)
     out["look_x"], out["look_y"] = look[:, 0], look[:, 1] * (1 - up) - 0.95 * up
     out["upper"] = out["upper"] * (1 - 0.7 * up)
@@ -107,8 +103,12 @@ def mouth(m: dict[str, np.ndarray], present: np.ndarray, voice: np.ndarray | Non
             names.append("u" if v < 0.3 else "o")
         else:
             names.append("i" if v < 0.36 else "e" if v < 0.68 else "a")
-    names = steady(names, hold)
-    tall = LOWEST + (HIGHEST - LOWEST) * level
+    return _drawn(names, level, hold)
+
+
+def _drawn(names: list[str], level: np.ndarray, hold: int) -> tuple[list[str], np.ndarray]:
+    """No drawing for fewer than `hold` frames, and how tall each is against its drawing for a mouth open by `level`."""
+    names, tall = calm(names, hold), LOWEST + (HIGHEST - LOWEST) * level
     return names, np.array([1.0 if k == "auto" else float(np.clip(t / HEIGHT[k], 0.5, 1.35)) for k, t in zip(names, tall)])
 
 
@@ -118,21 +118,8 @@ def sung(voice: np.ndarray, hold: int = 3) -> tuple[list[str], np.ndarray]:
     low, high = np.percentile(voice, (15, 90))
     level = gauss(np.clip((voice - low) / max(0.15, high - low), 0, 1), 1.1)
     slow = gauss(voice, 6)
-    names = steady(["auto" if v < 0.12 else "u" if v < 0.25 else "o" if v < 0.45 else ("a" if s > np.median(slow) else "e") if v < 0.7 else "a" for v, s in zip(level, slow)], hold)
-    tall = LOWEST + (HIGHEST - LOWEST) * level
-    return names, np.array([1.0 if k == "auto" else float(np.clip(t / HEIGHT[k], 0.5, 1.35)) for k, t in zip(names, tall)])
-
-
-def steady(names: list[str], least: int) -> list[str]:
-    """No drawing for fewer than `least` frames: a shorter one joins the one before it."""
-    out = list(names)
-    start = 0
-    for i in range(1, len(out) + 1):
-        if i == len(out) or out[i] != out[start]:
-            if start and i - start < least:
-                out[start:i] = [out[start - 1]] * (i - start)
-            start = i if i < len(out) and out[i] != out[i - 1] else start
-    return out
+    names = ["auto" if v < 0.12 else "u" if v < 0.25 else "o" if v < 0.45 else ("a" if s > np.median(slow) else "e") if v < 0.7 else "a" for v, s in zip(level, slow)]
+    return _drawn(names, level, hold)
 
 
 def grown(size: np.ndarray, face: np.ndarray) -> np.ndarray:

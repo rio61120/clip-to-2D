@@ -1,6 +1,6 @@
 import numpy as np
 
-from clip2d.face import act, fixate, grown, measure, mouth, steady
+from clip2d.face import act, fixate, grown, measure, mouth
 from test_signals import series
 
 REST = {"gaze_x": 0.1, "gaze_y": 0.0, "brow_up": 0.1, "brow_down": 0.05, "squint": 0.3, "blink": 0.1}
@@ -80,10 +80,6 @@ def test_the_sound_moves_the_mouth_of_a_talker_whose_face_is_lost():
     assert mouth(measure(s, REST), here)[0][57] == "auto"                    # a silent clip: closed
     s["lips"][:] = np.where(np.isfinite(s["lips"]), 0.0, np.nan)
     assert set(mouth(measure(s, REST), here, voice)[0]) == {"auto"}          # someone who listens stays quiet
-
-
-def test_steady_absorbs_single_frames():
-    assert steady(["a", "a", "e", "a", "a", "i", "i"], 2) == ["a"] * 5 + ["i"] * 2
 
 
 def test_tracks_without_the_newer_values():

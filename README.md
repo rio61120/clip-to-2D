@@ -1,6 +1,11 @@
 # clip-to-2D
 
-Skill cho Claude Code (và các agent đọc được `SKILL.md`): đưa vào một clip ngắn, nhận lại video hoạt hình 2D. Mỗi người trong clip thành một nhân vật vẽ tay (Tèo, Béo Ú, Mi Lém, Bà Tám, Ông Cộc), giữ nguyên nhịp cắt cảnh, cử chỉ, nét mặt và **tiếng của clip gốc**.
+Skill cho Claude Code (và các agent đọc được `SKILL.md`): làm phim hoạt hình 2D với năm nhân vật vẽ tay Tèo, Béo Ú, Mi Lém, Bà Tám, Ông Cộc. Có hai kiểu đầu vào:
+
+| Bạn đưa | Nhận lại | Tình trạng |
+|---|---|---|
+| Một clip ngắn (link hoặc file) | Hoạt hình 2D: mỗi người trong clip thành một nhân vật, giữ nguyên nhịp cắt cảnh, cử chỉ, nét mặt, quần áo và **tiếng của clip gốc** | Dùng được |
+| Kịch bản, lời thoại hoặc một ý tưởng | Kịch bản hoàn chỉnh và bảng phân cảnh để bạn duyệt | Phần dựng thành phim đang làm |
 
 Đầu ra: MP4 1080×1920, 30 fps (đổi cỡ được: 720p, 1440p, 4K, xem [render](references/render.md)). Dò chuyển động và dựng video chạy ngay trên máy bạn, không cần API key riêng cho skill. Agent có xem một số khung hình của clip để vẽ bối cảnh và nhận người.
 
@@ -42,7 +47,7 @@ Mở Claude Code trong dự án rồi nói:
 
 > Biến clip này thành hoạt hình: https://www.tiktok.com/...
 
-Hoặc đưa đường dẫn một file video. Agent sẽ:
+Hoặc đưa đường dẫn một file video. Chưa rõ bạn muốn kiểu nào thì agent sẽ hỏi. Với một clip, agent sẽ:
 
 1. Tải clip, tách cảnh, dò chuyển động.
 2. Cho bạn xem ai thành nhân vật nào. **Bạn duyệt rồi nó mới làm tiếp.**

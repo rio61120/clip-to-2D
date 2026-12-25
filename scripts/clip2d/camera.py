@@ -47,7 +47,7 @@ def visible_region(cam: Camera) -> tuple[float, float, float, float]:
     return x0, y0, CANVAS_W / cam.scale, CANVAS_H / cam.scale
 
 
-# ---------- moves the owner asked for (rules of engines/motion/shot-composition/guide.md#4-camera) ----------
+# ---------- moves the owner asked for (rules of engines/motion/shot-composition/guide.md#5-camera-moves) ----------
 
 MIN_FRAMES = 12      # 0.4 s
 MAX_ZOOM = 1.35      # a bigger move needs a cut

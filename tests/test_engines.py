@@ -4,7 +4,8 @@ import re
 
 from clip2d.acting import STILL
 from clip2d.paths import ASSETS, SKILL
-from clip2d.schemas import Ambient
+from clip2d.direct import FACES, SHAPES, VALUES, VOICED
+from clip2d.schemas import Ambient, Hold, Override
 
 DOCS = [SKILL / "SKILL.md", *(SKILL / "references").glob("*.md"), *(SKILL / "engines").rglob("*.md"), ASSETS / "toon" / "CHARACTERS.md"]
 
@@ -41,3 +42,23 @@ def test_guides_name_what_the_code_has():
     kinds = Ambient.model_fields["kind"].annotation.__args__
     assert all(f"`{k}`" in (rules / "ambient-world.md").read_text() for k in kinds)
     assert set(kinds) == set(re.search(r"kinds: \[(.*?)\.\.\.", (ASSETS / "ambient.js").read_text()).group(1).replace("'", "").replace(" ", "").strip(",").split(",")) | {"motes", "rain", "snow"}
+
+
+def test_every_guide_is_reached_from_the_entry():
+    seen, todo = set(), [SKILL / "SKILL.md"]
+    while todo:
+        doc = todo.pop()
+        if doc in seen:
+            continue
+        seen.add(doc)
+        todo += [(doc.parent / t.partition("#")[0]).resolve() for t in re.findall(r"\]\(([^)#]+\.md[^)]*)\)", doc.read_text(encoding="utf-8")) if not t.startswith("http")]
+    assert {d.resolve() for d in DOCS} <= {d.resolve() for d in seen}
+
+
+def test_the_guide_of_overrides_has_every_field_and_name_once():
+    text, fields = (SKILL / "references/overrides.md").read_text(encoding="utf-8"), Override.model_fields["field"].annotation.__args__
+    first = [c for row in re.findall(r"^\| (`[^|]*) \|", text, re.M) if row != "`field`" for c in re.findall(r"`(\w+)`", row)]
+    assert sorted(first) == sorted(fields)
+    assert set(fields) - set(VALUES) == {"hidden", "still", "stand", "move"}
+    assert all(f"`{name}`" in text for name in (*FACES, *SHAPES, *VOICED, *STILL))
+    assert all(f"`{g}`" in (SKILL / "references/props.md").read_text(encoding="utf-8") for g in Hold.model_fields["grip"].annotation.__args__)

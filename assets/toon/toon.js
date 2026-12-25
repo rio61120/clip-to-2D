@@ -17,7 +17,7 @@
  * flex: the figure is that much taller and as much narrower (squash below 0), about its feet; arms laid on someone or something stay there.
  * hair / tail: how far hair and ponytail trail behind the head (units, degrees). gaze: -1..1, eyes to the side.
  * move: {name, t, mix}: a move of rig/anims.js at its own time t; mix 0..1 brings it in from the resting pose and out again.
- * swing: {u, f, wrist, hand, flip} angles for the character's free (left) arm, for gestures played on a fixed body.
+ * swing: {u, f, wrist, hand} angles for the character's free (left) arm, for gestures played on a fixed body.
  * arm_l / arm_r are the arms on that side of the SCREEN: {tx, ty, hand} puts that wrist on (tx, ty). angle: where the hand
  * points (0 down, + toward screen-right), grow: the hand is this much larger (near the lens), turn: 0..1 how far it is turned there. over: the arm is left out here and drawn by Toon.over, for a layer in front of others. */
 (function (root, factory) {
@@ -239,7 +239,7 @@
       const x0 = a.tx + (rest[s][0] - home[0]) * w, y0 = a.ty + (rest[s][1] - home[1]) * w, x = loose ? foot + (x0 - foot) * p.sx : x0, y = loose ? sk.floor + (y0 - sk.floor) * p.sy : y0
       const held = side === 'right' && !!c.carry
       if (crossed(id) && !o['arm_' + (s === 'l' ? 'r' : 'l')]) p.arms[other] = { ...REST[other] }   // crossed arms come apart together
-      p.arms[side] = { to: at(back, [x, y]), space: 'canvas', stretch: 4, grow: a.grow || 1, hand: held ? 'fist' : HAND[a.hand] || a.hand, wide: a.wide,
+      p.arms[side] = { to: at(back, [x, y]), space: 'canvas', stretch: 4, grow: a.grow || 1, hand: held ? 'fist' : HAND[a.hand] || a.hand, wide: a.wide, flip: a.palm, turning: a.turning,
         ...(a.hand in THUMB && !held ? { thumb: THUMB[a.hand] * facing + (p.spine || 0) } : {}),
         ...(a.angle === undefined || a.angle === null || held ? {} : { handAngle: a.angle * facing + (p.spine || 0), turn: a.turn === undefined ? 1 : a.turn }),
         bend: 'auto', tuck: a.over && a.over !== 'self' ? (a.turn === undefined ? 1 : a.turn) : 0, layer: a.over && !(a.hand === 'wrap' && a.over === 'self' && !held) ? 'over' : Math.hypot(x - HEAD[0], y - HEAD[1]) < FACE_W * 0.85 ? 'top' : d > sk.bone * 0.3 || a.over ? 'mid' : undefined }
@@ -316,6 +316,12 @@
     return Object.fromEntries(Object.entries(Rig.joints(id, p)).map(([k, q]) => [k, at(F.m, q).map(f1)]))
   }
 
+  /** How clearly each hand (screen sides) shows its back (> 0) or its palm (< 0), by the way it points: Rig.kit.backSeen. */
+  function seen(id, opts = {}) {
+    const { p, c } = pose(id, opts), { info } = Rig.solve(c, p)
+    return Object.fromEntries(['l', 'r'].map((s) => [s, info['arm_' + screenSide(p.facing, s)].seen]))
+  }
+
   /** Where a rope lies round this neck, in the rig frame: left side, throat, right side of the SCREEN; it sits on the collar, under the chin.
    * thick: of the rope, rig units. */
   function neck(id, opts = {}, thick = 14) {
@@ -328,7 +334,7 @@
   const portrait = (id, outfit) => Rig.render(id, { ...chr(id).poses.reference, ...(outfit ? { outfit: clothes(outfit, 1) } : {}) }, { px: id + '-' })
 
   const characters = Object.fromEntries(IDS.map((id) => [id, { name: chr(id).name, skin: chr(id).colors.skin }]))
-  return { render, joints, neck, tinted, portrait, ids: IDS, characters, skeleton, faces: Object.keys(FACES), mouths: MOUTHS, views: Object.keys(VIEWS), moves: Anims.names, patterns: Rig.PATTERNS }
+  return { render, joints, seen, neck, tinted, portrait, ids: IDS, characters, skeleton, faces: Object.keys(FACES), mouths: MOUTHS, views: Object.keys(VIEWS), moves: Anims.names, patterns: Rig.PATTERNS, kit: Rig.kit }
 })
 
 // node assets/toon/toon.js: writes skeleton.json, which retarget reads

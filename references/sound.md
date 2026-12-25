@@ -12,7 +12,7 @@
 `$C2D render JOB --clip-sound off` leaves it out; the job remembers the choice until `--clip-sound on`. Neither draws a shot again.
 
 - Never slide, stretch or cut the sound by hand: tracked movement keeps the clip's timing, which is why the two match. Someone restaged with `still` no longer moves on the clip's beats; tell the owner when that shows.
-- When you hand over the video, say once that the music and voices in it belong to someone else and that TikTok or YouTube may mute or claim it.
+- Rights: when you hand over the video, say once that the music and voices in it belong to someone else, that TikTok or YouTube may mute or claim it, and that the owner is responsible for the right to post something made from the clip.
 
 ## Sound effects
 

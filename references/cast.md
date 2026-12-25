@@ -1,4 +1,4 @@
-# Steps 3–4 · Cast, clothes and approval
+# Cast, clothes and approval
 
 `$C2D cast JOB` gives each person a character: the most present person (face size × time on screen) is `teo`; the others in descending presence `beou`, `milem`, `batam`, `ongcoc` (cycling past five). It also matches tracklets across shots by shirt colour (CIELAB, ΔE < 18; tracklets that overlap in time inside one shot are never the same person) and writes `cast.json`, `cast/P#.jpg` and `cast.png` (crop · the character · shots).
 
@@ -32,7 +32,7 @@ The characters keep their heads, hair and bodies; they wear what the clip's pers
 - Take colours as they look in even light, not in shadow or under a coloured lamp. Two dark garments: make one a little lighter.
 - Never a real brand, club crest, sponsor or the clip's own lettering: a plain `badge` and neutral words in their place.
 - A part you leave out is the character's own (legs hidden by a table). `shots` holds only the parts that differ in that shot; it is for someone who changes clothes.
-- Clothes do not touch joints, timing or the approval: after a change run `dress`, then `render`. Glasses are set per shot ([direct](direct.md)), hats of other shapes are props with `wear`.
+- Clothes do not touch joints, timing or the approval: after a change run `dress`, then `render`. Glasses and hats of other shapes: [props](props.md).
 
 ## Approval
 

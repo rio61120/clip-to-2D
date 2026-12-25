@@ -12,6 +12,13 @@ test('the cast is the owner five', () => {
   assert.deepStrictEqual(Toon.ids.map((id) => Toon.characters[id].name), ['Tèo', 'Béo Ú', 'Mi Lém', 'Bà Tám', 'Ông Cộc'])
 })
 
+test('a shot can ask for every face, and the guide names them', () => {
+  const guide = fs.readFileSync(path.join(__dirname, '..', 'references', 'overrides.md'), 'utf8')
+  const sheet = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'clip2d', 'direct.py'), 'utf8').match(/^FACES = \((.*?)\)/m)[1]
+  assert.deepStrictEqual(sheet.match(/\w+/g), Toon.faces)
+  for (const face of Toon.faces) assert.ok(guide.includes('`' + face + '`'), face)
+})
+
 test('every character renders every face, mouth and view as one valid svg', () => {
   for (const id of Toon.ids) {
     for (const view of Toon.views) for (const face of Toon.faces) {

@@ -12,6 +12,7 @@ from clip2d.ffmpeg import count_frames, run as ff
 from clip2d.jsonio import atomic_write_json, file_sha
 from clip2d.result import Result
 from clip2d.retarget import BRIDGE
+from clip2d.series import spans
 from clip2d.schemas import Cast, Clip, Params, Review, ShotSheet, Track, load
 from clip2d.workspace import Workspace
 
@@ -55,17 +56,6 @@ def look(path: Path) -> tuple[float, float]:
     windows = [frames[k:k + 15] for k in range(0, len(frames) - 14, 15)]
     still = [float(np.abs(w[-1] - w[0]).mean()) < STILL_DIFF for w in windows]
     return (round(sum(still) / len(still), 3) if still else 0.0), round(float(frames.mean() / 255), 3)
-
-
-def _runs(mask: list[bool]) -> list[tuple[int, int]]:
-    out, start = [], None
-    for i, v in enumerate([*mask, False]):
-        if v and start is None:
-            start = i
-        elif not v and start is not None:
-            out.append((start, i - 1))
-            start = None
-    return out
 
 
 def _strip(compare: Path, centre: int, dest: Path) -> None:
@@ -135,13 +125,13 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
         if (folder / "track.json").is_file():
             track = load(Track, folder / "track.json")
             coverage[shot.id] = {f"{owner.get(t.id, t.id)}/{t.id}": t.coverage.model_dump() for t in track.people}
-            spans: dict[str, list[tuple[int, int]]] = {}
+            there: dict[str, list[tuple[int, int]]] = {}
             for t in track.people:
                 who = owner.get(t.id, t.id)
-                spans.setdefault(who, []).append((t.first, t.last))
-                gaps = _runs([t.first <= i <= t.last and s == "missing" for i, s in enumerate(t.face.state)])
-                missing += [{"shot": shot.id, "person": who, "start": a, "end": b} for a, b in gaps]
-            for who, sp in spans.items():
+                there.setdefault(who, []).append((t.first, t.last))
+                gaps = spans([t.first <= i <= t.last and s == "missing" for i, s in enumerate(t.face.state)])
+                missing += [{"shot": shot.id, "person": who, "start": a, "end": b - 1} for a, b in gaps]
+            for who, sp in there.items():
                 sp.sort()
                 if sp[0][0] > 0 and "start" not in extended.get(who, ()):
                     r.review(f"{who} appears at frame {sp[0][0]} of {shot.id}: if they are in the clip from the start "
@@ -179,7 +169,7 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
             events += [("contact", shot.start + (c.start + c.end) // 2) for c in load(ShotSheet, folder / "shot.json").contacts]
         if (folder / "params.json").is_file():
             for p in load(Params, folder / "params.json").people:
-                events += [("roll", shot.start + (a + b) // 2) for a, b in _runs([bool(f and f.roll_eyes > 0.5) for f in p.frames])]
+                events += [("roll", shot.start + (a + b - 1) // 2) for a, b in spans([bool(f and f.roll_eyes > 0.5) for f in p.frames])]
         for k, (kind, centre) in enumerate(events, 1):
             _strip(compare, centre, review / "strips" / f"{shot.id}-{kind}-{k}.jpg")
 

@@ -331,13 +331,7 @@ class Override(Strict):
     start: int
     end: int
     field: Literal["face", "mouth", "view", "hidden", "extend", "lean", "still", "arms_down", "stand", "move", "size", "shift", "hands", "nod", "hand_left", "hand_right", "run", "floor", "feet"]
-    # extend: "start" | "end" | "both"; lean: degrees; still: "hold" | "mumble" | "clip" | "nod" | "hands" | "whisper" (what moves); arms_down: "left" | "right" | "both" (screen sides) | "none" (the drawn pose)
-    # size: how much larger than measured (someone seen whole: than a grown-up on that spot of the floor); shift: "dx dy" canvas px; hands: the shape of both hands, or "left right" (screen sides; auto = as measured); nod: 0..1, looking down
-    # floor: "dx dy" canvas px, someone seen whole stands or lies elsewhere on the floor, and is as large as one is there
-    # run: "dx dy", from how far away (canvas px) someone seen whole comes running, arrived on frame `end`; "0 0": along their own way in the clip
-    # hand_left, hand_right: "x y" canvas px, where the hand on that screen side is
-    # feet: "dx up dx up", rig units: where the screen-left and the screen-right foot are, from where the drawing plants them; mouth: a vowel, "auto" (the face's own), "sing" (with the clip's sound)
-    # stand: "x floor height" on the canvas, where a still person stands; move: "<name>" or "<name> <x>", a move of the rig library
+    # what each one does and takes: the table in references/direct.md; what is let through: VALUES in direct.py
     value: str
     reason: str = Field(min_length=5)
 
@@ -470,7 +464,6 @@ class Swing(Strict):
     f: float
     wrist: float = 0
     hand: Literal["relaxed", "offer", "point", "open_palm"] = "relaxed"
-    flip: bool = False
 
 
 class Move(Strict):

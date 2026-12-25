@@ -35,23 +35,13 @@ def match(truth: list[Event], found: list[Event], tol: int = TOL) -> tuple[int, 
     return tp, len(truth) - tp, fp
 
 
-def _runs(mask) -> list[tuple[int, int]]:
-    out, start = [], None
-    for i, v in enumerate([*list(mask), False]):
-        if v and start is None:
-            start = i
-        elif not v and start is not None:
-            out.append((start, i - 1))
-            start = None
-    return out
-
-
 def detect(job_dir: Path) -> tuple[list[int], list[Event]]:
     sys.path.insert(0, str(HERE.parent / "scripts"))
     import numpy as np
 
     from clip2d.direct import people_in_shot, suggest_contacts
     from clip2d.schemas import Cast, Clip, Track, load
+    from clip2d.series import spans
     from clip2d.signals import expressions
 
     clip, cast = load(Clip, job_dir / "clip.json"), load(Cast, job_dir / "cast.json")
@@ -69,7 +59,7 @@ def detect(job_dir: Path) -> tuple[list[int], list[Event]]:
                 continue
             e = expressions(t.face.model_dump())
             for kind, mask in (("eye_roll", e["roll"] > 0.5), ("squint", e["doubt"])):
-                events += [Event(kind, index[owner[t.id]], shot.start + a, shot.start + b) for a, b in _runs(mask)]
+                events += [Event(kind, index[owner[t.id]], shot.start + a, shot.start + b - 1) for a, b in spans(mask)]
         for c in suggest_contacts(track, cast, shot.id):
             events.append(Event("contact", index[c.actor], shot.start + c.start, shot.start + c.end))
     return [s.start for s in clip.shots[1:]], events

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
+from clip2d.colours import of_hex, to_hex
 from clip2d.schemas import Clip, Colour, Scenery, ShotLight, ShotSheet, load
 
 FALLS = {"left": (0.62, 0.78), "right": (-0.62, 0.78), "above": (0.12, 0.99)}   # which way shadows go, by where the light is
@@ -15,10 +16,6 @@ MOST = (0.9, 1.05)                   # ...but the owner's colours stay theirs
 SURE = 0.02                          # one side of the set has to be this much brighter to count as where the light is
 
 
-def _rgb(hex_: str) -> np.ndarray:
-    return np.array([int(hex_[i:i + 2], 16) for i in (1, 3, 5)], float)
-
-
 def of_place(colours: list[Colour], asked: ShotLight | None) -> dict | None:
     """What the page draws with, from the main colours of the set and what the shot sheet says."""
     asked = asked or ShotLight()
@@ -26,18 +23,18 @@ def of_place(colours: list[Colour], asked: ShotLight | None) -> dict | None:
         return None
     share = sum(c.share for c in colours)
     if asked.colour:
-        place = _rgb(asked.colour)
+        place = of_hex(asked.colour)
     elif share:
-        place = sum(_rgb(c.hex) * c.share for c in colours) / share
+        place = sum(of_hex(c.hex) * c.share for c in colours) / share
     else:
         place = np.full(3, 170.0)
-    lean = sum(c.share * _rgb(c.hex).mean() / 255 * {"left": -1, "right": 1}.get(c.where.split()[-1], 0) for c in colours)
+    lean = sum(c.share * of_hex(c.hex).mean() / 255 * {"left": -1, "right": 1}.get(c.where.split()[-1], 0) for c in colours)
     side = asked.side or ("right" if lean > SURE else "left")
     dx, dy = FALLS[side]
     level = 0.95 + 0.05 * min(1.0, place.mean() / 140)      # a dark place dims its people a little
     tint = np.clip(level * (1 + TAKES * (place / max(1.0, place.mean()) - 1)), *MOST)
     dark = 0.6 * PLUM + 0.4 * place * 0.3
-    return {"dx": dx, "dy": dy, "colour": "#" + "".join(f"{round(v):02x}" for v in dark), "k": round(SHADE * asked.strength, 3), "tint": [round(float(v), 3) for v in tint]}
+    return {"dx": dx, "dy": dy, "colour": to_hex(dark), "k": round(SHADE * asked.strength, 3), "tint": [round(float(v), 3) for v in tint]}
 
 
 def of_shot(job_dir: Path, shot: str) -> dict | None:

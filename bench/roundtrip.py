@@ -26,8 +26,9 @@ def main() -> None:
 
     from clip2d.ffmpeg import read_frames
     from clip2d.jsonio import atomic_write_json
+    from clip2d.probe import probe
     from clip2d.render import build_scene, render_shot
-    from clip2d.retarget import head_centre, retarget_shot
+    from clip2d.retarget import drawn_head, flexed, retarget_shot
     from clip2d.schemas import Cast, ShotSheet
     from clip2d.tracklets import build_track
     from clip2d.machine import use_tools
@@ -46,21 +47,26 @@ def main() -> None:
         cast = Cast.model_validate({"schema_version": 1, "people": [
             {"id": "P1", "character": "teo", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T1"]}, "crop": "c.jpg"}]})
         folder = d / "shots" / "S01"
-        sheet = ShotSheet.model_validate({"shot": "S01", "set_id": "x", "background": {"svg": "shots/S01/bg.svg", "description": "flat"}})
+        sheet = ShotSheet.model_validate({"shot": "S01", "set_id": "x", "light": {"strength": 0},     # flat skin: shade would cut the blob
+                                          "background": {"svg": "shots/S01/bg.svg", "description": "flat"}})
         params = retarget_shot(track, sheet, cast, 720, 1280)
+        atomic_write_json(d / "clip.json", {"schema_version": 1, "source": "synthetic", "shots": [{"id": "S01", "start": 0, "end": N}],
+                                            "probe": {"width": 720, "height": 1280, "fps": 30, "duration": N / 30},
+                                            "work": {"path": "none", "width": 720, "height": 1280, "frames": N}})
         atomic_write_json(folder / "shot.json", sheet.model_dump())
         atomic_write_json(folder / "params.json", params.model_dump())
         (folder / "bg.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><rect width="720" height="1280" fill="#5a8fd0"/></svg>')
         out = render_shot(build_scene(d, ws, "S01"), d / "media" / "S01.mp4", N, ws)
-        sample = list(range(0, N, 5))
-        frames = read_frames(out, sample, 720, 1280)
+        sample = list(range(0, N, 3))
+        size = probe(out)
+        frames = read_frames(out, sample, size.width, size.height)
         found = []
         for i in sample:
             skin = (np.abs(frames[i].astype(int) - SKIN).max(axis=2) < 24).astype(np.uint8)
             n, labels, stats, cents = cv2.connectedComponentsWithStats(skin)
             k = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
-            found.append(cents[k])
-        expected = [head_centre(params.people[0].frames[i]) for i in sample]
+            found.append(cents[k] * 720 / size.width)      # the page is 720 wide at every output size
+        expected = [flexed(f, "teo", drawn_head(f)) for f in (params.people[0].frames[i] for i in sample)]
         off = np.array(found[0]) - np.array(expected[0])
         errors = [float(np.hypot(*(np.array(f) - np.array(e) - off))) for f, e in zip(found, expected)]
         worst = max(errors)

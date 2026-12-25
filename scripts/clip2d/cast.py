@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from clip2d import machine
+from clip2d.colours import to_lab
 from clip2d.ffmpeg import read_frames
 from clip2d.jsonio import atomic_write_json, digest, file_sha
 from clip2d.paths import ASSETS, TOON_RUNTIME
@@ -20,13 +21,7 @@ MAX_DELTA_E = 18.0
 Lab = tuple[float, float, float]
 
 
-def delta_e(a, b) -> float:
-    return math.dist(a, b)
-
-
 def _box_lab(frame: np.ndarray, face: dict, below: float, height: float) -> Lab | None:
-    import cv2
-
     h, w = frame.shape[:2]
     cx, cy = face["cx"] * w, (face["cy"] + below * face["h"]) * h
     hw, hh = 0.7 * face["w"] * w, height / 2 * face["h"] * h
@@ -34,9 +29,7 @@ def _box_lab(frame: np.ndarray, face: dict, below: float, height: float) -> Lab 
     y0, y1 = int(max(0, cy - hh)), int(min(h, cy + hh))
     if x1 - x0 < 2 or y1 - y0 < 2:
         return None
-    patch = frame[y0:y1, x0:x1].astype(np.float32) / 255.0
-    lab = cv2.cvtColor(patch, cv2.COLOR_RGB2Lab).reshape(-1, 3).mean(axis=0)
-    return tuple(round(float(v), 1) for v in lab)
+    return tuple(round(float(v), 1) for v in to_lab(frame[y0:y1, x0:x1]).mean(axis=0))
 
 
 def clothing_lab(frame: np.ndarray, face: dict) -> Lab | None:
@@ -65,7 +58,7 @@ def match_across_shots(shots: dict[str, list[tuple]], max_delta_e: float = MAX_D
         free = [j for j, p in enumerate(people)
                 if lab is not None and p["lab"] is not None
                 and not any(s == shot and a <= last and first <= b for s, _, a, b in p["members"])]
-        ranked = sorted((delta_e(lab, people[j]["lab"]), j) for j in free)
+        ranked = sorted((math.dist(lab, people[j]["lab"]), j) for j in free)
         if notes is not None and len(ranked) >= 2 and ranked[0][0] < max_delta_e and ranked[1][0] - ranked[0][0] < AMBIGUOUS_DE:
             notes.append(f"{shot} {tid}: shirt colour fits P{ranked[0][1] + 1} (ΔE {ranked[0][0]:.0f}) and "
                          f"P{ranked[1][1] + 1} (ΔE {ranked[1][0]:.0f}) almost equally: check cast.png")

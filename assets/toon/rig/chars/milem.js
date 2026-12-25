@@ -68,6 +68,6 @@
       sole: 'M-38 58C-44 62 -44 82 -36 85C10 91 70 91 112 84C122 82 122 58 114 56C70 64 0 64 -38 58Z',
       wear: [['M-22 4C-30 20 -36 40 -36 62C10 66 70 66 113 58C114 42 98 34 74 30C56 24 40 12 26 -2C18 -14 6 -12 2 2C-4 10 -14 10 -22 4Z', '#fdf8f2']], wearLines: ['M30 20C38 14 46 16 52 18', 'M38 32C46 24 56 24 64 26', 'M76 62C74 48 84 38 98 38'] }, 0.85),
     views: Object.fromEntries(Object.entries(views).map(([k, v]) => [k, { near: 'right', hemY: 552, ...v, head: head[k] }])),
-    poses: { reference: { view: 'front34', expr: 'happy', mouth: 'laugh', brow: [-0.3, 10], arms: { right: { u: -66, f: 112, wrist: 10, hand: 'relaxed' }, left: { u: 20, f: 134, wrist: -66, hand: 'offer', flip: true } }, legs: { right: { x: 212 }, left: { x: 262, bend: 1, pitch: 24, toe: -8 } }, crouch: 6 } },
+    poses: { reference: { view: 'front34', expr: 'happy', mouth: 'laugh', brow: [-0.3, 10], arms: { right: { u: -66, f: 112, wrist: 10, hand: 'relaxed' }, left: { u: 20, f: 134, wrist: -66, hand: 'offer' } }, legs: { right: { x: 212 }, left: { x: 262, bend: 1, pitch: 24, toe: -8 } }, crouch: 6 } },
   }
 })

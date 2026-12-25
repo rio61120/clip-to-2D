@@ -1,4 +1,4 @@
-# Steps 0–1 · Setup and intake
+# Setup and intake
 
 ## Setup
 

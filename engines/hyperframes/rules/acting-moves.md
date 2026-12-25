@@ -1,6 +1,6 @@
 # Acting moves: the library, pose changes, walking, props
 
-Open in **step 5** when the owner wants a person to do something the clip does not show. Never use a move on a tracked performance: the clip's acting is better than ours.
+Open when someone has to do something no clip shows. Never use a move on a tracked performance: the clip's acting is better than ours.
 
 ## Playing a move
 
@@ -28,11 +28,10 @@ Watch them in `assets/toon/characters/<id>/previews/animations.mp4`; lengths are
 - **Chains.** Two moves that touch (`end` 71, next `start` 72) join without a pause: `sit_down` then `stand_up`. Otherwise leave at least 20 frames between them.
 - **Walking.** `"walk 520"` walks until the head is above x 520 and the person stays there. The steps follow the distance, so feet never slide. At usual sizes a second covers about 150–250 px walking, three times that running, 60–100 sneaking; a longer way in the same time reads as a scurry, a shorter one as slow motion.
 - **Direction.** Moves face the way the person faces; `view` turns them.
-- **Reaction.** Let the other person answer 6–12 frames later. One primary action at a time.
 - **Cane.** Ông Cộc keeps it in the idle moves, `walk`, `sneak`, `wave`, `point` and `talk`. In the others it is gone, and `direct` says so.
 - **Hands on people.** Use `contacts`, not a move.
-- **Never** blend two drawings yourself, scale one axis, or leave someone upright in mid-air.
-- `turn_around` shows the back for a moment; use it only when the owner asks.
+- **Off the ground.** Every change of floor is a jump or a fall: never leave someone upright in mid-air.
+- **Back view.** `turn_around` shows the back for a moment; use it only when the owner asks.
 
 ## Check
 

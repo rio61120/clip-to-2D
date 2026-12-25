@@ -179,21 +179,24 @@ class MediaPipeDetector:
         return {"faces": faces, "hands": hands, "bodies": bodies}
 
 
-def frames_of(work: Path, shot: ShotRef) -> Iterator[np.ndarray]:
-    """Exactly frames shot.start..shot.end-1 of the 30 fps work copy, one after the other."""
+def frames_of(work: Path, shot: ShotRef, size: tuple[int, int] | None = None) -> Iterator[np.ndarray]:
+    """Exactly frames shot.start..shot.end-1 of the 30 fps work copy, one after the other; size: made that small."""
     import subprocess
 
-    p = probe(work)
-    w, h = p.width, p.height
-    size = w * h * 3
+    if size is None:
+        p = probe(work)
+        w, h, scale = p.width, p.height, []
+    else:
+        (w, h), scale = size, ["-vf", f"scale={size[0]}:{size[1]}:flags=area"]
+    length = w * h * 3
     seek = max(0.0, (shot.start - 0.5) / 30)  # half a frame early: the first frame at or after it is shot.start
     proc = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{seek:.6f}", "-i", str(work),
-                             "-frames:v", str(shot.end - shot.start), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                             "-frames:v", str(shot.end - shot.start), *scale, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     try:
         for _ in range(shot.end - shot.start):
-            buf = proc.stdout.read(size)
-            if len(buf) < size:
+            buf = proc.stdout.read(length)
+            if len(buf) < length:
                 break
             yield np.frombuffer(buf, np.uint8).reshape(h, w, 3)
     finally:

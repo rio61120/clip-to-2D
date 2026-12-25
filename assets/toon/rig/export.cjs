@@ -5,7 +5,7 @@ const R = require('./rig.js'), A = require('./anims.js')
 const NAMES = ['teo', 'beou', 'milem', 'batam', 'ongcoc']
 for (const id of NAMES) require(`./chars/${id}.js`)(R)
 const { f1 } = R.kit, W = R.canvas.width, GROUND = R.canvas.ground
-const HAND_LIST = R.HAND_IDS, POSES = ['neutral', 'relaxed', 'a_pose'], FACE_VIEWS = ['front34', 'front', 'side']
+const HAND_LIST = R.HAND_IDS.flatMap((h) => [h, h + '_inner']), POSES = ['neutral', 'relaxed', 'a_pose'], FACE_VIEWS = ['front34', 'front', 'side']
 const LIPSYNC = { REST: 'rest', A: 'a', E: 'e', I: 'i', O: 'o', U: 'u', 'M/B/P': 'mbp', 'F/V': 'fv', L: 'l', WIDE_SMILE: 'smile', OPEN_LAUGH: 'laugh', SCREAM: 'scream' }
 const FEET = {
   standing: {}, tiptoe: { pitch: 44, toe: -38 }, heel_contact: { pitch: -24 }, walk_contact: { pitch: -14 }, walk_passing: { lift: 34, pitch: 24 }, running: { lift: 60, pitch: 62 }, jumping: { lift: 70, pitch: 48, toe: -16 },
@@ -85,7 +85,7 @@ function exportCharacter(id, root) {
   const hands = {}, feet = {}
   for (const s of ['right', 'left']) {
     hands[s] = Object.fromEntries(HAND_LIST.map((h) => {
-      const H = R.kit.hand(h, c), g = (s === 'right' ? 1 : -1) * (H.flip ? -1 : 1) * c.hand
+      const kind = h.replace(/_inner$/, ''), other = R.kit.hand(kind, c).flip, mirrored = (h !== kind) !== other, H = R.kit.hand(kind, c, undefined, mirrored), g = (s === 'right' ? 1 : -1) * (mirrored !== other ? -1 : 1) * c.hand
       return [h, save(`hands/${s}/${h}.svg`, wrap(`<g id="hand_${s}" data-pivot="0 0" transform="scale(${f1(g * 100) / 100} ${c.hand})"><g id="hand_${s}_ink">${H.ink}</g>${H.fill}</g>`, '-140 -40 280 220'))] }))
     feet[s] = Object.fromEntries(Object.entries(FEET).map(([n, g]) => {
       const pose = { ...neutral('side'), legs: { right: {}, left: {}, [s]: g } }, body = draw(pose), a = joints(pose)['ankle_' + s]
@@ -145,7 +145,7 @@ Thư mục này được sinh ra bằng \`node assets/toon/rig/export.cjs\`. Mu�
 | \`rig/\` | nhân vật lắp sẵn cho từng góc; mỗi nhóm có \`data-parent\`, \`data-pivot\` |
 | \`body-parts/<góc>/\` | từng bộ phận một file, vẽ đủ cả phần bị che, đúng vị trí trên canvas |
 | \`expressions/\` \`eyes/\` \`mouths/\` | ${Object.keys(m.expressions).length} biểu cảm, ${Object.keys(m.eyes).length} trạng thái mắt, ${Object.keys(m.mouths).length} khẩu hình; cùng canvas và cùng neo nên thay file là khớp |
-| \`hands/\` \`feet/\` | ${Object.keys(m.hands.right).length} kiểu tay × 2 bên (cổ tay ở 0,0), ${Object.keys(m.feet.right).length} trạng thái chân × 2 bên (cổ chân ở 0,0) |
+| \`hands/\` \`feet/\` | ${Object.keys(m.hands.right).length / 2} kiểu tay × 2 mặt (mu bàn tay, và \`_inner\`: lòng bàn tay) × 2 bên (cổ tay ở 0,0), ${Object.keys(m.feet.right).length} trạng thái chân × 2 bên (cổ chân ở 0,0) |
 | \`accessories/\` | ${list(m.accessories)} |
 | \`animations/\` | ${Object.keys(m.animations).length} chuyển động, từng khung hình là một pose |
 | \`previews/\` | ảnh và video xem nhanh |

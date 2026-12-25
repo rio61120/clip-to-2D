@@ -50,20 +50,20 @@
   }
 
   // ---------- on the floor, and through the air ----------
-  const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]]
   /** The matrix of an SVG transform made of translate, scale and rotate, and a point under it. */
   function matrix(text) {
-    let m = [1, 0, 0, 1, 0, 0]
+    const { chain, T, S, R } = Toon.kit
+    let m = chain()
     for (const [, kind, args] of text.matchAll(/(\w+)\(([^)]*)\)/g)) {
       const v = args.split(/[\s,]+/).map(Number)
-      if (kind === 'translate') m = mul(m, [1, 0, 0, 1, v[0], v[1] || 0])
-      else if (kind === 'scale') m = mul(m, [v[0], 0, 0, v[1] === undefined ? v[0] : v[1], 0, 0])
-      else if (kind === 'rotate') { const a = v[0] * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), x = v[1] || 0, y = v[2] || 0; m = mul(m, [c, s, -s, c, x - c * x + s * y, y - s * x - c * y]) }
+      if (kind === 'translate') m = chain(m, T(v[0], v[1] || 0))
+      else if (kind === 'scale') m = chain(m, S(...v))
+      else if (kind === 'rotate') m = chain(m, T(v[1] || 0, v[2] || 0), R(v[0]), T(-v[1] || 0, -v[2] || 0))
       else throw new Error(`Puppet: transform "${kind}"`)
     }
     return m
   }
-  const at = (m, [x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]
+  const at = (m, p) => Toon.kit.at(m, p)
   const f1 = (v) => Math.round(v * 10) / 10
   const GROUND = '#17101f'   // darker than the shade on people: it lies on floors of any colour
   const spot = (light, x, y, rx, ry, o) => (rx > 1 ? `<ellipse cx="${f1(x + light.dx * rx * 0.12)}" cy="${f1(y)}" rx="${f1(rx)}" ry="${f1(ry)}" fill="${GROUND}" opacity="${f1(Math.min(0.7, o * light.k) * 100) / 100}"/>` : '')
@@ -91,6 +91,29 @@
     const facing = sk.views[pf.view].facing, feet = ['l', 'r'].map((q) => { const side = (q === 'l') === (facing === 1) ? 'right' : 'left', lift = (pf.bend && pf.bend.feet && pf.bend.feet[q][1]) || 0; return { x: (at(m, j['ball_' + side])[0] + at(m, j['heel_' + side])[0]) / 2, k: small / (1 + lift / 45) } })
     const mid = (feet[0].x + feet[1].x) / 2, wide = Math.abs(feet[0].x - feet[1].x) / 2
     return under(mid, (wide + 135 * s) * small, 1) + feet.map((q) => under(q.x, 92 * s * q.k, 1.3)).join('')
+  }
+
+  const SURE = 0.12, STAY = 6   // how far past the middle a wrist has to be before it turns over, and the frames it stays so: no flicker
+  /** Back or palm for every reaching hand of a shot, on the frames themselves; a hand is seen from its edge while it turns over. */
+  function turnHands(frames, character, seed) {
+    for (const s of ['l', 'r']) {
+      const arm = (i) => frames[i] && frames[i]['arm_' + s], runs = []     // [first frame, end, palm], one after the other while the arm reaches
+      frames.forEach((pf, i) => {
+        if (!arm(i)) return
+        const v = Toon.seen(character, options(pf, i / 30, 'w', seed))[s], last = runs[runs.length - 1], on = last && last[1] === i
+        const palm = on && Math.abs(v) <= SURE ? last[2] : v < 0
+        if (on && palm === last[2]) last[1]++
+        else runs.push([i, i + 1, palm])
+      })
+      for (let k = 1; k < runs.length; k++) {      // too short to be a turn: it stays as it was
+        const [a, b] = [runs[k - 1], runs[k]]
+        if (a[1] === b[0] && (a[2] === b[2] || b[1] - b[0] < STAY)) { a[1] = b[1]; runs.splice(k--, 1) }
+      }
+      runs.forEach(([a, b, palm], k) => {
+        for (let i = a; i < b; i++) arm(i).palm = palm
+        if (k && runs[k - 1][1] === a && frames[a - 1].view === frames[a].view) arm(a - 1).turning = arm(a).turning = 0.55
+      })
+    }
   }
 
   /** Middle of both hands (screen sides) in the same space as transform(); part 'grip_': the place in them for a thing they hold. */
@@ -125,5 +148,5 @@
     return `<path d="M${edge(1, 0.1, 0.92, 1).join('L')}L${edge(-1, 0.1, 0.92, 1).reverse().join('L')}Z" fill="${colour}" opacity="${f1(much * 55) / 100}"/>${line(1, 0.25, 0.85)}${line(-1, 0.4, 0.85)}`
   }
 
-  return { frameSvg, overSvg, headSvg, transform, neck, rope, matrix, shadow, propShadow, hands, held, smear }
+  return { turnHands, frameSvg, overSvg, headSvg, transform, neck, rope, matrix, shadow, propShadow, hands, held, smear }
 })

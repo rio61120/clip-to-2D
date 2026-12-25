@@ -6,7 +6,6 @@ translate(x, y) scale(s); arm targets are in that puppet's own rig units.
 from __future__ import annotations
 
 import functools
-import itertools
 import json
 import math
 from pathlib import Path
@@ -24,6 +23,7 @@ from clip2d.flex import MOST, flex
 from clip2d.jsonio import atomic_write_json
 from clip2d.result import Result
 from clip2d.schemas import Arm, Body, Limbs, Camera, CamKey, Cast, Clip, FloorSeen, Hold, Live, Move, Params, Prop, Puppet, PuppetFrame, Scenery, SetCamera, ShotSheet, Track, Tracklet, load
+from clip2d.series import calm, debounce, fill, median, spans
 from clip2d.signals import baselines, expressions, one_euro
 from clip2d.tracklets import MIN_HAND, TORSO, over_body
 from clip2d.workspace import Workspace
@@ -36,7 +36,7 @@ LEAN_DEG = 16.0             # a face-only profile turned to a neighbour leans in
 LEAN_REACH = 1.6            # ...when the heads are closer than this many mean face widths
 LEAN_YAW = 0.5
 LEAN_EASE = 15              # frames over which a lean comes and goes
-PROFILE_YAW = 0.8           # beyond this the eye line is foreshortened and roll is unreliable
+SIDE_YAW = 0.8           # beyond this the eye line is foreshortened and roll is unreliable
 PROFILE_ROLL = 8.0
 MIN_FACE = 8                # an expression shorter than this between two equal ones is a flicker
 MIN_VIEW = 10               # ...and a turn of the head
@@ -101,11 +101,6 @@ def _rot(p: tuple[float, float], about: tuple[float, float], deg: float) -> tupl
     return about[0] + dx * math.cos(a) - dy * math.sin(a), about[1] + dx * math.sin(a) + dy * math.cos(a)
 
 
-def _head_in_rig(tilt: float, body: float) -> tuple[float, float]:
-    """Where the head centre ends up in rig units after the rig's tilt and the puppet's lean (about the head)."""
-    return _rot(_rot(HEAD, NECK, tilt), HEAD, body)
-
-
 def to_canvas_xy(x: float, y: float, s: float, body: float, pt: tuple[float, float]) -> tuple[float, float]:
     px, py = _rot(pt, HEAD, body)
     return x + s * px, y + s * py
@@ -130,9 +125,6 @@ def drawn_head(f: PuppetFrame) -> tuple[float, float]:
     return on_body(f, _rot(HEAD, NECK, f.tilt))
 
 
-head_centre = drawn_head
-
-
 def flexed(f: PuppetFrame, character: str, q: tuple[float, float]) -> tuple[float, float]:
     """A canvas point of the figure where squash and stretch (flex.py) leave it: toon.js scales the figure about its feet."""
     if not f.flex:
@@ -148,13 +140,6 @@ def on_screen(params: Params, i: int, pt: tuple[float, float]) -> tuple[float, f
         return pt
     c = params.camera_path[i]
     return c.x + c.k * pt[0], c.y + c.k * pt[1]
-
-
-def _fill_nearest(v: np.ndarray) -> np.ndarray:
-    ok = np.flatnonzero(np.isfinite(v))
-    if not len(ok):
-        return v
-    return np.interp(np.arange(len(v)), ok, v[ok], left=v[ok[0]], right=v[ok[-1]])
 
 
 def _extrapolate(values: np.ndarray, seen: np.ndarray, present: np.ndarray, fit: int = 10, reach: int = 30) -> np.ndarray:
@@ -179,7 +164,7 @@ def _camera_path(anchor: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """The anchor stands still, so their apparent zoom and drift is the camera. World = canvas at the frame where the
     anchor looks smallest (widest view), so the camera mostly zooms in; where it pans past that view the set is drawn
     wider (see world_view)."""
-    s, hx, hy = (_fill_nearest(np.where(anchor["present"], anchor[k], np.nan)) for k in ("s", "hx", "hy"))
+    s, hx, hy = (fill(np.where(anchor["present"], anchor[k], np.nan)) for k in ("s", "hx", "hy"))
     s = np.exp(posing.gauss(np.log(s), CAM_SIGMA))
     hx, hy = posing.gauss(hx, CAM_SIGMA), posing.gauss(hy, CAM_SIGMA)
     ref = int(np.argmin(s))
@@ -211,12 +196,12 @@ def _set_camera(seen: SetCamera, cam: Camera, work_w: int, work_h: int, anchor: 
     if not ok.any():
         return far, far
     ref = int(np.flatnonzero(ok)[np.argmin(np.abs(np.flatnonzero(ok) - seen.ref))])
-    r = posing.gauss(_fill_nearest(np.where(ok, np.log(np.where(ok, anchor["s"], 1.0) / k), np.nan)), DEPTH_SIGMA)
+    r = posing.gauss(fill(np.where(ok, np.log(np.where(ok, anchor["s"], 1.0) / k), np.nan)), DEPTH_SIGMA)
     near = k * np.exp(r - r[ref])
     out = []
     for c, m, h in ((cx, mx, anchor["hx"]), (cy, my, anchor["hy"])):
         rest = posing.gauss(h[ok], CAM_SIGMA)[np.searchsorted(np.flatnonzero(ok), ref)]
-        slide = posing.gauss(_fill_nearest(np.where(ok, h - c - m - near * (rest - c), np.nan)), SLIDE_SIGMA)
+        slide = posing.gauss(fill(np.where(ok, h - c - m - near * (rest - c), np.nan)), SLIDE_SIGMA)
         out.append(c + m + slide - slide[ref] - near * c)
     return far, (near, *out)
 
@@ -250,12 +235,6 @@ def _series(t: Tracklet, key: str) -> np.ndarray:
     return np.array([np.nan if v is None else v for v in getattr(t.face, key)], float)
 
 
-def _spans(mask: np.ndarray) -> list[tuple[int, int]]:
-    """[start, end) of every run of True."""
-    edge = np.flatnonzero(np.diff(np.concatenate([[0], np.asarray(mask, int), [0]])))
-    return list(zip(edge[::2].tolist(), edge[1::2].tolist()))
-
-
 def _puppet(t: Tracklet, cam: Camera, work_w: int, work_h: int, n: int, baseline: dict | None = None) -> dict:
     """Raw per-frame values for one tracklet (before overrides, smoothing and contacts)."""
     cx, cy, w, h = (_series(t, k) for k in ("cx", "cy", "w", "h"))
@@ -263,7 +242,7 @@ def _puppet(t: Tracklet, cam: Camera, work_w: int, work_h: int, n: int, baseline
     s = w * work_w * cam.scale / RIG_FACE_W
     yaw = _series(t, "yaw")
     roll = np.nan_to_num(_series(t, "roll"))
-    roll = np.where(np.abs(np.nan_to_num(yaw)) > PROFILE_YAW, np.clip(roll, -PROFILE_ROLL, PROFILE_ROLL), roll)
+    roll = np.where(np.abs(np.nan_to_num(yaw)) > SIDE_YAW, np.clip(roll, -PROFILE_ROLL, PROFILE_ROLL), roll)
     body = np.zeros(n)
     has_sh = np.zeros(n, bool)
     if t.body is not None:
@@ -294,7 +273,7 @@ def _puppet(t: Tracklet, cam: Camera, work_w: int, work_h: int, n: int, baseline
                 wrist = t.body.wr_l[i] if side == own_left else t.body.wr_r[i]
                 if wrist:
                     hx[i], hy[i] = wrist
-            for a, b in _spans(np.isfinite(hx)):
+            for a, b in spans(np.isfinite(hx)):
                 if b - a < MIN_HAND:
                     hx[a:b] = hy[a:b] = np.nan
         else:
@@ -344,26 +323,26 @@ def _aim(pid: str, raw: dict[str, dict], character: dict[str, str], order: list[
             by_head, k = whole.beside_head(hand, np.stack([r["hx"], r["hy"]], axis=1), r["wide"])
             at = np.array([_bent(r, character[pid], i, HEAD, moved=True) if r["bend"][i] else (np.nan, np.nan) for i in range(n)])
             spot[free] = (arm_way * (1 - k[:, None]) + (at + by_head) * k[:, None])[free]
-        for a, b in _spans(seen & ~np.isfinite(arm["dx"])):   # only the pose model's wrist: on someone else it is a mix-up
+        for a, b in spans(seen & ~np.isfinite(arm["dx"])):   # only the pose model's wrist: on someone else it is a mix-up
             if any(over[a:b]):
                 spot[a:b], over[a:b] = np.nan, None
         angle = np.degrees(np.arctan2(arm["dx"], arm["dy"]))
-        for a, b in _spans(np.isfinite(spot[:, 0])):   # posed gesture by gesture: the hand is somewhere else by the next one
+        for a, b in spans(np.isfinite(spot[:, 0])):   # posed gesture by gesture: the hand is somewhere else by the next one
             spot[a:b] = posing.pose(spot[a:b], HAND_POSE, posing.SNAP * 0.7)
-        for a, b in _spans(np.isfinite(angle)):
+        for a, b in spans(np.isfinite(angle)):
             late = posing.gauss(np.degrees(np.unwrap(np.radians(angle[a:b]))), 3)
             angle[a:b] = np.concatenate([np.repeat(late[:1], min(2, b - a)), late])[:b - a]     # the hand turns after the arm
         # the spot is where the hand is; the arm is aimed with its wrist
         turn = np.radians(np.nan_to_num(angle))
         grow = live_face.grown(arm["size"], r["w"])
-        for a, b in _spans(seen):
-            grow[a:b] = posing.gauss(_fill_nearest(grow[a:b]), 4) if np.isfinite(grow[a:b]).any() else 1.0
+        for a, b in spans(seen):
+            grow[a:b] = posing.gauss(fill(grow[a:b]), 4) if np.isfinite(grow[a:b]).any() else 1.0
         palm = np.where(np.isfinite(angle), rig["palm"] * np.nan_to_num(grow, nan=1.0), 0.0)
         wrist = spot - palm[:, None] * np.stack([np.sin(turn), np.cos(turn)], axis=1)
         joint = rig["shoulder"]["l" if side == "l" else "r"]
         for i in np.flatnonzero(np.isfinite(wrist[:, 0]) & (over != None)):  # noqa: E711
             wrist[i] = _unfold(wrist[i], _bent(r, character[pid], i, joint, moved=True), OPEN * rig["reach"], -1 if side == "l" else 1)
-        for a, b in _spans(np.isfinite(wrist[:, 0])):     # one answer per gesture, so that nothing changes layer in mid-air
+        for a, b in spans(np.isfinite(wrist[:, 0])):     # one answer per gesture, so that nothing changes layer in mid-air
             below[a:b] = below[a:b].mean() > 0.5
         idx = np.flatnonzero(np.isfinite(wrist[:, 0]))
         arm["reach"] = posing.travel(np.isfinite(wrist[:, 0]))
@@ -412,11 +391,11 @@ def _stand(r: dict, character: str, k: np.ndarray, ox: np.ndarray, oy: np.ndarra
     a, b = on[0], on[-1] + 1
     seen = r["seen"] & np.isfinite(r["s"])
     world = [_hold(np.where(seen, v, np.nan), r["present"]) for v in ((r["hx"] - shot[1]) / shot[0], (r["hy"] - shot[2]) / shot[0], r["s"] / shot[0])]
-    hx, hy, s = (_fill_nearest(v)[a:b] for v in world)
+    hx, hy, s = (fill(v)[a:b] for v in world)
     lo, hi = np.percentile(s, [5, 95])
     planted = fixed_camera or hi / lo < 1.15
     s = np.full(b - a, float(np.median(s))) if hi / lo < GROWS and planted else posing.gauss(s, 12 if planted else 2)
-    roll = _fill_nearest(r["tilt"] + r["body"])[a:b]
+    roll = fill(r["tilt"] + r["body"])[a:b]
     if planted:
         unit = float(np.median(s))
         head = posing.pose(np.stack([hx / unit, hy / unit, roll], axis=1), HEAD_POSE)
@@ -453,14 +432,14 @@ def _stand_whole(r: dict, rig: dict, on: np.ndarray, k: np.ndarray, ox: np.ndarr
     span, n = slice(a, b), len(k)
     move = lambda v: (v - np.stack([shot[1], shot[2]], axis=1)) / shot[0][:, None]  # noqa: E731
     j = {q: move(v)[span] for q, v in r["joint"].items()}
-    hx, hy = (_fill_nearest((r[q] - shot[c]) / shot[0])[span] for q, c in (("hx", 1), ("hy", 2)))
-    s, w = _fill_nearest(r["s"] / shot[0])[span], _fill_nearest(r["wide"] / shot[0])[span]
+    hx, hy = (fill((r[q] - shot[c]) / shot[0])[span] for q, c in (("hx", 1), ("hy", 2)))
+    s, w = fill(r["s"] / shot[0])[span], fill(r["wide"] / shot[0])[span]
     under = r["feet_y"][span] if r["feet_y"] is not None else None
     if under is not None:          # the floor says how large they are there
         w = posing.gauss(w, 10)
     else:
         s, w = (np.full(b - a, float(np.median(v))) if np.percentile(v, 95) / np.percentile(v, 5) < 1.4 else posing.gauss(v, 10) for v in (s, w))
-    roll = posing.gauss(whole.median(_hold(np.where(r["seen"], r["roll"], np.nan), r["present"])[span]), 3)
+    roll = posing.gauss(median(_hold(np.where(r["seen"], r["roll"], np.nan), r["present"])[span]), 3)
     views = [rig["views"][v] for v in r["view"][span]]
     plumb, dx, dy = posing.gauss(np.array([v["ground"] for v in views]), 3), (r["shift"]["x"] + r["away"]["x"])[span], r["shift"]["y"][span]
     if under is None:
@@ -507,7 +486,7 @@ def _flex(p: Puppet, r: dict, whole_figure: bool) -> None:
     """Squash and stretch for the frames of one person, span by span. With the feet outside the picture the figure is close: half as much."""
     rig = rig_points(p.character)
     free = [f is not None and f.bend is not None and not (f.bend.limbs or f.still or f.hold or f.move) for f in p.frames]
-    for a, b in _spans(np.array(free)):
+    for a, b in spans(np.array(free)):
         frames = p.frames[a:b]
         y = np.array([(drawn_head(f)[1] - f.y) / f.s - rig["floor"] - r["air"][i] for i, f in enumerate(frames, a)])
         for i, (f, v) in enumerate(zip(frames, flex(y, MOST if whole_figure else MOST / 2)), a):
@@ -582,35 +561,6 @@ def _hold(values: np.ndarray, present: np.ndarray) -> np.ndarray:
     if len(first):
         out[present & ~np.isfinite(out)] = out[first[0]]
     return out
-
-
-def calm(values: list, least: int) -> list:
-    """No run shorter than `least`: the shortest one goes to its longer neighbour until all are long enough."""
-    runs = [[v, len(list(g))] for v, g in itertools.groupby(values)]
-    while len(runs) > 1:
-        k = min(range(len(runs)), key=lambda q: runs[q][1])
-        if runs[k][1] >= least:
-            break
-        near = max((q for q in (k - 1, k + 1) if 0 <= q < len(runs)), key=lambda q: runs[q][1])
-        runs[near][1] += runs.pop(k)[1]
-        runs = [[v, sum(q[1] for q in g)] for v, g in ((v, list(g)) for v, g in itertools.groupby(runs, key=lambda q: q[0]))]
-    return [v for v, m in runs for _ in range(m)]
-
-
-def debounce(faces: list, min_run: int) -> list:
-    """Absorb runs shorter than min_run that sit between two runs of the same value (A B A -> A A A), merging as it
-    goes so alternating flickers collapse instead of swapping."""
-    stack: list[list] = []
-    for v in faces:
-        if stack and stack[-1][0] == v:
-            stack[-1][1] += 1
-            continue
-        stack.append([v, 1])
-        while (len(stack) >= 3 and stack[-2][0] is not None and stack[-2][1] < min_run
-               and stack[-3][0] == stack[-1][0] is not None):
-            stack[-3][1] += stack[-2][1] + stack[-1][1]
-            del stack[-2:]
-    return [v for v, n in stack for _ in range(n)]
 
 
 def _lean(pid: str, raw: dict[str, dict], overrides: list, n: int) -> np.ndarray:
@@ -752,7 +702,7 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
                 present[on[-1] + 1:] = True
     for r in raw.values():
         for key in ("cx", "cy", "w", "h", "sy"):       # where the face was, while the detector lost it
-            r[key] = np.where(r["present"], _fill_nearest(r[key]), np.nan)
+            r[key] = np.where(r["present"], fill(r[key]), np.nan)
     for pid, r in raw.items():  # hold through gaps, then smooth positions; the camera anchor runs on instead
         for k in ("hx", "hy", "s", "tilt"):
             if pid == anchor and k != "tilt":
@@ -782,15 +732,15 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
         for o in sheet.overrides:
             if o.person == pid and o.field == "feet":
                 f, spot = np.arange(n), [float(v) for v in o.value.split()]
-                w = posing.ease(1 - np.maximum(np.maximum(o.start - f, f - o.end), 0) / (SHIFT_EASE + 1))[:, None]
+                w = posing.during(f, o.start, o.end, SHIFT_EASE + 1)[:, None]
                 r["feet"] = {side: (r["feet"][side] if r["feet"] else np.zeros((n, 2))) * (1 - w) + w * spot[q:q + 2] for q, side in ((0, "l"), (2, "r"))}
     for pid in raw:
         _aim(pid, raw, character, order, work_h / work_w)
 
     still = {pid: [o for o in sheet.overrides if o.field == "still" and o.person == pid] for pid in raw}
-    for pid, spans in still.items():
+    for pid, holds in still.items():
         stand = next((standing(o.value) for o in sheet.overrides if o.field == "stand" and o.person == pid), None)
-        for o in spans:
+        for o in holds:
             _stand_still(raw[pid], o.start, o.end, k, ox, oy, _skeletons()[character[pid]], stand)
 
     contact_w = {pid: {"l": np.zeros(n), "r": np.zeros(n)} for pid in raw}
@@ -825,7 +775,7 @@ def retarget_shot(track: Track, sheet: ShotSheet, cast: Cast, work_w: int, work_
     for o in sheet.overrides:
         if o.field in ("hand_left", "hand_right") and o.person in raw:
             f = np.arange(n)
-            w = posing.ease(1 - np.maximum(np.maximum(o.start - f, f - o.end), 0) / (HAND_EASE + 1))
+            w = posing.during(f, o.start, o.end, HAND_EASE + 1)
             placed.setdefault((o.person, o.field[5]), []).append((w, *map(float, o.value.split())))
     seen_k, seen_x, seen_y = _settled((k, ox, oy), sheet.camera.settle) if sheet.camera and sheet.camera.settle is not None else (k, ox, oy)      # what the viewer sees
     for (pid, side), spots in placed.items():
@@ -971,7 +921,7 @@ def _size(raw: dict[str, dict], character: dict[str, str], sheet: ShotSheet, nea
         for o in sheet.overrides:
             if o.person != pid or not (o.field in ("shift", "floor") or (o.field == "lean" and r["joint"])):
                 continue
-            w = posing.ease(1 - np.maximum(np.maximum(o.start - f, f - o.end), 0) / (FLOOR_EASE if o.field == "floor" else SHIFT_EASE))
+            w = posing.during(f, o.start, o.end, FLOOR_EASE if o.field == "floor" else SHIFT_EASE)
             for q, v in zip(("back",) if o.field == "lean" else ("x", "y"), map(float, o.value.split())):
                 (away if o.field == "floor" else push)[q] += w * v
         r["shift"] = push
@@ -996,7 +946,7 @@ def _size(raw: dict[str, dict], character: dict[str, str], sheet: ShotSheet, nea
     up, down, own = {}, {}, {}
     for pid, r in all_.items():
         j = {q: (v - np.stack([near[1], near[2]], axis=1)) / k[:, None] for q, v in r["joint"].items()}
-        w = _fill_nearest(r["wide"] / k)
+        w = fill(r["wide"] / k)
         if whole.on_the_floor(j, w):
             down[pid] = whole.lowest(j, w)
         else:

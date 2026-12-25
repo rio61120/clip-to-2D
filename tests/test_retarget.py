@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from clip2d.result import Result
-from clip2d.retarget import _unfold, head_centre, retarget_shot, rig_points, run
+from clip2d.retarget import _unfold, drawn_head, retarget_shot, rig_points, run
 
 ANCHORS = rig_points("teo")["anchors"]
 from clip2d.schemas import Cast, ShotSheet
@@ -28,7 +28,7 @@ def test_head_lands_on_face_centre():
     t = build_track("S01", frames(20, lambda i: {"faces": [face(0.3, 0.4, w=0.38)], "hands": [], "bodies": []}))
     p = retarget_shot(t, sheet(), cast_for("teo"), 720, 1280)
     f = p.people[0].frames[10]
-    hx, hy = head_centre(f)
+    hx, hy = drawn_head(f)
     assert abs(hx - 216) <= 2 and abs(hy - 512) <= 2
     assert f.s == pytest.approx(0.38 * 720 / 280, abs=0.01)
 
@@ -38,7 +38,7 @@ def test_landscape_source_fits_faces_or_extends():
     p = retarget_shot(t, sheet(), cast_for("teo", "beou"), 1280, 720)
     assert p.bg_extend is True
     for person in p.people:
-        hx, _ = head_centre(person.frames[10])
+        hx, _ = drawn_head(person.frames[10])
         assert 43 <= hx <= 634
 
 
@@ -102,7 +102,7 @@ def test_extend_override_holds_first_pose_back_to_shot_start():
     assert plain.frames[10] is None
     over = {"person": "P1", "start": 0, "end": 20, "field": "extend", "value": "start", "reason": "face too close to detect"}
     held = retarget_shot(t, sheet(overrides=[over]), cast_for("teo"), 720, 1280).people[0]
-    assert held.frames[0] is not None and head_centre(held.frames[0]) == head_centre(held.frames[21])
+    assert held.frames[0] is not None and drawn_head(held.frames[0]) == drawn_head(held.frames[21])
 
 
 def test_head_stays_on_face_with_lean_and_tilt():
@@ -185,15 +185,15 @@ def test_anchor_stays_still_while_camera_zooms_out():
     path = p.camera_path
     assert path is not None and len(path) == 120 and min(k.k for k in path) >= 1.0 - 1e-6
     assert path[0].k > 1.3 and path[-1].k == pytest.approx(1.0, abs=0.02)   # widest view is the world
-    heads = [head_centre(f) for f in p.people[0].frames[10:]]
+    heads = [drawn_head(f) for f in p.people[0].frames[10:]]
     assert max(h[0] for h in heads) - min(h[0] for h in heads) < 3 and max(h[1] for h in heads) - min(h[1] for h in heads) < 3
     assert max(f.s for f in p.people[0].frames[10:]) - min(f.s for f in p.people[0].frames[10:]) < 0.02
     lower = []
     for i in (20, 60, 100):   # on screen everything still lands on the tracked faces, but for what puts both on one floor
-        x, y = on_screen(p, i, head_centre(p.people[0].frames[i]))
+        x, y = on_screen(p, i, drawn_head(p.people[0].frames[i]))
         assert abs(x - t.people[0].face.cx[i] * 720) <= 4, i
         lower.append((y - t.people[0].face.cy[i] * 1280) / path[i].k)
-        bx, by = on_screen(p, i, head_centre(p.people[1].frames[i]))
+        bx, by = on_screen(p, i, drawn_head(p.people[1].frames[i]))
         assert abs(bx - t.people[1].face.cx[i] * 720) <= 6, i
     assert max(lower) - min(lower) <= 4 and max(map(abs, lower)) < 60
 
@@ -231,7 +231,7 @@ def test_world_view_covers_every_frame_even_when_the_camera_pans_past_the_widest
     assert x1 > 725                                         # the set has to be drawn wider than the frame
     for c in p.camera_path:
         assert x0 <= -c.x / c.k + 0.5 and (720 - c.x) / c.k <= x1 + 0.5 and y0 <= -c.y / c.k + 0.5 and (1280 - c.y) / c.k <= y1 + 0.5
-    heads = [head_centre(f) for f in p.people[0].frames]
+    heads = [drawn_head(f) for f in p.people[0].frames]
     assert max(h[0] for h in heads) - min(h[0] for h in heads) < 3   # the anchor never moves in the world
 
 
@@ -260,20 +260,6 @@ def test_long_gap_between_tracklets_stays_empty():
         {"id": "P2", "character": "beou", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T2", "T3"]}, "crop": "c.jpg"}]})
     b = retarget_shot(t, sheet(), two, 720, 1280).people[1]
     assert b.frames[70] is None and b.frames[30] is not None and b.frames[120] is not None
-
-
-def test_a_two_frame_expression_flicker_is_absorbed():
-    from clip2d.retarget import debounce
-    faces = ["sleepy"] * 5 + ["neutral"] * 2 + ["sleepy"] * 5 + ["happy"] * 6 + [None] * 2 + ["neutral"] * 3
-    out = debounce(faces, 4)
-    assert out[5:7] == ["sleepy", "sleepy"] and out[12:18] == ["happy"] * 6
-    assert out[18:20] == [None, None] and out[20:] == ["neutral"] * 3   # gaps and runs at the edges stay
-
-
-def test_alternating_short_flickers_merge_instead_of_swapping():
-    from clip2d.retarget import debounce
-    faces = ["neutral"] * 6 + ["sleepy"] * 3 + ["neutral"] * 2 + ["sleepy"] * 2 + ["neutral"] * 6
-    assert debounce(faces, 4) == ["neutral"] * 19
 
 
 def test_camera_path_survives_contacts():
@@ -441,7 +427,7 @@ def test_a_standing_person_keeps_their_feet_while_the_head_moves():
     det = frames(120, lambda i: {"faces": [face(0.5 + 0.03 * math.sin(i / 9), 0.4, w=0.3)], "hands": [], "bodies": []})
     f = retarget_shot(build_track("S01", det), sheet(), cast_for("teo"), 720, 1280).people[0].frames
     assert len({(q.x, q.y, q.s) for q in f}) <= 2 and max(q.bend.spine for q in f) - min(q.bend.spine for q in f) > 2
-    heads = [head_centre(q)[0] for q in f]
+    heads = [drawn_head(q)[0] for q in f]
     assert max(abs(h - 720 * (0.5 + 0.03 * math.sin(i / 9))) for i, h in enumerate(heads)) < 9
 
 

@@ -108,6 +108,8 @@
   const line = (d, color, w) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${f1(w)}"/>`
 
   // ---------- hands: right hand, wrist at (0,0), fingers toward +y, thumb toward +x ----------
+  // Drawn like that the BACK of the hand is seen; mirrored it is still a right hand, and its PALM is seen. What differs between the two
+  // is in `backSide` and `palmSide` of a shape: folded fingers and the crease lie on the palm, the back has only the folds between the fingers.
   // palm: outline. m: fingers merged into the outline. o: fingers lying over the palm. l: crease lines.
   const PALM = 'M-20 -6C-25 8 -33 24 -31 42C-29 60 -14 66 2 66C18 66 30 58 31 42C32 26 25 8 20 -6Z'
   const curl = [[[-23, 44], [-24, 62], [-14, 66]], [[-8, 46], [-9, 68], [2, 70]], [[8, 46], [8, 68], [17, 66]]]
@@ -127,24 +129,39 @@
     ok: { palm: PALM, m: [[[[-19, 42], [-32, 72], [-40, 92]], 19], [[[-6, 48], [-11, 82], [-14, 106]], 20], [[[8, 48], [14, 80], [20, 102]], 20]], ring: [[[20, 40], [42, 56], [58, 42], [48, 22], [20, 14]], 18] },
     crossed: { palm: PALM, m: [[[[12, 46], [6, 82], [-6, 112]], 21], [[[-4, 46], [6, 80], [20, 112]], 21]], o: [[[[-22, 58], [-22, 36]], 18], [[[20, 14], [24, 32], [-8, 38]], 18]], pad: [13, 21, 9], top: 1 },
   }
+  const FOLDS = ['M-14 67C-16 58 -15 50 -11 43', 'M3 68C1 59 2 51 5 45'], CREASE = 'M-14 40C-4 50 10 48 18 34', plain = { o: [], pad: null }
+  for (const k of ['open_palm', 'wave', 'grab', 'stop']) HANDS[k].backSide = { l: HANDS[k].l.filter((d) => d !== CREASE) }
+  for (const k of ['point', 'hold_small', 'pinch']) HANDS[k].backSide = { ...plain, l: FOLDS }
+  for (const k of ['peace', 'crossed']) HANDS[k].backSide = { ...plain, l: FOLDS.slice(0, 1) }
+  HANDS.thumbs_up.backSide = { ...plain, l: HANDS.fist.l }
+  HANDS.fist.palmSide = { l: [], pad: [13, 21, 9], o: [[[[-22, 60], [-22, 38]], 16], [[[-7, 65], [-7, 38]], 17], [[[9, 64], [9, 38]], 17], [[[23, 58], [23, 40]], 16], [[[20, 14], [25, 30], [-8, 37]], 18]] }
   // forearm raised, thumb straight up along it (Béo Ú's own gesture)
   HANDS.thumbs_up_high = { palm: HANDS.thumbs_up.palm, m: [[[[-16, 44], [-24, 80], [-14, 112]], 24]], o: [[[[24, 24], [-14, 22]], 17], [[[26, 40], [-17, 39]], 17], [[[20, 57], [-14, 56]], 16]] }
   // flat hand carrying nothing, seen from its edge: 'what can you do'
   HANDS.offer = { palm: PALM, m: [[[[-19, 42], [-20, 70], [-16, 92]], 19], [[[-6, 48], [-5, 84], [0, 110]], 20], [[[9, 46], [10, 86], [14, 116]], 20], [[[18, 16], [42, 18], [54, 38]], 22]], l: ['M-10 62C-11 76 -9 88 -6 98', 'M6 60C5 78 6 92 9 104', 'M10 40C16 34 18 28 18 22'] }
   HANDS.thumbs_down = { ...HANDS.thumbs_up, flip: true }
-  /** Round a thing `wide` across (hand units): the palm lies behind it; the fingertips and the thumb come round its edges, on a layer in front of it. */
+  /** Round a thing `wide` across (hand units). Palm seen: it lies behind the thing; the fingertips and the thumb come round its edges, on a layer in front of it.
+   * Back seen: the whole hand is in front of the thing, the fingers go round its far edge. */
   const wrap = (wide) => {
     const h = clamp(wide, 34, 110) / 2, e = f1(h + 4)
     return { palm: `M-20 -6C-26 8 -${e} 12 -${e} 34L-${e} 92C-${f1(h)} 106 ${f1(h - 14)} 98 ${f1(h)} 62C${f1(h + 8)} 42 ${f1(h + 4)} 14 20 -6Z`,
-      front: [...[92, 74, 56, 38].map((y) => [[[-h - 4, y], [-h + 8, y - 1], [-h + 16, y + 1]], 19]), [[[15, 6], [h + 11, 36], [h - 9, 68]], 21, 1]], at: [0, 62] }   // the 1: the thumb grows out of the palm
+      front: [...[92, 74, 56, 38].map((y) => [[[-h - 4, y], [-h + 8, y - 1], [-h + 16, y + 1]], 19]), [[[15, 6], [h + 11, 36], [h - 9, 68]], 21, 1]], at: [0, 62],   // the 1: the thumb grows out of the palm
+      backSide: { covers: true, front: [], l: [47, 65, 83].map((y) => `M${-e} ${y}C${f1(-h * 0.6)} ${y - 3} ${f1(-h * 0.3)} ${y - 2} ${f1(-h * 0.05)} ${y + 2}`).concat(`M${f1(h * 0.95)} 58C${f1(h * 0.6)} 56 ${f1(h * 0.45)} 44 ${f1(h * 0.5)} 32`) } }
   }
   HANDS.wrap = wrap(60)
   const HAND_IDS = ['relaxed', 'open_palm', 'fist', 'point', 'thumbs_up', 'thumbs_down', 'peace', 'wave', 'grab', 'hold_small', 'hold_large', 'pinch', 'stop', 'ok', 'crossed', 'thumbs_up_high', 'offer', 'wrap']
 
-  /** ink = silhouette pass, fill = colour pass; both in wrist space of a RIGHT hand. */
-  function hand(kind, c, wide) {
-    const h = kind === 'wrap' && wide ? wrap(wide) : HANDS[kind]
-    if (!h) throw new Error(`ToonRig: unknown hand "${kind}"`)
+  /** Which side of a hand is seen when it points `way` (degrees against the picture: 0 down, + toward screen-right): people keep the thumb up, and in or
+   * forward when the hand points straight up or down. Above 0 the back, below it the palm; near 0 either will do. */
+  function backSeen(view, side, way) {
+    const s = side === 'right' ? 1 : -1, a = way * Math.PI / 180, inward = view === 'side' ? s : view.startsWith('back') ? -1 : 1
+    return s * Math.sin(a) + 0.6 * inward * Math.cos(a)
+  }
+  /** ink = silhouette pass, fill = colour pass; both in wrist space of a RIGHT hand. mirrored: it will be drawn mirrored, so the palm is seen. */
+  function hand(kind, c, wide, mirrored = false) {
+    const shape = kind === 'wrap' && wide ? wrap(wide) : HANDS[kind]
+    if (!shape) throw new Error(`ToonRig: unknown hand "${kind}"`)
+    const h = { ...shape, ...(mirrored !== !!shape.flip ? shape.palmSide : shape.backSide) }
     const k = c.hand, ink = c.ink / k, thin = c.line / k, fw = c.finger || 1, skin = c.colors.skin, INK = c.colors.ink
     const tubes = [...(h.m || []), ...(h.o || []), ...(h.ring ? [h.ring] : [])]
     // the heel of the hand takes the width of this character's wrist
@@ -162,7 +179,8 @@
     if (h.ring) fill += line(through(h.ring[0]), skin, h.ring[1] * fw)
     fill += (h.l || []).map((d) => line(d, INK, thin)).join('')
     fill += (h.o || []).map(over).join('')
-    const front = (h.front || []).map(([p, w, grown]) => line(through(grown ? off(p) : p), INK, w * fw + 2 * thin) + line(through(p), skin, w * fw)).join('')
+    const wristX = f1(20 * ws), heel = `M-${wristX} ${f1(-8 - ink)}H${wristX}V2H-${wristX}Z`     // no line between the forearm and a hand drawn again over it
+    const front = h.covers ? inkSvg + fill + path(heel, skin) : (h.front || []).map(([p, w, grown]) => line(through(grown ? off(p) : p), INK, w * fw + 2 * thin) + line(through(p), skin, w * fw)).join('')
     return { ink: inkSvg, fill, flip: !!h.flip, front }
   }
 
@@ -399,7 +417,8 @@
         u = s.u; f = s.f; k = s.k; kf = s.kf
         if (a.handAngle !== undefined) wrist = wristFor(a.handAngle - u - f) * (a.turn === undefined ? 1 : a.turn)   // hand keeps this angle relative to the chest, as far as a wrist bends
       }
-      let kind = a.hand, turned = a.flip
+      const seen = backSeen(p.view, side, u + f + wrist - (p.spine || 0)) - (a.hand === 'offer' ? 0.4 : 0)   // a hand that offers opens its palm sooner
+      let kind = a.hand, turned = a.flip === undefined ? seen < 0 : a.flip
       if (a.thumb !== undefined) {   // a thumb that has to point that way: of the drawings that can, the one that bends the wrist least
         const sgn = side === 'right' ? 1 : -1, bent = (h) => Math.abs(wrap180(h - u - f))
         const ways = [['thumbs_up', false, a.thumb - 90 * sgn], ['thumbs_up', true, a.thumb + 90 * sgn], ['thumbs_up_high', false, a.thumb]].sort((x, y) => bent(x[2]) - bent(y[2]))
@@ -407,7 +426,7 @@
       }
       const up = chain(M, R(-u)), fo = chain(up, T(0, L.upper * k), R(-f)), ha = chain(fo, T(0, L.fore * kf), R(-wrist))
       bones['upper_arm_' + side] = up; bones['forearm_' + side] = fo; bones['hand_' + side] = ha
-      info['arm_' + side] = { k, kf, u, f, wrist, hand: kind, flip: turned, grow: a.grow || 1, wide: a.wide }
+      info['arm_' + side] = { k, kf, u, f, wrist, hand: kind, flip: turned, seen, turning: a.turning || 1, grow: a.grow || 1, wide: a.wide }
     }
     for (const side of ['right', 'left']) {
       const g = { ...((p.legs || {})[side]) }, hip = j['hip_' + side], rest = v.feet[side]
@@ -463,8 +482,8 @@
     const L = c.limb, skin = c.colors.skin, INK = c.colors.ink, k = info.k, out = {}, bare = c.sleeve.bare
     const [a, b, w0] = L.armW, w = w0 * (1 + 0.6 * (info.grow - 1)), up = tube(f1(L.upper * k), bare ? a : min(a, c.sleeve.r - c.ink - 4), b, L.armMid && L.armMid[0]), fo = tube(f1(L.fore * info.kf), b, w, L.armMid && L.armMid[1])
     const sw = `stroke="${INK}" stroke-width="${f1(2 * c.ink)}"`
-    const h = hand(info.hand, c, info.wide), sgn = (side === 'right' ? 1 : -1) * (info.flip ? -1 : 1) * (h.flip ? -1 : 1)
-    const hm = chain(B['hand_' + side], S(sgn * c.hand * info.grow, c.hand * info.grow))
+    const h = hand(info.hand, c, info.wide, !!info.flip), sgn = (side === 'right' ? 1 : -1) * (info.flip ? -1 : 1) * (h.flip ? -1 : 1)
+    const hm = chain(B['hand_' + side], S(sgn * c.hand * info.grow * info.turning, c.hand * info.grow))
     // a long sleeve goes on down the forearm: a second cuff, joined at the elbow by a full circle
     const lowQ = c.sleeveLow && { ...c.sleeveLow, hw: c.sleeveLow.hw + w - w0, len: c.sleeveLow.len * info.kf }, low = lowQ && cuff(lowQ)
     const sl = cuff(low ? { ...c.sleeve, len: L.upper * k } : bare ? { ...c.sleeve, len: L.upper * k } : c.sleeve), U = B['upper_arm_' + side], FO = B['forearm_' + side], elbow = `transform="translate(0 ${f1(L.upper * k)})"`
@@ -755,6 +774,6 @@
   const add = (c) => { CHARS[c.id] = c; return c }
   const api = { add, render, draw, solve, joints, characters: CHARS, VIEWS, HAND_IDS, MOUTH_IDS, EYE_IDS: Object.keys(EYES), EXPR_IDS: Object.keys(EXPR), EYES, EXPR,
     canvas: { width: VIEW_W, height: VIEW_H, ground: GROUND },
-    kit: { mir, mirArt, curls, hand, eye, mouth, tube, cuff, warp, through, circle, oval, path, line, chain, T, S, R, at, inv, f1, smooth, clamp, armParts, legParts, headParts, faceOf, EXPR, flatten, tf } }
+    kit: { mir, mirArt, curls, backSeen, hand, eye, mouth, tube, cuff, warp, through, circle, oval, path, line, chain, T, S, R, at, inv, f1, smooth, clamp, armParts, legParts, headParts, faceOf, EXPR, flatten, tf } }
   return api
 })

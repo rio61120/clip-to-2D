@@ -1,6 +1,6 @@
 # Moving holds: people who stay alive
 
-Open in **step 5** whenever a person gets a `still` override. A held pose is never a frozen drawing: it reads as still while the body breathes, blinks and looks around.
+Open whenever a person gets a `still` override. A held pose is never a frozen drawing: it reads as still while the body breathes, blinks and looks around.
 
 ## Choose what keeps moving
 
@@ -19,6 +19,6 @@ People without an override follow the clip and breathe about the head, so the he
 
 ## Rules
 
-1. Breath, blink and glance times come from `Life` and `acting.py`, seeded per person. Two people never blink on the same beat.
-2. When everyone is still, the set must move: give the shot `ambient`, or a slow `push` to 1.03–1.05 across the hold.
+1. Breath, blinks and glances are seeded per person: two people never blink on the same beat.
+2. When everyone holds for over 2 s, something else moves: `ambient`, or a slow [push](../../motion/shot-composition/guide.md#5-camera-moves) across the hold.
 3. `review` reports `still_ratio`. Over 0.3 is right only when the owner asked for stillness: write that into `critic.md`.

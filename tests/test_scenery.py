@@ -4,7 +4,7 @@ import pytest
 from clip2d.camera import camera_moves
 from clip2d.scenery import UNSEEN, colours, measure, solve_camera
 from clip2d.schemas import Cast, Scenery, ShotRef
-from clip2d.retarget import head_centre, on_screen, retarget_shot
+from clip2d.retarget import drawn_head, on_screen, retarget_shot
 from clip2d.tracklets import build_track
 from test_retarget import sheet
 from test_tracklets import face, frames
@@ -88,7 +88,7 @@ def test_colours_name_where_they_are():
     im = np.zeros((90, 90, 3), np.uint8)
     im[:30], im[30:] = (240, 244, 241), (58, 65, 67)
     got = colours(im, np.ones((90, 90), bool))
-    assert [q["hex"] for q in got] == ["#3A4143", "#F0F4F1"] and got[1]["where"].startswith("top")
+    assert [q["hex"] for q in got] == ["#3a4143", "#f0f4f1"] and got[1]["where"].startswith("top")
 
 
 def _seen(k, x, y):
@@ -106,7 +106,7 @@ def test_shake_belongs_to_the_camera_and_a_nod_to_the_person():
     p = retarget_shot(build_track("S01", det), sheet(camera={"anchor": "P1"}), ONE, 720, 1280, scenery=_seen([1.0] * n, shake, [0.0] * n))
     f = p.people[0].frames
     assert len({(q.x, q.y, q.s) for q in f}) <= 2, "feet stay on the floor"
-    heads = np.array([head_centre(q)[0] for q in f])
+    heads = np.array([drawn_head(q)[0] for q in f])
     assert np.ptp(heads) > 25 and np.abs(np.diff([c.x for c in p.set_path])).max() < 1.5
     assert np.abs(heads - np.mean(heads) - nod)[10:-10].mean() < 9
 
@@ -121,7 +121,7 @@ def test_people_shrink_faster_than_the_wall_when_the_camera_steps_back():
     assert p.set_path[0].k == pytest.approx(1.3, abs=0.05) and p.camera_path[0].k == pytest.approx(2.0, abs=0.12)
     f = p.people[0].frames
     assert f[0].s == pytest.approx(f[-1].s, rel=0.05), "the person did not grow, the camera was close"
-    assert abs(on_screen(p, 0, head_centre(f[0]))[0] - 360) < 12
+    assert abs(on_screen(p, 0, drawn_head(f[0]))[0] - 360) < 12
     alone = retarget_shot(build_track("S01", det), sheet(camera={"anchor": "P1", "background": False}), ONE, 720, 1280, scenery=seen)
     assert alone.set_path is None and alone.camera_path is not None
     nobody = retarget_shot(build_track("S01", det), sheet(camera={"background": True}), ONE, 720, 1280, scenery=seen)

@@ -78,6 +78,6 @@
     expr: { neutral: { eyes: { up: 0.4, ua: 7 }, brow: [-0.14, 6], mouth: 'flat' }, bored: { ...kit.EXPR.bored, eyes: { up: 0.62, look: [0.2, 0.4] } }, happy: { ...kit.EXPR.happy, eyes: { up: 0.2 }, brow: [0.1, -4] } },
     carry: { moves: ['stand_idle', 'breathing', 'blinking', 'look_around', 'talk', 'wave', 'point', 'walk', 'sneak'], prop: PROP, x: 128, at: { front: 96, side: 262 }, y: 552, steps: ['walk', 'sneak'] },
     views: Object.fromEntries(Object.entries(views).map(([k, v]) => [k, { near: 'right', hemY: 638, ...v, head: head[k] }])),
-    poses: { reference: { view: 'front34', expr: 'angry', mouth: 'a', eyes: { up: 0.4, ua: 7 }, brow: [0.1, -16], arms: { right: { to: [128, 552], bend: -1, handAngle: 30, hand: 'fist' }, left: { u: 6, f: 126, wrist: -36, hand: 'offer', flip: true } }, props: { right: PROP }, legs: { left: { x: 218, bend: 1 } }, crouch: 6 } },
+    poses: { reference: { view: 'front34', expr: 'angry', mouth: 'a', eyes: { up: 0.4, ua: 7 }, brow: [0.1, -16], arms: { right: { to: [128, 552], bend: -1, handAngle: 30, hand: 'fist' }, left: { u: 6, f: 126, wrist: -36, hand: 'offer' } }, props: { right: PROP }, legs: { left: { x: 218, bend: 1 } }, crouch: 6 } },
   }
 })
