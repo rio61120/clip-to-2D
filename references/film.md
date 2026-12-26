@@ -26,18 +26,18 @@ One file says what is spoken, how it is cut and how people act. `$C2D new film.j
 
 | Character | Voice | `pitch` | `body` | `age` |
 |---|---|---|---|---|
-| Tèo | Hải Đăng | 1.24 | 1.09 | 0 |
-| Béo Ú | Adam bựa | 1.06 | 1.06 | 0 |
-| Mi Lém | Trúc Ly | 1.04 | 1.05 | 0 |
+| Tèo | Hải Đăng | 1.6 | 1.2 | 0 |
+| Béo Ú | Adam bựa | 1.4 | 1.18 | 0 |
+| Mi Lém | Trúc Ly | 1.15 | 1.15 | 0 |
 | Mẹ Tèo | Mai Anh | 1 | 1 | 0 |
-| Bà Tám | Đoan Trang | 0.82 | 0.96 | 0.6 |
-| Ông Cộc | Quốc Tuấn | 0.9 | 0.95 | 0.6 |
+| Bà Tám | Đoan Trang | 0.8 | 0.94 | 0.8 |
+| Ông Cộc | Quốc Tuấn | 0.88 | 0.93 | 0.8 |
 
-These stay the same in every film (`VOICES` in `scripts/clip2d/film.py`): the three friends sound about fifteen, the grandparents old. Only when the owner asks: `"voices": {"teo": {"name": "Xuân Vĩnh", "pitch": 1.2, "body": 1.08, "rate": 5}}`, all of it, as nothing is taken over from the table.
+These stay the same in every film (`VOICES` in `scripts/clip2d/film.py`): chosen by the owner's ear. All but Mẹ Tèo's are made up, nobody's own: a few seconds of a preset were bent once into a child's or an old person's voice (`assets/voices/`), and the engine speaks every line afresh in it. Lines are never bent themselves: that sounds fake. Only when the owner asks: `"voices": {"teo": {"name": "Xuân Vĩnh", "pitch": 1.2, "body": 1.08, "rate": 5}}`, all of it, as nothing is taken over from the table; the job makes and keeps a sample of it.
 
 - `pitch`: how high the voice is. `body`: the size of the throat, above 1 a younger one. For a younger voice raise both; `pitch` alone sounds like a tape run too fast.
-- `age`, 0 to 1: how much the voice trembles. The grandparents' 0.6 is enough: a lower `pitch` and a slower `rate` say "old" too, and nothing noisy (breath, hoarseness) is ever added.
-- `rate`: words a second (4.9: fast, as this comedy wants it; the old 4 to 4.2).
+- `age`, 0 to 1: how much the voice trembles. A lower `pitch` and a slower `rate` say "old" too; nothing noisy (breath, hoarseness) is ever added.
+- `rate`: words a second (4.9: fast, as this comedy wants it; the old 4.2).
 - Other Northern voices: men Xuân Vĩnh, Phạm Tuyên, Minh Đức, Thanh Bình, Thiện Minh; women Ngọc Huyền, Ngọc Linh, Quỳnh Anh.
 
 `$C2D voice JOB` speaks every new or changed line several times on this machine, keeps the clearest take, times the shots round it and writes `sound.flac`. It needs the voices installed ([setup](intake.md#setup)).

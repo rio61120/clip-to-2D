@@ -207,7 +207,7 @@ def install_voices(tools: Path, cafile: str | None, env: dict) -> None:
         subprocess.run([sys.executable, "-m", "venv", str(home / "venv")], check=True)
     print("Voices 1/2 Python packages (about 810 MB on disk)...", flush=True)
     subprocess.run([python, "-m", "pip", "install", "-q", "--disable-pip-version-check", "--only-binary", ":all:", "-r", str(SKILL / "voices.lock")], check=True, env=env)
-    print("Voices 2/2 speaking and listening models (920 MB)...", flush=True)
+    print("Voices 2/2 speaking and listening models (950 MB)...", flush=True)
     for item in json.loads((SKILL / "assets/voices.json").read_text(encoding="utf-8")):
         repo, revision, name = item["repo"], item["revision"], item["file"]
         if item.get("aligner"):

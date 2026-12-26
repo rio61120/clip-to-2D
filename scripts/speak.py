@@ -5,6 +5,7 @@ Every line is spoken several times; a Vietnamese recogniser listens, and the cle
 alignment, move the lips."""
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -26,6 +27,7 @@ LEAST, MOST, GOOD = 6, 14, 0.9
 PAUSE = 0.12                  # seconds: a pause inside a line is no longer than this, or the line drags
 LEVEL = 0.13                  # everybody equally loud
 HUM = (70, 500)               # Hz: how low and how high anybody's voice goes
+SAMPLE = "Ơ, sao hôm nay nhà mình đông người thế nhỉ? Để con chạy ra ngoài ngõ xem có chuyện gì, rồi con về kể cho cả nhà nghe nhé!"      # 8 s: more is not listened to
 
 
 class Listener:
@@ -121,7 +123,7 @@ def through(w: np.ndarray, chain: str) -> np.ndarray:
 
 
 def aged(w: np.ndarray, pitch: float, body: float, age: float) -> np.ndarray:
-    """The same words from somebody else's throat: `pitch` times as high, spoken through a mouth and neck `body` times as short (a
+    """For a voice's sample (`sample`), never for a line of a film. The same words from somebody else's throat: `pitch` times as high, spoken through a mouth and neck `body` times as short (a
     teenager's above 1), and with `age` (0-1) a voice that trembles slowly and is duller. Nothing random goes in, neither breath nor
     scratches: over a clean voice both are heard as a bad recording."""
     s = parselmouth.Sound(w.astype(float), RATE)
@@ -137,6 +139,26 @@ def aged(w: np.ndarray, pitch: float, body: float, age: float) -> np.ndarray:
     w = call(whole, "Get resynthesis (overlap-add)").values[0]
     w = w * (1 - age * 0.07 * (1 + np.sin(2 * np.pi * 4.6 * np.arange(len(w)) / RATE + 0.7)))
     return through(w.astype(np.float32), f"highpass=f=90,highshelf=f=3800:g={-4 * age:.1f}").astype(np.float32)
+
+
+def spoken(engine, text: str, heat: float, **who) -> np.ndarray:
+    return trim(np.asarray(engine.infer(text, temperature=heat, **who), np.float32).reshape(-1))
+
+
+def sample(engine, line: dict, out: Path) -> dict:
+    """Whose voice the engine takes. A voice with another pitch, body or age than its preset is made up: a few seconds of the preset
+    are bent once (`aged`), and the engine then speaks every line afresh in that voice. Bending the lines themselves sounds fake."""
+    how = [line["pitch"], line["body"], line["age"]]
+    if how == [1, 1, 0]:
+        return {"voice": line["voice"]}
+    if line["sample"]:
+        return {"ref_audio": line["sample"]}
+    name = "-".join(map(str, [line["voice"], *how])).encode()
+    made = out / f"sample-{hashlib.sha256(name).hexdigest()[:10]}.wav"       # kept, so that somebody sounds the same all through the film
+    if not made.is_file():
+        w = aged(spoken(engine, SAMPLE, 0.7, voice=line["voice"]), *how)
+        soundfile.write(made, w * 0.8 / np.abs(w).max(), RATE)
+    return {"ref_audio": str(made)}
 
 
 def pace(words: int, rate: float) -> float:
@@ -156,13 +178,12 @@ def main(request: Path, out: Path) -> None:
                 from vieneu import Vieneu
 
                 engine = Vieneu(mode="v3turbo", precision="fp32")
+            who = sample(engine, line, out)
             best = (-1.0, None)
             for k in range(MOST):
                 if k >= LEAST and best[0] >= GOOD:
                     break
-                raw = np.asarray(engine.infer(line["text"], voice=line["voice"], temperature=TAKES[k % len(TAKES)]), np.float32).reshape(-1)
-                w = close_up(trim(raw), PAUSE + 0.01)
-                w = aged(w, line["pitch"], line["body"], line["age"])
+                w = close_up(spoken(engine, line["text"], TAKES[k % len(TAKES)], **who), PAUSE + 0.01)
                 tempo = float(np.clip(len(w) / RATE * pace(len(words), line["rate"]) / len(words), 0.85, 1.55))
                 w = close_up(through(w, f"atempo={tempo:.3f}"), PAUSE)
                 w = w * 0.8 / max(1e-6, np.abs(w).max())

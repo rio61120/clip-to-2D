@@ -138,3 +138,9 @@ def test_an_old_voice_has_no_hiss_in_it(tmp_path):
         print(10 * np.log10(power[hz > 5000].sum() / power.sum()))"""
     got = subprocess.run([str(python), "-c", code, str(ROOT / "scripts")], check=True, capture_output=True, text=True).stdout
     assert float(got) < -40
+
+
+def test_every_made_up_voice_of_the_series_has_its_kept_sample():
+    made = {who for who, v in film.VOICES.items() if (v.pitch, v.body, v.age) != (1, 1, 0)}
+    assert {who for who, v in film.VOICES.items() if film._sample(v)} == made == {f.stem for f in (ROOT / "assets/voices").iterdir()}
+    assert film._sample(film.VOICES["teo"].model_copy(update={"rate": 4})) and film._sample(film.VOICES["teo"].model_copy(update={"pitch": 1.3})) is None

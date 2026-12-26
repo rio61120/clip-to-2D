@@ -27,10 +27,10 @@ from clip2d.workspace import FILM, Workspace
 FPS = 30
 CANVAS = (720, 1280)
 LINES = "voice/lines.json"
-# whose voice is whose, all through the series; a film can say otherwise in `voices`
-VOICES = {"teo": Voice(name="Hải Đăng", pitch=1.24, body=1.09, rate=5), "beou": Voice(name="Adam bựa", pitch=1.06, body=1.06), "milem": Voice(name="Trúc Ly", pitch=1.04, body=1.05, rate=5),      # about fifteen
+# whose voice is whose, all through the series; a film can say otherwise in `voices`. All but Mẹ Tèo's are made up (speak.py `sample`): assets/voices/<id>.flac
+VOICES = {"teo": Voice(name="Hải Đăng", pitch=1.6, body=1.2), "beou": Voice(name="Adam bựa", pitch=1.4, body=1.18), "milem": Voice(name="Trúc Ly", pitch=1.15, body=1.15),
           "metro": Voice(name="Mai Anh"),
-          "batam": Voice(name="Đoan Trang", pitch=0.82, body=0.96, age=0.6, rate=4.2), "ongcoc": Voice(name="Quốc Tuấn", pitch=0.9, body=0.95, age=0.6, rate=4)}      # sixty and sixty-five
+          "batam": Voice(name="Đoan Trang", pitch=0.8, body=0.94, age=0.8, rate=4.2), "ongcoc": Voice(name="Quốc Tuấn", pitch=0.88, body=0.93, age=0.8, rate=4.2)}
 CLEAR = 0.7          # share of a line's letters the recogniser has to get
 LEVEL = -15          # LUFS of the voices: right for phones
 AIR = 0.008          # the quiet of a place: total silence between two lines sounds like a fault
@@ -186,17 +186,24 @@ def cast_of(film: Film) -> Cast:
                                tracklets={s.id: [f"T{k}"] for s in film.shots if any(a.who == c for a in s.people)}) for k, c in enumerate(who, 1)])
 
 
+def _sample(v: Voice) -> str | None:
+    """The kept sample of a made-up voice of the series; None: speak.py makes one."""
+    who = next((c for c, own in VOICES.items() if (own.name, own.pitch, own.body, own.age) == (v.name, v.pitch, v.body, v.age)), None)
+    kept = SKILL / "assets/voices" / f"{who}.flac"
+    return str(kept) if kept.is_file() else None
+
+
 def _speak(job_dir: Path, ws: Workspace, film: Film, todo: list, r: Result) -> dict:
     home = ws.tools / "voices"
     python = machine.venv_python(home)
     if not python.is_file() or not (home / ".ready").is_file():
-        r.blocked("the voices are not installed: run install again with --voices (macOS, Linux: bash install.sh --voices; about 1.4 GB)")
+        r.blocked("the voices are not installed: run install again with --voices (macOS, Linux: bash install.sh --voices; about 1.7 GB)")
         return {}
     request = job_dir / "voice" / "request.json"
     lines = []
     for l in todo:
         v = film.voices.get(l.who) or VOICES[l.who]
-        lines.append({"id": l.id, "text": l.text, "words": words(l.text), **v.model_dump(exclude={"name"}), "voice": v.name, "wav": str(job_dir / l.wav) if l.wav else None})
+        lines.append({"id": l.id, "text": l.text, "words": words(l.text), **v.model_dump(exclude={"name"}), "voice": v.name, "sample": _sample(v), "wav": str(job_dir / l.wav) if l.wav else None})
     atomic_write_json(request, {"aligner": str(home / "aligner"), "lines": lines})
     got = subprocess.run([str(python), str(SKILL / "scripts" / "speak.py"), str(request), str(job_dir / "voice")], capture_output=True, text=True, encoding="utf-8",
                          errors="replace", env=machine.clean_env(ws.tools, HF_HOME=str(home / "hf"), HF_HUB_OFFLINE="1", PYTHONUTF8="1"))
