@@ -30,7 +30,7 @@ LINES = "voice/lines.json"
 # whose voice is whose, all through the series; a film can say otherwise in `voices`
 VOICES = {"teo": Voice(name="Hải Đăng", pitch=1.24, body=1.09, rate=5), "beou": Voice(name="Adam bựa", pitch=1.06, body=1.06), "milem": Voice(name="Trúc Ly", pitch=1.04, body=1.05, rate=5),      # about fifteen
           "metro": Voice(name="Mai Anh"),
-          "batam": Voice(name="Đoan Trang", pitch=0.78, body=0.96, age=0.8, rate=4.2), "ongcoc": Voice(name="Quốc Tuấn", pitch=0.9, body=0.95, age=0.9, rate=4)}      # about seventy-five
+          "batam": Voice(name="Đoan Trang", pitch=0.82, body=0.96, age=0.6, rate=4.2), "ongcoc": Voice(name="Quốc Tuấn", pitch=0.9, body=0.95, age=0.6, rate=4)}      # sixty and sixty-five
 CLEAR = 0.7          # share of a line's letters the recogniser has to get
 LEVEL = -15          # LUFS of the voices: right for phones
 AIR = 0.008          # the quiet of a place: total silence between two lines sounds like a fault

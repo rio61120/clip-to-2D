@@ -1,5 +1,6 @@
 """film.json: what is wrong with it, when everything happens, and what voids the owner's yes."""
 import subprocess
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -7,10 +8,13 @@ import pytest
 from clip2d import film
 from clip2d.cli import main
 from clip2d.jsonio import atomic_write_json, read_json
+from clip2d.machine import venv_python
 from clip2d.result import Result
 from clip2d.schemas import Speech
 from clip2d.workspace import approval_state
 from scripts_media import LINES, SHOTS, job, said, script, speak
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def times(story):
@@ -118,3 +122,19 @@ def test_a_recording_outside_the_job_is_refused(tmp_path, monkeypatch):
     r = Result("voice")
     film.voice(d, ws, r)
     assert r.code == 30 and "inside the job" in r.messages[0]["msg"]
+
+
+def test_an_old_voice_has_no_hiss_in_it(tmp_path):
+    python = venv_python(ROOT / "workspace/clip2d/tools/voices")
+    if not python.is_file():
+        pytest.skip("the voices are not installed")
+    code = """if True:
+        import sys; sys.path.insert(0, sys.argv[1])
+        import numpy as np, speak
+        t = np.arange(speak.RATE) / speak.RATE
+        vowel = sum(np.sin(2 * np.pi * 200 * k * t) / k for k in range(1, 16)).astype(np.float32) * 0.2      # nothing above 3 kHz
+        w = speak.aged(vowel, 0.82, 0.96, 1.0)[4800:-4800]
+        power, hz = np.abs(np.fft.rfft(w * np.hanning(len(w)))) ** 2, np.fft.rfftfreq(len(w), 1 / speak.RATE)
+        print(10 * np.log10(power[hz > 5000].sum() / power.sum()))"""
+    got = subprocess.run([str(python), "-c", code, str(ROOT / "scripts")], check=True, capture_output=True, text=True).stdout
+    assert float(got) < -40

@@ -122,27 +122,21 @@ def through(w: np.ndarray, chain: str) -> np.ndarray:
 
 def aged(w: np.ndarray, pitch: float, body: float, age: float) -> np.ndarray:
     """The same words from somebody else's throat: `pitch` times as high, spoken through a mouth and neck `body` times as short (a
-    teenager's above 1), and with `age` (0-1) a voice that shakes, scratches and has less breath behind it."""
+    teenager's above 1), and with `age` (0-1) a voice that trembles slowly and is duller. Nothing random goes in, neither breath nor
+    scratches: over a clean voice both are heard as a bad recording."""
     s = parselmouth.Sound(w.astype(float), RATE)
     hum = s.to_pitch_ac(pitch_floor=HUM[0], pitch_ceiling=HUM[1]).selected_array["frequency"]
     if (pitch, body) != (1, 1) and (hum > 0).any():
         s = call(s, "Change gender", *HUM, body, float(np.median(hum[hum > 0])) * pitch, 1, 1)
     if not age:
         return s.values[0].astype(np.float32)
-    rng = np.random.default_rng(len(w))
     whole = call(s, "To Manipulation", 0.01, *HUM)
-    tier, now = call(whole, "Extract pitch tier"), call(s, "Get total duration")
-    at = [(call(tier, "Get time from index", k), call(tier, "Get value at index", k)) for k in range(1, call(tier, "Get number of points") + 1)]
-    call(tier, "Remove points between", 0, now)
-    for t, f in at:
-        shake = 0.034 * np.sin(2 * np.pi * 5.1 * t) + 0.016 * np.sin(2 * np.pi * 7.7 * t + 1) + 0.02 * rng.normal()
-        call(tier, "Add point", t, f * (1 + age * shake))
+    tier = call(whole, "Extract pitch tier")
+    call(tier, "Formula", f"self * (1 + {age} * (0.03 * sin(2 * pi * 4.6 * x) + 0.012 * sin(2 * pi * 2.9 * x + 1)))")
     call([whole, tier], "Replace pitch tier")
     w = call(whole, "Get resynthesis (overlap-add)").values[0]
-    t, loud = np.arange(len(w)) / RATE, _level(w)
-    breath = np.diff(rng.normal(size=len(w) + 1)) * loud
-    w = w * (1 - age * 0.16 * (1 + np.sin(2 * np.pi * 5.1 * t + 0.7)) * (0.7 + 0.3 * np.sin(2 * np.pi * 1.3 * t))) + age * 0.09 * breath
-    return through(w.astype(np.float32), f"highpass=f=130,highshelf=f=3800:g={-5 * age:.1f}").astype(np.float32)
+    w = w * (1 - age * 0.07 * (1 + np.sin(2 * np.pi * 4.6 * np.arange(len(w)) / RATE + 0.7)))
+    return through(w.astype(np.float32), f"highpass=f=90,highshelf=f=3800:g={-4 * age:.1f}").astype(np.float32)
 
 
 def pace(words: int, rate: float) -> float:

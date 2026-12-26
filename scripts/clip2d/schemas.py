@@ -472,7 +472,7 @@ class Voice(Strict):
     name: str                                                  # a preset voice of the speaking model (references/script.md)
     pitch: float = Field(default=1, ge=0.6, le=1.6)            # how high it speaks, times the preset
     body: float = Field(default=1, ge=0.85, le=1.25)           # above 1 a smaller throat: younger; below 1 a big one
-    age: float = Field(default=0, ge=0, le=1)                  # 0 clear, 1 shaky, hoarse and short of breath
+    age: float = Field(default=0, ge=0, le=1)                  # 0 steady, 1 trembling and dull
     rate: float = Field(default=4.9, ge=2.5, le=7)             # words a second
 
 
