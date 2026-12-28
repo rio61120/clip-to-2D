@@ -186,7 +186,7 @@ def create(job_dir: Path, r: Result) -> None:
 
 def _key(film: Film, line, job_dir: Path) -> str:
     v = voice_of(film, story_of(job_dir, film), line.who)
-    return digest([line.text, file_sha(job_dir / line.wav) if line.wav else v and v.model_dump()])
+    return digest([line.text, file_sha(job_dir / line.wav) if line.wav else v and v.model_dump(), *([line.feel] if line.feel != "plain" else [])])
 
 
 def out_of_step(job_dir: Path, film: Film) -> str | None:
@@ -229,7 +229,7 @@ def _speak(job_dir: Path, ws: Workspace, film: Film, todo: list, r: Result) -> d
     for l in todo:
         v = voice_of(film, story, l.who)
         own = folder / "voices" / f"{l.who}.flac" if folder and l.who in story.cast and l.who not in film.voices else None
-        lines.append({"id": l.id, "text": l.text, "words": words(l.text), **v.model_dump(exclude={"name"}), "voice": v.name, "sample": _sample(v, own), "wav": str(job_dir / l.wav) if l.wav else None})
+        lines.append({"id": l.id, "text": l.text, "words": words(l.text), "feel": l.feel, **v.model_dump(exclude={"name"}), "voice": v.name, "sample": _sample(v, own), "wav": str(job_dir / l.wav) if l.wav else None})
     atomic_write_json(request, {"aligner": str(home / "aligner"), "lines": lines})
     got = subprocess.run([str(python), str(SKILL / "scripts" / "speak.py"), str(request), str(job_dir / "voice")], capture_output=True, text=True, encoding="utf-8",
                          errors="replace", env=machine.clean_env(ws.tools, HF_HOME=str(home / "hf"), HF_HUB_OFFLINE="1", PYTHONUTF8="1"))

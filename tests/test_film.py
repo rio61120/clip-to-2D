@@ -142,3 +142,32 @@ def test_every_made_up_voice_of_the_series_has_its_kept_sample():
     made = {who for who, v in film.VOICES.items() if (v.pitch, v.body, v.age) != (1, 1, 0)}
     assert {who for who, v in film.VOICES.items() if film._sample(v)} == made == {f.stem for f in (ROOT / "assets/voices").iterdir()}
     assert film._sample(film.VOICES["man"].model_copy(update={"rate": 4})) and film._sample(film.VOICES["man"].model_copy(update={"pitch": 1.3})) is None
+
+
+def test_a_feeling_is_part_of_what_was_spoken_and_plain_lines_keep_their_takes(tmp_path):
+    from types import SimpleNamespace as NS
+    f = NS(voices={}, story=None)
+    line = lambda feel: film._key(f, NS(who="man", text="Chết rồi!", wav=None, feel=feel), tmp_path)
+    assert line("plain") == film.digest(["Chết rồi!", film.VOICES["man"].model_dump()])
+    assert len({line(k) for k in ("plain", "panic", "shout")}) == 3
+
+
+def test_the_speaker_knows_every_feeling_and_picks_the_livelier_take():
+    python = venv_python(ROOT / "workspace/clip2d/tools/voices")
+    if not python.is_file():
+        pytest.skip("the voices are not installed")
+    code = """if True:
+        import sys; sys.path.insert(0, sys.argv[1])
+        import numpy as np, speak
+        t = np.arange(speak.RATE) / speak.RATE
+        def hum(hz, swing): return (sum(np.sin(k * 2 * np.pi * np.cumsum(hz * 2 ** (swing / 12 * np.sin(6 * t))) / speak.RATE) / k for k in range(1, 9)) * 0.2).astype(np.float32)
+        level, lively = hum(200, 0.3), hum(200, 5)
+        f = speak.FEELS
+        assert speak.fits(lively, f["panic"], 200) > speak.fits(level, f["panic"], 200) and speak.fits(level, f["dry"], 200) > speak.fits(lively, f["dry"], 200)
+        rms = {k: np.sqrt(np.mean(speak.finish(level, f[k]) ** 2)) for k in f}
+        assert rms["shout"] > 1.4 * rms["plain"] > 1.9 * rms["low"], rms
+        print(*f)"""
+    got = subprocess.run([str(python), "-c", code, str(ROOT / "scripts")], check=True, capture_output=True, text=True).stdout.split()
+    from typing import get_args
+    from clip2d.schemas import Feel
+    assert got == list(get_args(Feel))

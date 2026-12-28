@@ -479,10 +479,14 @@ class Voice(Strict):
     rate: float = Field(default=4.9, ge=2.5, le=7)             # words a second
 
 
+Feel = Literal["plain", "bright", "panic", "shout", "dry", "low"]
+
+
 class Line(Strict):
     id: str = Field(pattern=LINE)
     who: Who
     text: str = Field(min_length=1)
+    feel: Feel = "plain"                                       # how it is said (speak.py FEELS)
     wav: str | None = None                                     # the owner's own recording of it, a file inside the job
 
 

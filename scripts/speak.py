@@ -1,8 +1,8 @@
 """Speaks the lines of a script and says when each letter falls. Runs in the voices' own Python (tools/voices, setup.py --films),
 started by `voice` (clip2d/film.py): speak.py request.json folder -> folder/<line>.wav and folder/spoken.json.
 
-Every line is spoken several times; a Vietnamese recogniser listens, and the clearest take is kept. Its letters, found by forced
-alignment, move the lips."""
+Every line is spoken several times. A Vietnamese recogniser listens, and of the takes that are clear enough the one that sounds most
+like the line's `feel` is kept, not the clearest: that one is the flattest. Its letters, found by forced alignment, move the lips."""
 from __future__ import annotations
 
 import hashlib
@@ -12,6 +12,7 @@ import sys
 import tempfile
 from itertools import groupby
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import onnxruntime
@@ -24,10 +25,26 @@ RATE = 48000
 FPS = 30
 TAKES = (0.6, 0.75, 0.9)      # how freely each take is spoken, in turn
 LEAST, MOST, GOOD = 6, 14, 0.9
+CLEAR, NEAR = 0.7, 0.1        # a take is clear enough when the recogniser got this share of it, or nearly as much as of the best one
 PAUSE = 0.12                  # seconds: a pause inside a line is no longer than this, or the line drags
-LEVEL = 0.13                  # everybody equally loud
+LEVEL = 0.13                  # everybody equally loud, but for what they feel
 HUM = (70, 500)               # Hz: how low and how high anybody's voice goes
 SAMPLE = "Ơ, sao hôm nay nhà mình đông người thế nhỉ? Để con chạy ra ngoài ngõ xem có chuyện gì, rồi con về kể cho cả nhà nghe nhé!"      # 8 s: more is not listened to
+UPSET = "Trời ơi, chết rồi! Chạy mau lên! Cái gì vậy hả? Mau lên, mau lên, không kịp nữa đâu!"
+
+
+class Feel(NamedTuple):
+    """The engine takes the feeling from the sample it is given, not from the words: so every feeling has a sample of its own."""
+    pitch: float = 1          # of the sample, times the voice's own
+    swing: float = 1          # how far the sample goes up and down
+    tempo: float = 1
+    loud: float = 0           # dB
+    slack: float = 1.15       # how far the engine's own tempo may be from the wanted one before it is touched
+    text: str = SAMPLE
+
+
+FEELS = {"plain": Feel(slack=1.06), "bright": Feel(1.12, 1.25, 1.03, 1), "panic": Feel(1.3, 1.4, 1.15, 2.5, text=UPSET), "shout": Feel(1.4, 1.5, 1, 4, text=UPSET),
+         "dry": Feel(0.95, 0.75, 0.88, -1.5), "low": Feel(0.97, 1.1, 0.92, -3)}
 
 
 class Listener:
@@ -161,16 +178,51 @@ def sample(engine, line: dict, out: Path) -> dict:
     return {"ref_audio": str(made)}
 
 
+def moved(w: np.ndarray) -> tuple[float, float]:
+    """(how high, how far up and down): Hz, semitones."""
+    hum = parselmouth.Sound(w.astype(float), RATE).to_pitch_ac(pitch_floor=HUM[0], pitch_ceiling=600).selected_array["frequency"]
+    hum = hum[hum > 0]
+    if len(hum) < 5:
+        return 0.0, 0.0
+    low, mid, high = np.percentile(hum, [10, 50, 90])
+    return float(mid), float(12 * np.log2(high / low))
+
+
+def felt(engine, line: dict, feel: str, out: Path) -> tuple[dict, float]:
+    """(whose voice in this feeling, how high it speaks)."""
+    how, who = FEELS[feel], sample(engine, line, out)
+    name = json.dumps([line["voice"], line["pitch"], line["body"], line["age"], line["sample"], how], ensure_ascii=False).encode()
+    made = out / f"feel-{feel}-{hashlib.sha256(name).hexdigest()[:10]}.wav"
+    if not made.is_file():
+        w = spoken(engine, how.text, 0.8, **who)
+        if (how.pitch, how.swing) != (1, 1):
+            w = call(parselmouth.Sound(w.astype(float), RATE), "Change gender", HUM[0], 600, 1, moved(w)[0] * how.pitch, how.swing, 1).values[0].astype(np.float32)
+        soundfile.write(made, w * 0.8 / np.abs(w).max(), RATE)
+    return (who if feel == "plain" else {"ref_audio": str(made)}), moved(soundfile.read(made, dtype="float32")[0])[0]
+
+
+def fits(take: np.ndarray, feel: Feel, high: float) -> float:
+    """How much a take sounds like the feeling: near its pitch, and lively, or for a dry line level."""
+    mid, swing = moved(take)
+    return (0.0 if not mid else -abs(12 * np.log2(mid / high)) / 6) + min(swing, 12) / 12 * (1 if feel.swing >= 1 else -1)
+
+
 def pace(words: int, rate: float) -> float:
     """Words a second: a very short line is spoken slower, or it is over before it is understood."""
     return rate * (0.63 if words <= 2 else 0.8 if words == 3 else 1)
+
+
+def finish(w: np.ndarray, feel: Feel) -> np.ndarray:
+    w = through(w, "acompressor=threshold=-20dB:ratio=1.6:attack=8:release=120")
+    w = w * LEVEL * 10 ** (feel.loud / 20) / np.sqrt(np.mean(w[np.abs(w) > 0.02 * np.abs(w).max()] ** 2))
+    return np.tanh(w / 0.95) * 0.95
 
 
 def main(request: Path, out: Path) -> None:
     ask = json.loads(request.read_text(encoding="utf-8"))
     listen, engine, done = Listener(Path(ask["aligner"])), None, {}
     for line in ask["lines"]:
-        words = line["words"]
+        words, feel = line["words"], FEELS[line.get("feel", "plain")]
         if line["wav"]:
             w = through_file(line["wav"])
         else:
@@ -178,26 +230,29 @@ def main(request: Path, out: Path) -> None:
                 from vieneu import Vieneu
 
                 engine = Vieneu(mode="v3turbo", precision="fp32")
-            who = sample(engine, line, out)
-            best = (-1.0, None)
+            who, high = felt(engine, line, line.get("feel", "plain"), out)
+            takes = []
             for k in range(MOST):
-                if k >= LEAST and best[0] >= GOOD:
+                if k >= LEAST and max(t[0] for t in takes) >= GOOD:
                     break
                 w = close_up(spoken(engine, line["text"], TAKES[k % len(TAKES)], **who), PAUSE + 0.01)
-                tempo = float(np.clip(len(w) / RATE * pace(len(words), line["rate"]) / len(words), 0.85, 1.55))
-                w = close_up(through(w, f"atempo={tempo:.3f}"), PAUSE)
+                off = len(w) / RATE * pace(len(words), line["rate"]) * feel.tempo / len(words)
+                tempo = float(np.clip(off / np.clip(off, 1 / feel.slack, feel.slack), 0.85, 1.55))
+                w = close_up(through(w, f"atempo={tempo:.3f}") if abs(tempo - 1) > 0.01 else w, PAUSE)
                 w = w * 0.8 / max(1e-6, np.abs(w).max())
-                score = listen(w, words)[0]
-                if score > best[0]:
-                    best = (score, w)
-            w = best[1]
+                takes.append((listen(w, words)[0], fits(w, feel, high), w))
+            best = max(t[0] for t in takes)
+            least = best if feel is FEELS["plain"] else max(min(CLEAR, best), best - NEAR)
+            takes = sorted((t for t in takes if t[0] >= least), key=lambda t: -t[1])
+            w = takes[0][2]
+            for k, t in enumerate(takes[1:ask.get("keep", 1)], 2):       # for the owner's ear
+                soundfile.write(out / f"{line['id']}~{k}.wav", finish(t[2], feel), RATE, subtype="PCM_16")
         score, heard, letters = listen(w, words)
         step = RATE // FPS
         loud = np.array([np.sqrt(np.mean(w[i:i + step] ** 2)) for i in range(0, len(w), step)])
         loud = np.clip(loud / max(1e-6, np.percentile(loud, 90)), 0, 1.15)
-        w = through(w, "acompressor=threshold=-20dB:ratio=2.5:attack=8:release=120")
-        w = w * LEVEL / np.sqrt(np.mean(w[np.abs(w) > 0.02 * np.abs(w).max()] ** 2))
-        soundfile.write(out / f"{line['id']}.wav", np.tanh(w / 0.7) * 0.7, RATE, subtype="PCM_16")
+        w = finish(w, feel)
+        soundfile.write(out / f"{line['id']}.wav", w, RATE, subtype="PCM_16")
         done[line["id"]] = {"seconds": round(len(w) / RATE, 3), "words": words, "letters": letters, "loud": [round(float(v), 3) for v in loud], "heard": heard, "score": score}
         print(f"{line['id']}: {score:.0%} {heard}", flush=True)
     (out / "spoken.json").write_text(json.dumps(done, ensure_ascii=False), encoding="utf-8")

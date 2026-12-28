@@ -1,5 +1,5 @@
 """Voices, sounds and music on the clock of timing.json -> sound.wav (40 s)."""
-import json, subprocess, wave, numpy as np
+import json, re, subprocess, numpy as np
 from pathlib import Path
 d = Path(__file__).resolve().parent; R = 48000; N = R*40; rg = np.random.default_rng(7)
 T = json.loads((d/"timing.json").read_text())["lines"]
@@ -28,11 +28,8 @@ crick = sfx("ambience/crickets"); door = sfx("house/door"); thud = sfx("house/th
 # --- voices
 for i, l in T.items():
     a = load(d/f"voice/{i}.wav")
-    if i == "m39":      # "ơiiii": the last sound is held
-        k = int((l["letters"][3][2]+.10)*R) if len(l["letters"]) > 3 else len(a)//2; a = np.concatenate([a[:k], load(d/"voice/m39.wav", f"atrim=start_sample={k*1},asetpts=PTS-STARTPTS,atempo=0.5,atempo=0.85")]); 
-    if i in ("m0", "m22"): a = load(d/f"voice/{i}.wav", "atempo=0.62")
     if i in ("n36", "n37"): a = a+.35*load(d/f"voice/{i}.wav", "highpass=f=500,lowpass=f=3000")[:len(a)]; a = np.concatenate([a, np.zeros(R//5)]); a[int(.09*R):] += .22*a[:-int(.09*R)]      # through the microphone
-    add(V, l["at"], a, {"dan": 1.05, "man": 1.0}.get(l["who"], 1.0)*(1.22 if i in ("n15", "n16", "n18", "n20", "c21", "m0", "m22", "m39") else 1))
+    add(V, l["at"], a, {"dan": 1.05, "man": 1.0}.get(l["who"], 1.0))
 # --- 1 bedroom
 add(F, 0, crick, .10, .2); add(F, .17, boom(.7), .75); add(F, .17, thud, .5); add(F, .2, vut(.45, 250, 1800), .4); add(F, .72, vut(.3, 300, 1200, False), .22)
 for t in (1.0, 1.42, 1.84): add(F, t, heart(), .55)
@@ -77,9 +74,12 @@ add(F, 39.02, horn(311, .42), .26); add(F, 39.45, horn(233, .55), .28); add(F, 3
 def tune(n, a, b, g, start=0., af=None):
     m = load(f"assets/music/{n}.ogg", af)[int(start*R):]; m = norm(m, .5); k = int((b-a)*R); m = m[:k].copy(); n_ = int(.04*R); m[:n_] *= np.linspace(0, 1, n_); m[-n_:] *= np.linspace(1, 0, n_); add(M, a, m, g)
 tune("tung-tang", 5.05, 11.0, .20); tune("cuong-quit", 16.14, 19.03, .17); tune("cuong-quit", 20.12, 21.95, .19, 4); tune("tung-tang", 26.05, 31.1, .13, 8); tune("ren-ren", 35.9, 38.0, .24)
-# music steps back under the voices
-e = np.sqrt(np.convolve(V**2, np.ones(4800)/4800, "same")); M *= 2.6; M *= 1-.5*np.clip(e/.06, 0, 1); air = noise(40, 100, 700)*.0022
-mix = V*1.55+F*.62+M+air; mix = np.tanh(mix*1.05)/1.02
-with wave.open(str(d/"mix.wav"), "wb") as w: w.setparams((1, 2, R, 0, "NONE", "")); w.writeframes((np.clip(mix, -1, 1)*32000).astype("<i2").tobytes())
-subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(d/"mix.wav"), "-af", "loudnorm=I=-15:TP=-1.5:LRA=11,aresample=48000,apad,atrim=0:40", "-ac", "2", str(d/"sound.wav")], check=True)
-print({k: round(float(np.sqrt(np.mean(v**2))), 4) for k, v in dict(V=V*1.55, F=F*.62, M=M).items()})
+# music and sounds step back under the voices
+e = np.sqrt(np.convolve(V**2, np.ones(4800)/4800, "same")); M *= 2.6; M *= 1-.5*np.clip(e/.06, 0, 1); F *= 1-.5*np.clip(e/.05, 0, 1); air = noise(40, 100, 700)*.0022
+mix = V*1.55+F*.62+M+air
+# one gain for the whole film and a limiter for the peaks: a shout stays louder than a mutter
+raw = ["-f", "f32le", "-ar", str(R), "-ac", "1", "-i", "-"]; pcm = mix.astype("<f4").tobytes()
+log = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", *raw, "-af", "ebur128=framelog=quiet", "-f", "null", "-"], input=pcm, capture_output=True, check=True).stderr.decode()
+gain = -15-float(re.findall(r"I:\s+(-?[\d.]+) LUFS", log)[-1])
+subprocess.run(["ffmpeg", "-v", "error", "-y", *raw, "-af", f"volume={gain:.2f}dB,alimiter=limit=.84:level=0:latency=1", "-ac", "2", str(d/"sound.wav")], input=pcm, check=True)
+print({k: round(float(np.sqrt(np.mean(v**2))), 4) for k, v in dict(V=V*1.55, F=F*.62, M=M).items()}, f"{gain:+.1f} dB")

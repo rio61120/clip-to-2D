@@ -50,8 +50,9 @@ These stay the same in every film (`VOICES` in `scripts/clip2d/film.py`): chosen
 - `rate`: words a second (4.9: fast, as this comedy wants it; the old 4.2).
 - Other Northern voices: men Quốc Tuấn, Xuân Vĩnh, Minh Đức, Thanh Bình, Thiện Minh; women Ngọc Huyền, Ngọc Linh, Quỳnh Anh.
 
-`$C2D voice JOB` speaks every new or changed line several times on this machine, keeps the clearest take, times the shots round it and writes `sound.flac`. It needs the voices installed ([setup](intake.md#setup)).
+`$C2D voice JOB` speaks every new or changed line several times on this machine, keeps the take that fits its `feel` best among the clear ones, times the shots round it and writes `sound.flac`. It needs the voices installed ([setup](intake.md#setup)).
 
+- `feel` of a line, or it sounds read out: `plain`, `bright` (glad, asking, teasing), `panic`, `shout`, `dry` (tired, unimpressed), `low` (secret, dread, sly). It changes pitch, liveliness, tempo and loudness. Give most lines one, and never the same to a whole scene. A scream is written short: `"Áá!"`; longer ones come out as other words.
 - `?` hard to make out: it says what a listener understood. Simpler words help most, then another voice; when you cannot listen to `voice/<line>.wav` yourself, ask the owner to.
 - The owner's own recording: put it into the job and name it in the line, `"wav": "voice/my-bt1.wav"`. The text stays what is said in it; the lips follow it. Never clone or imitate a real person's voice.
 
