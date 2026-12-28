@@ -9,7 +9,6 @@ from typing import Literal
 
 from clip2d.jsonio import atomic_write_json, digest, file_sha, read_json
 from clip2d.paths import SKILL
-from clip2d.schemas import Film, load
 
 APPROVED_FILES = ("clip.json", "cast.json")
 FILM = "film.json"      # a job with this file is a film from a script
@@ -71,6 +70,8 @@ class Workspace:
 def approval_hash(job_dir: Path) -> str:
     """What the owner said yes to: who is who and the shots of a clip; the words, the voices and the shots of a script, not its timing."""
     if (job_dir / FILM).is_file():
+        from clip2d.schemas import Film, load      # here, as setup.py needs this file before pydantic is installed
+
         film = load(Film, job_dir / FILM)
         return digest([[[line.who, line.text, line.wav] for line in film.lines], {who: v.model_dump() for who, v in film.voices.items()},
                        [[s.id, s.place, s.lines, sorted(a.who for a in [*s.people, *s.animals])] for s in film.shots]])

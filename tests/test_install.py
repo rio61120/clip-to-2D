@@ -43,6 +43,13 @@ def test_installer_and_launcher_mean_the_same_folder(tmp_path, place):
     assert "not installed yet" not in p.stderr
 
 
+def test_the_installer_starts_without_any_library():
+    """On a new machine it runs before pip has brought anything: -S hides every installed package."""
+    p = subprocess.run([sys.executable, "-S", "-c", "import setup"], cwd=ROOT / "scripts", env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"PYTHONDONTWRITEBYTECODE": "1"},
+                       capture_output=True, text=True, encoding="utf-8")
+    assert p.returncode == 0, p.stderr
+
+
 def test_the_tools_of_the_skill_come_first(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", "/broken")
     (tmp_path / "bin").mkdir()
