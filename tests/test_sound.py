@@ -223,6 +223,7 @@ def test_music_goes_on_over_a_cut_and_comes_back_in_time(tmp_path, monkeypatch):
     assert len(x) == frames * 1600 and np.abs(x).max() < 0.9
     level = lambda a, b: np.sqrt((x[a * 1600:b * 1600] ** 2).mean())
     assert level(at["S03"][0] + 8, at["S03"][1] - 2) < 0.1 * level(at["S04"][0] + 8, at["S04"][1] - 20)
+    assert level(frames - 15, frames - 8) > 5 * level(at["S03"][0] + 8, at["S03"][1] - 2)      # it fades out, and is not cut off
 
 
 def test_changing_only_the_music_mixes_again_and_keeps_the_yes(tmp_path, monkeypatch):

@@ -25,6 +25,7 @@ TRACK = "sound.flac"   # in the job folder; exported with it, so that a restored
 SAME_BEAT = 6      # frames: what stops and starts again within this is one beat
 CLOSE = 8          # frames: two sounds starting nearer than this blur into one
 TAIL = 0.25        # seconds of fade for an effect still ringing at the end
+SPARE = 4            # seconds mixed past the end and cut off last: at the end sidechaincompress drops what it still holds (FFmpeg 6.1 to 9.1)
 CEILING = 0.84     # limiter, about -1.5 dBFS
 
 
@@ -152,10 +153,13 @@ def mix(job_dir: Path, frames: int, first_input: int) -> tuple[list[str], str] |
     own, items, under, known, length = clip_sound(job_dir), cues(job_dir), beds(job_dir), library(), frames / 30
     if not own and not items and not under:
         return None
-    inputs, graph = [], []
+    inputs, graph, cut = [], [], f",atrim=duration={length:.6f}[sound]"
 
-    def add(path: Path, chain: str, name: str) -> None:
-        graph.append(f"[{first_input + inputs.count('-i')}:a:0]{_stereo(path)},{chain},apad,atrim=duration={length:.6f}[{name}]")
+    def add(path: Path, chain: str, name: str, wait: int = 0) -> None:
+        """wait: frames of silence before it. Silence is joined on, not made by adelay: FFmpeg 6.1 to 9.1 now and then lose that, or the end of the sound."""
+        source, end = f"[{first_input + inputs.count('-i')}:a:0]{_stereo(path)}", f"apad,atrim=duration={length + SPARE:g}[{name}]"
+        graph.extend([f"{source},{chain},aformat=sample_fmts=fltp[{name}_]", f"anullsrc=r=48000:cl=stereo,atrim=end_sample={wait * 1600},aformat=sample_fmts=fltp[{name}0]",
+                      f"[{name}0][{name}_]concat=n=2:v=0:a=1,{end}"] if wait else [f"{source},{chain},{end}"])
         inputs.extend(["-i", str(path)])
 
     if own:
@@ -165,18 +169,18 @@ def mix(job_dir: Path, frames: int, first_input: int) -> tuple[list[str], str] |
             seconds = (b["end"] - b["start"]) / 30
             out = min(0.8 if b["end"] == frames else 0.15, seconds / 2)
             add(b["file"], f"aloop=-1:size=2147483647,atrim=start={b['into'] / 30:.6f}:duration={seconds:.6f},asetpts=PTS-STARTPTS,{WALL if b['walled'] else ''}volume={b['gain']:g}dB,"
-                           f"afade=t=in:d=0.1,afade=t=out:st={seconds - out:.6f}:d={out:g},adelay={b['start'] * 1600}S:all=1", f"b{k}")
+                           f"afade=t=in:d=0.1,afade=t=out:st={seconds - out:.6f}:d={out:g}", f"b{k}", b["start"])
         graph.append("".join(f"[b{k}]" for k in range(len(under))) + f"amix=inputs={len(under)}:normalize=0[bed]")
         graph += ["[own]asplit[say][over]", "[bed][over]sidechaincompress=threshold=0.03:ratio=2.2:attack=30:release=450[low]",
                   f"[say][low]amix=inputs=2:normalize=0{'' if items else f',alimiter=limit={CEILING}:level=0:latency=1'}[own]"] if own else ["[bed]anull[own]"]
         own = True
     if not items:
-        graph[-1] = graph[-1].removesuffix("[own]") + "[sound]"
+        graph[-1] = graph[-1].removesuffix("[own]") + cut
         return inputs, ";".join(graph)
     for k, c in enumerate(items):
-        add(LIBRARY / known[c["sound"]]["file"], f"volume={c['gain']:g}dB,adelay={c['frame'] * 1600}S:all=1", f"s{k}")
+        add(LIBRARY / known[c["sound"]]["file"], f"volume={c['gain']:g}dB", f"s{k}", c["frame"])
     fade = min(TAIL, length / 2)
-    limit = f"alimiter=limit={CEILING}:level=0:latency=1[sound]"
+    limit = f"alimiter=limit={CEILING}:level=0:latency=1{cut}"
     graph.append("".join(f"[s{k}]" for k in range(len(items)))
                  + f"amix=inputs={len(items)}:normalize=0,afade=t=out:st={length - fade:.6f}:d={fade:g}[fx]")
     graph += ["[fx]asplit[hit][key]", "[own][key]sidechaincompress=threshold=0.03:ratio=6:attack=5:release=250[under]",

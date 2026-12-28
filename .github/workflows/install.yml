@@ -62,7 +62,7 @@ jobs:
           cd "dự án"
           install() { bash .claude/skills/clip-to-2d/install.sh --films 2>&1 | tee "$RUNNER_TEMP/log"; }
           install || true
-          libs="$(grep -o 'sudo apt install -y [a-z0-9. -]*' "$RUNNER_TEMP/log" | head -1)"
+          libs="$(grep -o 'sudo apt install -y [a-z0-9. -]*' "$RUNNER_TEMP/log" | head -1 || true)"
           if [ -n "$libs" ]; then sudo apt-get update -q > /dev/null; $libs > /dev/null; install; fi
           grep -q 'films: installed' "$RUNNER_TEMP/log"
       - name: Make a film

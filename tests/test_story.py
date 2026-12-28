@@ -1,6 +1,7 @@
 """The people, things and places of one story: outside the skill, known to every step, and back again after `restore`."""
 import json
 import shutil
+from pathlib import Path
 
 import pytest
 
@@ -74,7 +75,7 @@ def test_a_story_goes_along_with_a_film_and_comes_back(tmp_path, folder, monkeyp
     assert r.code == 0, r.messages
     p = read_json(d / "shots/S01/plan.json")
     assert p["people"][0]["wear"] == "mua" and p["people"][1]["wear"] is None and p["people"][0]["lips"]
-    assert {k: [q.rsplit("/", 1)[-1] for q in v] for k, v in p["own"].items()} == {"cast": ["cast.py"], "things": ["things.py"], "places": ["places.py"]}
+    assert {k: [Path(q).name for q in v] for k, v in p["own"].items()} == {"cast": ["cast.py"], "things": ["things.py"], "places": ["places.py"]}
     assert not weather.storms(d)
 
     (folder / "cast.py").write_text(CAST + "# another cloud\n")

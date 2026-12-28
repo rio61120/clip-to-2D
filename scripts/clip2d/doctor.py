@@ -80,7 +80,7 @@ def films(ws: Workspace, r: Result) -> None:
     elif not machine.draws(ws.tools):
         missing = machine.missing_libraries(str(machine.blender(ws.tools)))
         r.outputs["films"] = "Blender does not draw here"
-        r.warn(f"Blender does not draw here{', it lacks ' + ', '.join(missing) if missing else ': it needs a working graphics driver'}{libraries()}. Clips still work")
+        r.warn(f"Blender does not draw here{', it lacks ' + ', '.join(missing) if missing else ': it needs a working graphics driver'}. Clips still work{libraries()}")
     else:
         r.outputs["films"] = "installed"
 
