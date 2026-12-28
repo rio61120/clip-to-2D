@@ -688,7 +688,7 @@
     const props = p.props || {}
     const drawArm = (s) => {
       const a = arm[s], pr = props[s], held = pr && pr.svg ? pr.svg : pr || '', hp = at(B['hand_' + s], [0, 40 * c.hand])
-      const hm = pr && pr.upright ? tf(chain(T(hp[0], hp[1]), S(p.facing, 1))) : tf(chain(B['hand_' + s], S(s === 'right' ? 1 : -1, 1)))
+      const hm = tf(chain(B['hand_' + s], S(s === 'right' ? 1 : -1, 1)))
       const prop = held ? `<g id="${px}prop_${s}" ${hm}>${held}</g>` : ''
       return g('arm_' + s, inkG('arm_' + s, a.ink) + g('upper_arm_' + s, a.upper) + g('forearm_' + s, a.fore) + (a.over || p.propOver ? '' : prop) + g('hand_' + s, a.hand) + (!a.over && p.propOver ? prop : '') +
         g('sleeve_' + s, inkG('sleeve_' + s, a.opening + a.sleeveInk) + a.sleeve) + (a.over ? a.over + (p.propOver ? a.hand + prop : prop + a.hand) : ''))

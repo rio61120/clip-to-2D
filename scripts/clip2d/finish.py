@@ -10,6 +10,7 @@ import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
+from clip2d.film import load_film, story_dir
 from clip2d.jsonio import atomic_write_json, file_sha, read_json
 from clip2d.result import Result
 from clip2d.review import UNWATCHED
@@ -17,14 +18,16 @@ from clip2d.schemas import Clip, ShotSheet, load
 from clip2d.sound import TRACK
 from clip2d.workspace import FILM, JOB_ID, Workspace
 
+STORY = ("*.py", "*.json", "voices/*.flac")      # what of a story a finished film takes along, so that it can be opened again when the story is gone
+
 ARCHIVE = "production.zip"
-KEEP = ("final.mp4", TRACK, "job.json", FILM, "voice/*.wav", "voice/lines.json", "clip.json", "cast.json", "outfits.json", "review/report.json", "review/critic.md",
-        "shots/*/shot.json", "shots/*/set.json", "shots/*/params.json", "shots/*/track.json", "shots/*/scenery.json", "shots/*/*.svg", "shots/*/scene/*")
+KEEP = ("final.mp4", TRACK, "job.json", FILM, "voice/*.wav", "voice/lines.json", "clip.json", "cast.json", "outfits.json", "review/report.json", "review/critic.md", "review/silent.md",
+        "things.py", "story/*", "shots/*/plan.json", "shots/*/shot.json", "shots/*/set.json", "shots/*/params.json", "shots/*/track.json", "shots/*/scenery.json", "shots/*/*.svg", "shots/*/scene/*")
 # made from the clip, or rebuilt by a command
-DROP = ("source/*", "media/*", "cast/*", "cast.png", "review/compare.mp4", "review/strips/*", "shots/*/keyframes/*",
+DROP = ("source/*", "media/*", "cast/*", "cast.png", "review/compare.mp4", "review/strips/*", "review/stage/*", "shots/*/frames/*", "shots/*/keyframes/*",
         "shots/*/plate.jpg", "shots/*/scenery.key", "shots/*/detections.json", "shots/*/closer.json", "shots/*/suggestions.json")
 JUNK = {".DS_Store"}
-SUFFIXES = {".json", ".md", ".svg", ".mp4", ".html", ".js", ".signature", ".flac", ".wav", ""}
+SUFFIXES = {".json", ".py", ".md", ".svg", ".mp4", ".html", ".js", ".signature", ".flac", ".wav", ""}
 MAX_FILES, MAX_BYTES = 5000, 2 * 1024**3
 
 
@@ -40,7 +43,7 @@ def _match(rel: str, patterns: tuple[str, ...]) -> bool:
 def sort_files(job_dir: Path) -> tuple[list[str], list[str]]:
     """(files to export, files this skill does not know)."""
     drawn = set()
-    for shot in load(Clip, job_dir / "clip.json").shots:
+    for shot in [] if (job_dir / FILM).is_file() else load(Clip, job_dir / "clip.json").shots:
         sheet = load(ShotSheet, job_dir / "shots" / shot.id / "shot.json")
         for svg in [sheet.background.svg, *(p.svg for p in sheet.props)]:
             path = (job_dir / svg).resolve()
@@ -94,6 +97,11 @@ def finish(job_dir: Path, ws: Workspace, r: Result) -> None:
     if dest.exists():
         r.error(f"{dest} already exists: nothing was copied and the job stays. Rename or remove that folder first")
         return
+    if (job_dir / FILM).is_file() and (folder := story_dir(job_dir, load_film(job_dir))) and folder.is_dir():
+        shutil.rmtree(job_dir / "story", ignore_errors=True)
+        for path in (p for q in STORY for p in folder.glob(q)):
+            (job_dir / "story" / path.relative_to(folder)).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, job_dir / "story" / path.relative_to(folder))
     try:
         keep, unknown = sort_files(job_dir)
     except (OSError, ValueError) as exc:
@@ -175,8 +183,18 @@ def restore(source: str, ws: Workspace, r: Result) -> None:
         atomic_write_json(root / "job.json", {**job, "job_id": job_id, "restored_from": manifest["job_id"]})
         ws.jobs.mkdir(parents=True, exist_ok=True)
         root.rename(ws.job_dir(job_id))
+    d, brings = ws.job_dir(job_id), []
+    if (d / "story").is_dir() and (folder := story_dir(d, load_film(d))):
+        if folder.exists():      # the story may have gone on since: it stays as it is
+            shutil.rmtree(d / "story")
+        else:
+            folder.parent.mkdir(exist_ok=True)
+            (d / "story").rename(folder)
+            brings = sorted(p.name for p in folder.glob("*.py"))
     r.job_id = job_id
     r.outputs.update(job_id=job_id, job_dir=str(ws.job_dir(job_id)), restored_from=manifest["job_id"])
-    r.info("change film.json or shot.json, then go on from the step they belong to: voice, direct, retarget..." if (ws.job_dir(job_id) / FILM).is_file() else
+    if (brings := brings + (["things.py"] if (d / "things.py").is_file() else [])) and not archive.resolve().is_relative_to(ws.outputs.resolve()):
+        r.review(f"this archive brings programs of its own ({', '.join(brings)}), which `stage` would run: read them first, and go on only when all they do is draw")
+    r.info("change film.json, then go on: voice, stage, render, review, finish" if (ws.job_dir(job_id) / FILM).is_file() else
        "the clip's pictures are not in an archive (its sound is): edit shot.json, then direct, retarget, render, review, finish. "
            "To track again start a new job from the clip")

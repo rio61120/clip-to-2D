@@ -1,15 +1,15 @@
 # Motion principles
 
-Open before writing any acting (the poses of a script, a `still` or `move` override of a clip), and when a movement feels wrong. Written for flat 2D animation at 9:16, 30 fps.
+Open before writing any acting (the poses of a script, a `still` or `move` override of a clip), and when a movement feels wrong. For drawn animation at 9:16, 30 fps.
 
 ## Who decides what
 
 | Film from | Poses, their time, cuts | How people move between two poses |
 |---|---|---|
 | a clip | The clip: head motion, gestures, contacts, expressions, mouths, camera | [In flowing movement](#following-a-clip) (`posing.py`): the key poses stay at their own time and get wind-up, overshoot and settle, because movement copied frame by frame looks mechanical. It never adds a pose or moves one to another beat |
-| a script | The approved storyboard, on the words of the lines | They do not: [held poses](#held-poses) (`held.py`) |
+| a script | The approved storyboard, on the words of the lines | They do not: [held poses](#held-poses) (`stage.py`) |
 
-The numbers are in `scripts/clip2d/acting.py` and `held.py`. Change one there, not in one job.
+The numbers are in `scripts/clip2d/acting.py`, those of a script in `stage.py` and `scripts/toon3d/film.py`. Change one there, not in one job.
 
 ## For both
 
@@ -36,16 +36,21 @@ For a film from a script. You choose the poses, the skill draws the changes.
 
    | Change | Takes | For |
    |---|---|---|
-   | Eyes, brows, lids | 3 frames | A thought, a side glance |
-   | Head tilt, a hand | 4 frames, no wind-up; the hand 5% too far | The word that counts |
-   | A turn (`view`) | 4 frames, through the front with the eyes shut | Somebody new to look at |
-   | The whole body (`whole`) | 6 frames: straight in, 20% too far, back | A fright, a start. At most once in a line, best in the pause after it; most shots have none |
+   | Eyes, brows, a hand, the head | 5 frames, 5% too far, back; the hand 2 more | The word that counts, a thought, a side glance |
+   | The whole body (`do`, `legs`, a big `lean` or `twist`), a fright | 9 frames with weight: 3 the other way and pressed together, 3 shooting out long and too far, 3 to settle | A start, a decision. At most once in a line, best in the pause after it; most shots have none |
+   | A blow, a throw (`hit`), a finger that begins to point (by itself) | 8 frames, pointing 6: back, then faster and faster, more than half of the way in the last frame. There the hand stands dead still, and after a blow the body takes it up | Anger, an accusation. What is hit moves after the contact, never before |
+   | A jump (`hop`) | 14 and more: crouch, stretch, flight, landing | Joy, a scare |
+   | Somewhere else (`go`) | As long as the way: a walk 4 units in half a second, a run three times as fast, with a lean back before it and a brake at its end | Coming, leaving, fleeing. Nobody walks while they say something that counts |
+
+   **Never all at once.** Within a change the eyes go first, then the head, the trunk, the arm, and the hand stops last. The skill does this by itself, except for a hand that rests on something: it is there with the trunk.
+
+   Weight belongs to whoever moves or reacts. Somebody who bends while speaking does it without a wind-up, and so does a small lean.
 
 5. **Stillness is the wind-up of a joke.** 8–20 frames in which nobody moves, then the big reaction at once. Hold the last look 1–2.5 s.
 6. **Push the pose, not the amount of movement.** Draw the few poses that matter too strong, take back a fifth, and leave the rest quiet: exaggeration shows only beside something calm.
 7. **Back and forth** (scratching, waving, a laugh) is two drawings in turn (`shakes`), 3–4 frames each, for as long as it means something.
 
-`retarget` and `review` measure it: a body that drifts more than 2 px while its owner speaks, more than one whole action in a line, a head too near. `direct` refuses a pose that moves the body without `whole`, and names poses under 8 frames apart and stretches of 5 s without a change.
+`stage` and `review` measure it: more than one whole action in a line, a head too near, stretches of 5 s without a change; poses under 8 frames apart are refused.
 
 ### Events on a line
 
@@ -87,7 +92,7 @@ Camera moves: [composition](../shot-composition/guide.md#5-camera-moves). Moves 
 
 | Feels | Film from | Fix |
 |---|---|---|
-| Bobs along with the words | script | The pose moves the body while they speak: take out `whole`, or put it after the line |
+| Bobs along with the words | script | The pose moves the body while they speak: take `lean`, `do`, `dz` out, or put them after the line |
 | Busy, nothing lands | script | Too many poses: keep the one on the word that counts |
 | Dead | script | No listener's look, no stillness before the reaction, or the shot is longer than its idea: cut |
 | Stiff | clip | The arm or head starts without anticipation, or everything stops on the same frame |
@@ -98,4 +103,4 @@ Camera moves: [composition](../shot-composition/guide.md#5-camera-moves). Moves 
 | Feet slide | clip | A walking move without an `x`, or `stand` changed between two overrides |
 | Fights the clip | clip | A `move` laid over a gesture the clip already has: remove the move |
 
-Adapted from [Motion Design by iart.ai](https://github.com/iart-ai), [MIT license](../LICENSE), and, for held poses, [Animation Principles by Dylan Tarre](https://github.com/dylantarre/animation-principles), [MIT license](../LICENSE.animation-principles).
+Adapted from [Motion Design by iart.ai](https://github.com/iart-ai), [MIT license](../LICENSE), and, for held poses, [Animation Principles by Dylan Tarre](https://github.com/dylantarre/animation-principles), [MIT license](../LICENSE.animation-principles). Parts out of step, blows and the reading without words after [Blender procedural animation skill by Rémi Carbonne / Kailli](https://github.com/remi-kailli/blender-procedural-animation-skill), [MIT license](../LICENSE.blender-procedural-animation).

@@ -45,12 +45,12 @@
   // measured on the cast; whoever is built on one of these bodies says so: `body`
   // down the middle of the chest, neck to hem: buttons, zips and prints sit on it
   const MIDDLE = {
-    teo: { front: [[510, 506], [510, 610], [510, 718]], front34: [[516, 512], [531, 600], [536, 716]] },
+    man: { front: [[510, 506], [510, 610], [510, 718]], front34: [[516, 512], [531, 600], [536, 716]] },
     beou: { front: [[360, 384], [360, 540], [360, 706]], front34: [[420, 384], [462, 540], [438, 706]] },
     milem: { front: [[262, 392], [262, 470], [262, 552]], front34: [[296, 396], [302, 470], [300, 550]] },
     batam: { front: [[262, 448], [262, 560], [262, 690]], front34: [[346, 452], [374, 570], [352, 690]] },
-    ongcoc: { front: [[190, 390], [194, 500], [192, 636]], front34: [[164, 424], [142, 520], [146, 640]] },
-    metro: { front: [[510, 506], [510, 620], [510, 752]], front34: [[540, 512], [558, 620], [554, 752]] },
+    boman: { front: [[190, 390], [194, 500], [192, 636]], front34: [[164, 424], [142, 520], [146, 640]] },
+    meman: { front: [[510, 506], [510, 620], [510, 752]], front34: [[540, 512], [558, 620], [554, 752]] },
   }
   const along = (m, t) => { const u = 1 - t, q = [0, 1].map((i) => 2 * m[1][i] - (m[0][i] + m[2][i]) / 2); return [0, 1].map((i) => u * u * m[0][i] + 2 * u * t * q[i] + t * t * m[2][i]) }
   const middlePath = (m) => 'M' + Array.from({ length: 9 }, (_, i) => along(m, i / 8).map(f1).join(' ')).join('L')
@@ -187,8 +187,8 @@
   const stripe = (r0, r1, len, s, colour, w) => path(`M${f1(s * (r0 - 4))} -8L${f1(s * (r1 - 4))} ${f1(len)}L${f1(s * (r1 - 4 - w))} ${f1(len)}L${f1(s * (r0 - 4 - w))} -8Z`, colour)
   const outer = (side) => (side === 'right' ? -1 : 1)
   // shorts of those the owner drew in trousers; half width of trouser legs at the knee, for those drawn in shorts
-  const SHORTS = { batam: { r: 97, hw: 88, len: 74, skew: 2, bulge: 0, open: 6 }, ongcoc: { r: 42, hw: 46, len: 104, skew: 2 }, metro: { r: 70, hw: 64, len: 96, skew: 2 } }
-  const KNEE = { teo: 38, beou: 82, milem: 32, batam: 70, ongcoc: 37, metro: 50 }
+  const SHORTS = { batam: { r: 97, hw: 88, len: 74, skew: 2, bulge: 0, open: 6 }, boman: { r: 42, hw: 46, len: 104, skew: 2 }, meman: { r: 70, hw: 64, len: 96, skew: 2 } }
+  const KNEE = { man: 38, beou: 82, milem: 32, batam: 70, boman: 37, meman: 50 }
 
   function sleeves(c, o, out) {
     const top = o.top, [a, b, w] = c.limb.armW, m = c.ink * 0.9 + 2, m1 = c.ink * 0.4 + 2, trim = out.colors.trim, shirt = out.colors.shirt, S1 = seam(shirt, c.colors.ink)
@@ -294,7 +294,7 @@
   }
   function feet(c, o, out) {
     const q = o.shoes, all = Rig.characters, own = c.foot, colour = dye(q.colour || '#fcf7f1'), sole = dye(q.sole || (q.kind === 'shoes' ? mix(colour, '#000000', 0.45) : q.kind === 'sandals' ? colour : '#fcf7f1'))
-    const leg = (id) => all[id].limb.legW[2], open = own.closed ? lend(all.teo.foot, own, leg('teo'), leg(c.body || c.id)) : own, shut = own.closed ? own : lend(all.milem.foot, own, leg('milem') + 5, leg(c.body || c.id) + 3)
+    const leg = (id) => all[id].limb.legW[2], open = own.closed ? lend(all.man.foot, own, leg('man'), leg(c.body || c.id)) : own, shut = own.closed ? own : lend(all.milem.foot, own, leg('milem') + 5, leg(c.body || c.id) + 3)
     if (q.kind === 'barefoot') {
       const low = Math.max(...flatten(open.skin).map((p) => p[1])), k = open.contact[0][1] / low, down = (d) => warp(d, (x, y) => [x, y > 0 ? y * k : y])
       out.foot = { ...open, closed: false, skin: down(open.skin), sole: '', lines: (open.lines || []).map(down), wear: [], wearLines: [] }
@@ -387,7 +387,7 @@
     }
     const crown = `M${f1(x0)} ${f1(y)}C${f1(x0 - w * 0.05)} ${f1(crest - H * 0.1)} ${f1(x1 + w * 0.05)} ${f1(crest - H * 0.1)} ${f1(x1)} ${f1(y)}C${f1(x1 - w * 0.3)} ${f1(y + sag)} ${f1(x0 + w * 0.3)} ${f1(y + sag)} ${f1(x0)} ${f1(y)}Z`
     out.push(ink(crown), fill(crown))
-    if (q.kind === 'beanie') out.push(path(band, q.trim ? dye(q.trim) : deep(col)), line(`M${arc(y - t, 1, high)}`, S1, c.line))
+    if (q.kind === 'beanie' || q.kind === 'helmet') out.push(path(band, q.trim ? dye(q.trim) : deep(col)), line(`M${arc(y - t, 1, high)}`, S1, c.line))
     else {
       const peak = y - (y - crest + H * 0.1) * 0.75    // where the crown really ends
       out.push(line(`M${L(cx, peak + 3)}C${L(cx + (view === 'front' ? 0 : w * 0.05), peak + (y - peak) * 0.4)} ${L(cx + (view === 'front' ? 0 : w * 0.06), y - t)} ${L(cx + (view === 'front' ? 0 : w * 0.05), y - t * 0.6)}`, S1, c.line * 0.8))
@@ -402,7 +402,7 @@
   }
 
   // ---------- put it all on ----------
-  const FOLDS = ['teo', 'beou']   // their folds are the cloth's; what is on the others' shirts belongs to those shirts
+  const FOLDS = ['man', 'beou']   // their folds are the cloth's; what is on the others' shirts belongs to those shirts
   const worn = new WeakMap()
   function dress(c, o) {
     if (!o || !Object.keys(o).length) return c

@@ -11,6 +11,7 @@ import unicodedata
 import wave
 from dataclasses import dataclass
 from pathlib import Path
+from typing import get_args
 
 import numpy as np
 
@@ -20,17 +21,17 @@ from clip2d.jsonio import atomic_write_json, digest, file_sha, read_json
 from clip2d.outfit import HOME, closet
 from clip2d.paths import SKILL
 from clip2d.result import Result
-from clip2d.schemas import Cast, Clip, Film, FilmShot, Person, Probe, ShotRef, Speech, Voice, Work, load
+from clip2d.schemas import Cast, CastId, Clip, Film, Neighbour, Person, Probe, ShotRef, Speech, Story, Voice, Work, load
 from clip2d.sound import CEILING, SILENT, TRACK, airs, tunes
 from clip2d.workspace import FILM, Workspace
 
 FPS = 30
 CANVAS = (720, 1280)
 LINES = "voice/lines.json"
-# whose voice is whose, all through the series; a film can say otherwise in `voices`. All but Mẹ Tèo's are made up (speak.py `sample`): assets/voices/<id>.flac
-VOICES = {"teo": Voice(name="Hải Đăng", pitch=1.6, body=1.2), "beou": Voice(name="Adam bựa", pitch=1.4, body=1.18), "milem": Voice(name="Trúc Ly", pitch=1.15, body=1.15),
-          "metro": Voice(name="Mai Anh"),
-          "batam": Voice(name="Đoan Trang", pitch=0.8, body=0.94, age=0.8, rate=4.2), "ongcoc": Voice(name="Quốc Tuấn", pitch=0.88, body=0.93, age=0.8, rate=4.2)}
+# whose voice is whose, all through the series; a film can say otherwise in `voices`. All but his parents' are made up (speak.py `sample`): assets/voices/<id>.flac
+VOICES = {"man": Voice(name="Hải Đăng", pitch=1.6, body=1.2), "beou": Voice(name="Adam bựa", pitch=1.4, body=1.18), "milem": Voice(name="Trúc Ly", pitch=1.15, body=1.15),
+          "meman": Voice(name="Mai Anh"),
+          "batam": Voice(name="Đoan Trang", pitch=0.8, body=0.94, age=0.8, rate=4.2), "boman": Voice(name="Phạm Tuyên")}
 CLEAR = 0.7          # share of a line's letters the recogniser has to get
 LEVEL = -15          # LUFS of the voices: right for phones
 AIR = 0.008          # the quiet of a place: total silence between two lines sounds like a fault
@@ -43,6 +44,21 @@ def is_script(job_dir: Path) -> bool:
 
 def load_film(job_dir: Path) -> Film:
     return load(Film, job_dir / FILM)
+
+
+def story_dir(job_dir: Path, film: Film) -> Path | None:
+    """Where the people, things and places of its story are: beside the jobs, never in the skill."""
+    return job_dir.parent.parent / "stories" / film.story if film.story else None
+
+
+def story_of(job_dir: Path, film: Film) -> Story | None:
+    folder = story_dir(job_dir, film)
+    return load(Story, folder / "story.json") if folder and (folder / "story.json").is_file() else None
+
+
+def voice_of(film: Film, story: Story | None, who: str) -> Voice | None:
+    """The sheet's own choice, else the one that stays the same through the series or the story."""
+    return film.voices.get(who) or VOICES.get(who) or (story.cast[who].voice if story and who in story.cast else None)
 
 
 def words(text: str) -> list[str]:
@@ -102,9 +118,19 @@ def timeline(film: Film, speech: Speech) -> Timeline:
     return out
 
 
-def problems(film: Film) -> list[str]:
+def problems(film: Film, story: Story | None = None) -> list[str]:
     """What is wrong with film.json before anything is spoken."""
     out, known, seen = [], {l.id: l for l in film.lines}, {}
+    ours, guests = {*get_args(CastId), *get_args(Neighbour)}, story.cast if story else {}
+    if film.story and not story:
+        out.append(f"there is no story {film.story!r}: no stories/{film.story}/story.json in the workspace")
+    out += [f"story {film.story}: {q!r} is already somebody of the skill: another id" for q in guests if q in ours]
+    seen_in = {a.who: s.id for s in reversed(film.shots) for a in s.people}
+    for who in dict.fromkeys([*(l.who for l in film.lines), *seen_in]):
+        if who not in ours and who not in guests:
+            out.append(f"{seen_in.get(who) or 'lines'}: nobody is called {who!r} (have {', '.join([*get_args(CastId), *guests])}, and the neighbours)")
+        elif any(l.who == who for l in film.lines) and not voice_of(film, story, who):
+            out.append(f"{who} speaks and has no voice")
     if len(known) != len(film.lines) or "end" in known:
         out.append("two lines have the same id, or one is called `end`")
     for l in film.lines:
@@ -135,13 +161,10 @@ def problems(film: Film) -> list[str]:
             seen[name] = "goes on" if s.until and name == s.lines[-1] else "done"
         if s.until and s.lines and s.lines[-1] in known and s.until > len(words(known[s.lines[-1]].text)):
             out.append(f"{s.id}: `until` is after the last word of {s.lines[-1]}")
-        for a in [*s.people, *s.animals]:
-            if a.stand == "place" and a.who not in film.places.get(s.set, {}):
-                out.append(f"{s.id}: places.{s.set} does not say where {a.who} stands")
-            if a.stand == "half" and len(s.people) > 1:
-                out.append(f"{s.id}: `half` is for one person alone in the picture")
     have = closet()
     for where, wear in [("wear", film.wear), *((f"{s.id}: wear", s.wear) for s in film.shots)]:
+        out += [f"{where}: {who} has no {o!r} in story.json (has {', '.join(guests[who].wear) or 'only their own'})" for who, o in wear.items() if who in guests and o not in (HOME, *guests[who].wear)]
+        wear = {who: o for who, o in wear.items() if who not in guests}
         out += [f"{where}: there is no occasion {o!r} in assets/wardrobe.json (have {', '.join(have)})" if o not in have else f"{where}: {who} has nothing for {o!r}: add it to assets/wardrobe.json"
                 for who, o in wear.items() if o != HOME and who not in getattr(have.get(o), "who", {})]
     out += [f"line {i} is in no shot" for i in known if i not in seen]
@@ -153,17 +176,17 @@ def create(job_dir: Path, r: Result) -> None:
     """`new film.json`: the script becomes a job."""
     job = read_json(job_dir / "job.json")
     film = load(Film, Path(job["source"]).expanduser())
-    atomic_write_json(job_dir / FILM, film.model_dump(exclude_none=True))
+    atomic_write_json(job_dir / FILM, film.model_dump(exclude_none=True, exclude_defaults=True) | {"schema_version": 2})
     atomic_write_json(job_dir / "job.json", {**job, "source": "script"})
-    for problem in problems(film):
+    for problem in problems(film, story_of(job_dir, film)):
         r.error(problem)
     r.outputs.update(film=str(job_dir / FILM), shots=len(film.shots), lines=len(film.lines))
     r.info("this job is a film from a script: from now on change the film.json of the job, then run voice")
 
 
 def _key(film: Film, line, job_dir: Path) -> str:
-    v = film.voices.get(line.who) or VOICES[line.who]
-    return digest([line.text, file_sha(job_dir / line.wav) if line.wav else v.model_dump()])
+    v = voice_of(film, story_of(job_dir, film), line.who)
+    return digest([line.text, file_sha(job_dir / line.wav) if line.wav else v and v.model_dump()])
 
 
 def out_of_step(job_dir: Path, film: Film) -> str | None:
@@ -181,13 +204,15 @@ def out_of_step(job_dir: Path, film: Film) -> str | None:
 
 def cast_of(film: Film) -> Cast:
     """P1, P2...: who speaks first, then who else is seen."""
-    who = list(dict.fromkeys([l.who for l in film.lines] + [a.who for s in film.shots for a in s.people]))
+    who = [w for w in dict.fromkeys([l.who for l in film.lines] + [a.who for s in film.shots for a in s.people]) if w in get_args(CastId)]
     return Cast(people=[Person(id=f"P{k}", character=c, color_lab=(0, 0, 0), crop="",
                                tracklets={s.id: [f"T{k}"] for s in film.shots if any(a.who == c for a in s.people)}) for k, c in enumerate(who, 1)])
 
 
-def _sample(v: Voice) -> str | None:
-    """The kept sample of a made-up voice of the series; None: speak.py makes one."""
+def _sample(v: Voice, own: Path | None = None) -> str | None:
+    """The kept sample of a made-up voice of the series, or of somebody of a story (own); None: speak.py makes one."""
+    if own and own.is_file():
+        return str(own)
     who = next((c for c, own in VOICES.items() if (own.name, own.pitch, own.body, own.age) == (v.name, v.pitch, v.body, v.age)), None)
     kept = SKILL / "assets/voices" / f"{who}.flac"
     return str(kept) if kept.is_file() else None
@@ -197,13 +222,14 @@ def _speak(job_dir: Path, ws: Workspace, film: Film, todo: list, r: Result) -> d
     home = ws.tools / "voices"
     python = machine.venv_python(home)
     if not python.is_file() or not (home / ".ready").is_file():
-        r.blocked("the voices are not installed: run install again with --voices (macOS, Linux: bash install.sh --voices; about 1.7 GB)")
+        r.blocked("the voices are not installed: run install again with --films (macOS, Linux: bash install.sh --films; about 2.7 GB)")
         return {}
     request = job_dir / "voice" / "request.json"
-    lines = []
+    lines, story, folder = [], story_of(job_dir, film), story_dir(job_dir, film)
     for l in todo:
-        v = film.voices.get(l.who) or VOICES[l.who]
-        lines.append({"id": l.id, "text": l.text, "words": words(l.text), **v.model_dump(exclude={"name"}), "voice": v.name, "sample": _sample(v), "wav": str(job_dir / l.wav) if l.wav else None})
+        v = voice_of(film, story, l.who)
+        own = folder / "voices" / f"{l.who}.flac" if folder and l.who in story.cast and l.who not in film.voices else None
+        lines.append({"id": l.id, "text": l.text, "words": words(l.text), **v.model_dump(exclude={"name"}), "voice": v.name, "sample": _sample(v, own), "wav": str(job_dir / l.wav) if l.wav else None})
     atomic_write_json(request, {"aligner": str(home / "aligner"), "lines": lines})
     got = subprocess.run([str(python), str(SKILL / "scripts" / "speak.py"), str(request), str(job_dir / "voice")], capture_output=True, text=True, encoding="utf-8",
                          errors="replace", env=machine.clean_env(ws.tools, HF_HOME=str(home / "hf"), HF_HUB_OFFLINE="1", PYTHONUTF8="1"))
@@ -241,7 +267,7 @@ def _mix(job_dir: Path, time: Timeline) -> None:
 def voice(job_dir: Path, ws: Workspace, r: Result) -> None:
     """Speaks what is new, times the shots round it, and says on which frame every word falls."""
     film = load_film(job_dir)
-    for problem in problems(film):
+    for problem in problems(film, story_of(job_dir, film)):
         r.error(problem)
     for l in film.lines:
         if l.wav and not ((job_dir / l.wav).resolve().is_relative_to(job_dir.resolve()) and (job_dir / l.wav).is_file()):
@@ -280,7 +306,3 @@ def voice(job_dir: Path, ws: Workspace, r: Result) -> None:
         a, b = time.shots[s.id]
         said = [f"{i}: " + " ".join(f"{w}@{time.frame(s.id, f'{i}.{k}')}" for k, w in enumerate(speech.lines[i].words, 1) if 0 <= time.frame(s.id, f"{i}.{k}") < b - a) for i in s.lines]
         r.outputs[s.id] = f"{b - a} frames" + "".join(f" · {q}" for q in said)
-
-
-def shot_of(film: Film, shot: str) -> FilmShot:
-    return next(s for s in film.shots if s.id == shot)

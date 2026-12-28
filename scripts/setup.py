@@ -53,7 +53,7 @@ def pinned(tool: str) -> tuple[str, str, str]:
         name, version, where, sha, url = line.split()
         if (name, where) == (tool, machine.key()):
             return version, sha, url
-    raise SystemExit(f"toolchain.lock has no {tool} for {machine.key()}")
+    raise LookupError(f"toolchain.lock has no {tool} for {machine.key()}")
 
 
 def https_ok(url: str, cafile: str | None) -> bool:
@@ -129,6 +129,16 @@ def unzip(archive: Path, dest: Path) -> None:
                 path.chmod(mode | 0o600)
 
 
+def unpack(archive: Path, dest: Path) -> Path:
+    """The one folder that is in it."""
+    if archive.suffix == ".zip":
+        unzip(archive, dest)
+    else:
+        with tarfile.open(archive) as t:
+            t.extractall(dest, filter="data")
+    return next(dest.iterdir())
+
+
 def install_node(tools: Path, cafile: str | None) -> None:
     """Always the skill's own: the machine's can be too old, broken by an upgrade, or unknown to apps started from the desktop."""
     version, sha, url = pinned("node")
@@ -138,13 +148,9 @@ def install_node(tools: Path, cafile: str | None) -> None:
     with tempfile.TemporaryDirectory(dir=tools) as tmp:
         archive = Path(tmp) / url.rsplit("/", 1)[1]
         download(url, archive, sha, cafile)
-        if archive.suffix == ".zip":
-            unzip(archive, Path(tmp) / "out")
-        else:
-            with tarfile.open(archive) as t:
-                t.extractall(Path(tmp) / "out", filter="data")
+        folder = unpack(archive, Path(tmp) / "out")
         shutil.rmtree(home, ignore_errors=True)
-        next((Path(tmp) / "out").iterdir()).rename(home)
+        folder.rename(home)
     if not machine.works([str(machine.node(tools)), "--version"]):
         sys.exit(f"Node was installed into {home} but does not start on this computer.")
     stamp.write_text(version)
@@ -195,7 +201,7 @@ def install_browser(tools: Path, cafile: str | None) -> None:
 
 
 def install_voices(tools: Path, cafile: str | None, env: dict) -> None:
-    """`--voices`, for films from a script: a Python of its own, because the speaking model wants other packages than the tracker."""
+    """A Python of its own, because the speaking model wants other packages than the tracker."""
     home = tools / "voices"
     python, ready = str(machine.venv_python(home)), home / ".ready"
     wanted = machine.voices_key(SKILL)
@@ -205,9 +211,9 @@ def install_voices(tools: Path, cafile: str | None, env: dict) -> None:
     if not usable(python):
         shutil.rmtree(home / "venv", ignore_errors=True)
         subprocess.run([sys.executable, "-m", "venv", str(home / "venv")], check=True)
-    print("Voices 1/2 Python packages (about 810 MB on disk)...", flush=True)
+    print("Films 1/3 Python packages of the voices (about 810 MB on disk)...", flush=True)
     subprocess.run([python, "-m", "pip", "install", "-q", "--disable-pip-version-check", "--only-binary", ":all:", "-r", str(SKILL / "voices.lock")], check=True, env=env)
-    print("Voices 2/2 speaking and listening models (950 MB)...", flush=True)
+    print("Films 2/3 speaking and listening models (950 MB)...", flush=True)
     for item in json.loads((SKILL / "assets/voices.json").read_text(encoding="utf-8")):
         repo, revision, name = item["repo"], item["revision"], item["file"]
         if item.get("aligner"):
@@ -222,12 +228,44 @@ def install_voices(tools: Path, cafile: str | None, env: dict) -> None:
     ready.write_text(wanted)
 
 
+def install_blender(tools: Path, cafile: str | None) -> None:
+    """Always the skill's own: the models are built by code, and another version of Blender can build them differently."""
+    version, sha, url = pinned("blender")
+    home, stamp = tools / "blender", tools / "blender" / ".version"
+    if stamp.is_file() and stamp.read_text() == version and machine.works([str(machine.blender(tools)), "--version"]):
+        return
+    print("Films 3/3 Blender (up to 400 MB to download, about 1 GB on disk)...", flush=True)
+    with tempfile.TemporaryDirectory(dir=tools) as tmp:
+        archive = Path(tmp) / url.rsplit("/", 1)[1]
+        download(url, archive, sha, cafile)
+        out = Path(tmp) / "out"
+        if archive.suffix == ".dmg":
+            disk = Path(tmp) / "disk"
+            subprocess.run(["hdiutil", "attach", "-quiet", "-nobrowse", "-readonly", "-mountpoint", str(disk), str(archive)], check=True)
+            try:
+                subprocess.run(["ditto", str(disk / "Blender.app"), str(out / "Blender.app")], check=True)
+            finally:
+                subprocess.run(["hdiutil", "detach", "-quiet", "-force", str(disk)], check=False)
+            folder = out
+        else:
+            folder = unpack(archive, out)
+        shutil.rmtree(home, ignore_errors=True)
+        folder.rename(home)
+    stamp.write_text(version)       # whether it can draw here is for doctor to say
+
+
 def usable(python: str) -> bool:
     return machine.works([python, "-c", "import sys, pip; sys.exit(sys.version_info < (3, 11))"])
 
 
 def main() -> None:
-    if why := unsupported():
+    # --voices is what it was called when films needed only voices
+    asked = bool({"--films", "--voices"} & set(sys.argv[1:]))
+    drawable = any(line.split()[0] == "blender" and line.split()[2] == machine.key() for line in lock())
+    why = unsupported()
+    if not why and asked and not drawable:
+        why = f"There is no Blender for this computer ({machine.key()}), so it cannot draw films from a script. Run install without --films to turn clips into animation."
+    if why:
         print(why, file=sys.stderr)
         sys.exit(40)
     tools = workspace_root(None) / "tools"
@@ -267,13 +305,15 @@ def main() -> None:
     print("5/5 Tracking models (36 MB)...", flush=True)
     for name, spec in models.items():
         download(spec["url"], tools / "models" / name, spec["sha256"], cafile)
-    if "--voices" in sys.argv[1:] or (tools / "voices/.ready").is_file():      # once there, kept up to date
+    if asked or (tools / "voices/.ready").is_file():      # once there, kept up to date
         install_voices(tools, cafile, env)
+        if drawable:
+            install_blender(tools, cafile)
     print(f"installed into {tools}")
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (subprocess.CalledProcessError, OSError) as exc:
+    except (subprocess.CalledProcessError, OSError, LookupError) as exc:
         sys.exit(f"Install stopped: {exc}\nCheck the network and free disk space, then run install again: it continues where it stopped.")

@@ -55,7 +55,7 @@ def test_characters_are_the_toon_cast_only():
 
     person = {"id": "P1", "color_lab": [1, 2, 3], "tracklets": {"S01": ["T1"]}, "crop": "c.jpg"}
     assert Cast.model_validate({"schema_version": 1, "people": [{**person, "character": "milem"}]}).people[0].character == "milem"
-    for bad in ({**person, "character": "ty"}, {**person, "character": "teo", "outfit": "base"}):
+    for bad in ({**person, "character": "ty"}, {**person, "character": "man", "outfit": "base"}):
         with pytest.raises(ValidationError):
             Cast.model_validate({"schema_version": 1, "people": [bad]})
     with pytest.raises(ValidationError):

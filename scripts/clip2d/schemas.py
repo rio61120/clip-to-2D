@@ -3,17 +3,20 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Literal, TypeVar, get_args
+from typing import Annotated, Literal, TypeVar, get_args
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 from clip2d.jsonio import read_json
 
 PERSON = r"^P\d+$"
 SHOT = r"^S\d{2,3}$"
 State = Literal["measured", "interpolated", "missing", "body"]
-Character = Literal["teo", "batam", "beou", "milem", "ongcoc", "metro"]   # the owner's toon cast
-Animal = Literal["comnguoi"]                                        # assets/animals: they act and never speak
+CastId = Literal["man", "batam", "beou", "milem", "boman", "meman"]      # the owner's toon cast
+RENAMED = {"teo": "man", "metro": "meman", "boteo": "boman", "ongcoc": "boman"}      # what older jobs call them
+Character = Annotated[CastId, BeforeValidator(lambda v: RENAMED.get(v, v) if isinstance(v, str) else v)]
+Who = Annotated[str, BeforeValidator(lambda v: RENAMED.get(v, v) if isinstance(v, str) else v), Field(pattern=r"^[a-z][a-z0-9_]*$")]      # of a film: the cast, a neighbour, or somebody of its story (film.py: problems)
+Animal = Literal["comnguoi"]                                        # toon3d/cat.py: they act and never speak
 Num = float | None
 Point = tuple[float, float] | None
 
@@ -215,7 +218,7 @@ class Shoes(Strict):
 
 
 class HeadWear(Strict):
-    kind: Literal["headband", "cap", "beanie", "conical", "turban", "hood"]     # conical: a leaf hat; turban: wound, with an áo dài; hood: up over hair and ears
+    kind: Literal["headband", "cap", "beanie", "conical", "turban", "hood", "helmet"]     # helmet: for the scooter; conical: a leaf hat; turban: wound, with an áo dài; hood: up over hair and ears
     colour: str = Field(pattern=HEX)
     trim: str | None = Field(default=None, pattern=HEX)
     pattern: Pattern | None = None
@@ -395,7 +398,7 @@ class CameraMove(Strict):
 
 class Ambient(Strict):
     """One thing of the set that keeps moving gently (engines/hyperframes/rules/ambient-world.md)."""
-    kind: Literal["sway", "cloth", "bob", "drift", "flicker", "motes", "rain", "snow", "lightning"]
+    kind: Literal["sway", "cloth", "bob", "drift", "flicker", "motes", "rain", "snow"]
     target: str | None = None                                  # id of a <g> or shape in bg.svg or a prop; not for particles
     pivot: tuple[float, float] | None = None                   # sway, cloth: where it hangs or grows, in the drawing's units
     amp: float | None = Field(default=None, gt=0)
@@ -462,7 +465,7 @@ HandShape = Literal["fist", "open", "offer", "relaxed", "point", "peace", "ok", 
 HAND_SHAPES = get_args(HandShape)
 
 
-# ---------- film.json: a film from a script (film.py times it, held.py acts it) ----------
+# ---------- film.json: a film from a script (film.py times it, stage.py puts it on the 3D stage) ----------
 
 LINE = r"^[a-z][a-z0-9_]*$"
 At = int | str        # a frame of the shot, or a word: "bt1.3" its third word, "bt1" its start, "bt1.end", "end" the last frame; with "+4" or "-2" frames
@@ -478,110 +481,226 @@ class Voice(Strict):
 
 class Line(Strict):
     id: str = Field(pattern=LINE)
-    who: Character
+    who: Who
     text: str = Field(min_length=1)
     wav: str | None = None                                     # the owner's own recording of it, a file inside the job
 
 
-class HandAt(Strict):
-    to: str | tuple[float, float]                              # a named place (held.SPOTS), or x, y in the character's rig units
-    shape: HandShape = "relaxed"
-    angle: float | None = None                                 # where the hand points: 0 down, + toward screen-right; None: along the arm
+Spot = str | tuple[float, float] | tuple[float, float, float]       # a named spot of the place, or x, y (and z) in its units: 1 = 15 cm, +x to the right of the picture, +y away from it
+Hour = Literal["ngay", "trua", "chieu", "dem", "giong", "mua", "tet"]
+Neighbour = Literal["shopper", "hawker", "driver", "thinker", "laugher", "girl", "boy", "warden"]
+Two = float | tuple[float, float]                                   # for both eyes, or for the right and the left one
+Vec = tuple[float, float, float]
 
 
-class Pose(Strict):
-    """One held drawing. What is left out stays as it was in the pose before."""
+class HandOn(Strict):
+    """A point of a thing, in its own units, or a part of somebody: head, face, shoulder, back, belly, left, right."""
+    thing: str | None = None
+    person: str | None = None
+    at: Vec | str | None = None
+
+    @model_validator(mode="after")
+    def _one(self):
+        if (self.thing is None) == (self.person is None):
+            raise ValueError("a hand is on a `thing` or on a `person`")
+        return self
+
+
+class HandDo(Strict):
+    to: str | Vec | HandOn = "down"                            # a place every body has (catalogue.json: hands_at), x, y, z in the person's own space, or on something
+    shape: str | None = None                                   # catalogue.json: hands
+    dir: Vec | None = None                                     # where the fingers point, and the back of the hand; the person's own space
+    back: Vec | None = None
+    pole: Vec | None = None                                    # where the elbow points
+    move: Vec | None = None                                    # away from `to`
+
+
+class Move(Strict):
+    """What people, animals and things have in common: when, and where to. What is left out stays as it was."""
     at: At = 0
-    whole: bool = False                                        # the body acts too, straight into it and too far: a fright, a start. Rare
-    view: Literal["front", "left3", "right3"] | None = None
-    tilt: float | None = Field(default=None, ge=-18, le=18)    # head, + toward screen-right
-    lean: float | None = Field(default=None, ge=-20, le=20)    # body, the same
-    dx: float | None = None                                    # feet, from where they stand, px of the set
-    dy: float | None = Field(default=None, ge=-14, le=40)      # - up on the toes, + knees bent, rig units
-    left: Literal["down", "drawn"] | HandAt | None = None      # screen sides; down: it hangs; drawn: as the owner drew it at rest
-    right: Literal["down", "drawn"] | HandAt | None = None
-    face: str | None = None                                    # a drawn face (laugh, panic...), "neutral" for the live one below
-    look: tuple[float, float] | None = None                    # pupils -1..1: + screen-right, + down
-    brow: tuple[float, float] | None = None                    # up -0.45..0.7, degrees with the inner end down
-    up: float | None = Field(default=None, ge=0, le=0.7)       # share of the eye under the upper lid, and under the lower one
-    lo: float | None = Field(default=None, ge=0, le=0.4)
-    curve: float | None = Field(default=None, ge=-1, le=1)     # the closed mouth: corners down .. up
-    mouth: tuple[Literal["a", "e", "i", "o", "u", "auto"], float] | None = None      # while silent, and how tall it is: ["o", 0.6] gapes; ["auto", 1] shuts it
-    blink: bool = False
+    over: int | None = Field(default=None, ge=0, le=600)       # frames until it is there; left out: 5, or as long as the walk takes
+    spot: Spot | None = None
+    turn: float | str | None = None                            # degrees: 0 looks to the front, 90 to the right of the picture; or towards somebody, something, "camera"
+    hop: float | None = Field(default=None, ge=0, le=20)       # how high it flies on its way
+    go: Literal["walk", "run"] | None = None                   # there on their own legs
+    via: list[Spot] = []                                       # round what stands in the way
+
+
+class Living(Move):
+    force: float | None = Field(default=None, ge=0, le=2)      # weight of the movement: wind-up, stretch, overshoot; left out: 1 for the whole body, 0 for the rest
+    fx: list[str] | None = None                                # catalogue.json: fx; left out: what the face brings along; []: nothing
+
+
+class Pose(Living):
+    """One held pose. A new `face` puts eyes, brows and mouth back to its own, a new `do` the legs."""
+    do: Literal["stand", "sit", "floor", "kneel", "squat", "lie", "float", "ride", "pillion"] | None = None
+    on: str | None = None                                      # the thing that carries them: a scooter; "none": down again
+    seat: float | None = Field(default=None, ge=0, le=12)      # its height; a spot with a seat brings its own
+    lean: float | None = Field(default=None, ge=-60, le=90)    # the trunk, degrees: forward, to their left, round
+    side: float | None = Field(default=None, ge=-45, le=45)
+    twist: float | None = Field(default=None, ge=-60, le=60)
+    nod: float | None = Field(default=None, ge=-50, le=60)     # the head: down, to their left, onto the shoulder
+    turn_head: float | None = Field(default=None, ge=-85, le=85)
+    tilt: float | None = Field(default=None, ge=-40, le=40)
+    neck: Vec | None = None
+    face: str | None = None                                    # catalogue.json: faces
+    hit: Literal["left", "right", "both"] | None = None        # the hand that strikes, slaps down, throws: it lands on frame at + 7; one that begins to point snaps by itself
+    look: str | tuple[float, float] | None = None              # at somebody, something, a spot, "camera": head and eyes go there; or the pupils -1..1: to their left, up
+    brow: tuple[float, float] | tuple[tuple[float, float], tuple[float, float]] | None = None      # up, angle (stern above 0)
+    up: Two | None = None                                      # share of the eye under the upper lid, and the lower
+    lo: Two | None = None
+    small: Two | None = None                                   # size of the pupils
+    slope: Two | None = None
+    curve: float | None = Field(default=None, ge=-0.4, le=0.4)
+    mouth: tuple[Literal["a", "e", "o", "laugh", "gape", "grit", "shut"], float] | None = None      # while silent
+    signs: list[Literal["sweat", "tears", "blush", "vein"]] | None = None
+    left: str | HandDo | None = None                           # their own left and right
+    right: str | HandDo | None = None
+    legs: Literal["apart", "cross", "together"] | None = None
+    dz: float | None = Field(default=None, ge=-3, le=1)        # up on the toes, or knees bent
+    roll: float | None = Field(default=None, ge=-180, le=180)
+    squash: float | None = Field(default=None, ge=0.5, le=1.5)      # the whole body pressed together, or stretched
+
+
+FINE = ("look", "brow", "up", "lo", "small", "slope", "curve", "mouth", "signs")      # what a new `face` clears
+LEGS = ("seat", "legs", "dz", "roll")                                                 # and a new `do`
 
 
 class Shake(Strict):
-    """Back and forth between two drawings: scratching, waving, laughing."""
+    """Back and forth between the pose and what `do` changes in it: scratching, waving, laughing, trembling."""
     start: At
     end: At
-    what: Literal["left", "right", "body"]
-    by: tuple[float, float]                                    # rig units
-    every: int = Field(default=3, ge=2, le=8)                  # frames per drawing
+    do: Pose
+    every: int = Field(default=4, ge=2, le=30)                 # frames from one end to the other
 
 
 class Actor(Strict):
-    who: Character
-    stand: Literal["place", "half"] | tuple[float, float, float] = "place"     # place: where film.places has them; half: alone, from the belly up; or x, floor, height
+    who: Who
     poses: list[Pose] = Field(min_length=1)
     shakes: list[Shake] = []
 
 
-class AnimalPose(Strict):
-    """One held drawing of an animal. What is left out stays as it was."""
-    at: At = 0
-    pose: Literal["sit", "lie", "walk", "scared"] | None = None
-    to: Literal["left", "right"] | None = None                 # the side of the screen it faces
-    look: tuple[float, float] | None = None                    # pupils -1..1: + screen-right, + down
+class AnimalPose(Living):
+    pose: Literal["sit", "lie", "scared"] | None = None
+    look: str | tuple[float, float] | None = None
     lid: float | None = Field(default=None, ge=0, le=1)        # 0 wide awake, 0.35 as always, 0.5 it judges, 1 shut
     mouth: Literal["flat", "down", "smile", "open"] | None = None
-    dx: float | None = None                                    # from where it stands, px of the set; with `walk` it goes there on its legs
-    dy: float | None = None                                    # - up: onto a stool, a bed
-    over: int = Field(default=4, ge=1, le=150)                 # frames until it is there
+    nod: float | None = Field(default=None, ge=-40, le=40)
+    turn_head: float | None = Field(default=None, ge=-90, le=90)
+    tilt: float | None = Field(default=None, ge=-30, le=30)
 
 
 class Beast(Strict):
     who: Animal
-    stand: Literal["place"] | tuple[float, float, float] = "place"     # as for people; its height is that of the sitting animal
-    behind: bool = False                                       # behind the people instead of in front of them
     poses: list[AnimalPose] = Field(min_length=1)
 
 
-class LensKey(Strict):
-    """From frame `at` the camera looks at x, y of the canvas, `zoom` times nearer; it gets there in `over` frames."""
-    at: At
-    x: float = 360
-    y: float = 640
-    zoom: float = Field(default=1, ge=1, le=3)
-    over: int = Field(default=6, ge=1, le=60)
+class ThingKey(Move):
+    held: str | None = None                                    # "man.right" from now on; "none": it stands by itself again
+    tilt: Vec | None = None
+
+
+class Stuff(Strict):
+    """A thing of catalogue.json, or of the job's own things.py."""
+    thing: str
+    id: str | None = None                                      # its name in this shot; left out: as the thing
+    make: dict[str, bool | int | float | str | list | None] = {}      # what its maker takes
+    spot: Spot = (0, 0)
+    turn: float | None = None
+    size: float = Field(default=1, gt=0, le=20)
+    tilt: Vec | None = None                                    # degrees about its x, y, z
+    held: str | None = None                                    # who holds it and how: "man.right", .left, .head, .back, .chest
+    upright: bool = False                                      # in a hand it hangs straight: a bag
+    off: Vec | None = None                                     # moved in the hand, its own units
+    show: list[tuple[At, At]] | None = None                    # it is there only from .. to
+    keys: list[ThingKey] = []
+
+
+class Extra(Strict):
+    """Neighbours who only stand there with their things; one who acts goes into `people`."""
+    who: Literal["shopper", "hawker", "driver", "chess", "pupils", "warden"]
+    spot: Spot
+    turn: float | None = None
+
+
+class CameraKey(Strict):
+    """Over 0 it is a new camera; over more frames it moves there."""
+    at: At = 0
+    over: int = Field(default=0, ge=0, le=300)
+    on: str | list[str] | Vec | None = None                    # left out: everybody
+    size: Literal["full", "half", "close", "wide"] | float = "full"      # half: from the belly up; or the height of the picture in units
+    facing: float | str = 0.0                                    # it stands where somebody turned like this would look into it: 0 in front of the place, or in front of this person
+    aside: float = 0                                           # degrees round from there, + to the right of the picture
+    up: float = Field(default=4, ge=-30, le=88)                # degrees above
+    shift: tuple[float, float] = (0, 0)                        # the picture goes right, up: shares of its width and height
+    fov: float = Field(default=26, ge=8, le=80)
+    roll: float = Field(default=0, ge=-45, le=45)
+    follow: bool = False
+    shake: float = Field(default=0, ge=0, le=3)                # a blow, 12 frames
+
+
+class Mood(Strict):
+    """The light of a shot says what somebody feels, from this moment on."""
+    mood: str                                                  # catalogue.json: moods
+    at: At = 0
+    over: int = Field(default=10, ge=0, le=300)                # frames until it is there
+    on: Who | None = None                                      # who stands in the light
+
+
+class FilmSfx(Strict):
+    sound: str                                                 # references/sound.md
+    at: At = 0
+    gain: float = Field(default=-6, ge=-30, le=0)
 
 
 class FilmShot(Strict):
     id: str = Field(pattern=SHOT)
-    set: str                                                   # shots in one place share it (set_id)
+    place: str                                                 # catalogue.json: places
+    when: list[Hour] = []                                      # left out: that of the film
     lines: list[str] = []
+    tells: str = ""                                            # what somebody who hears nothing must be able to say after it (stage.py: silent)
     until: int | None = Field(default=None, ge=2)              # cut just before this word of the last line; the next shot goes on with it
     lead: float = Field(default=0.15, ge=0, le=5)              # seconds before the first line, between two lines, and after the last
     gap: float = Field(default=0.12, ge=0, le=3)
     tail: float | None = Field(default=None, ge=-0.3, le=10)   # 0.25, or -0.04 with `until`; a shot without lines lasts lead + tail
-    camera: tuple[float, float, float] | None = None           # what of the set is in the picture: its middle x, y, and zoom
-    lens: Literal["slide_left", "slide_right"] | list[LensKey] = []
-    people: list[Actor]
+    camera: list[CameraKey] = Field(min_length=1)
+    people: list[Actor] = []
     animals: list[Beast] = []
-    wear: dict[Character, str] = {}                            # other clothes than in the rest of the film: an occasion of assets/wardrobe.json
+    things: list[Stuff] = []
+    neighbours: list[Extra] = []
+    mood: list[Mood] = []
+    wear: dict[Who, str] = {}                                  # other clothes than in the rest of the film
+    sfx: list[FilmSfx] = []
     music: str | None = None                                   # another tune than the rest of the film, or "none": silence
     air: str | None = None
 
 
-class Film(Strict):
+class Guest(Strict):
+    """Somebody of one story; what they look like is in its cast.py."""
+    name: str
+    what: str = ""                                             # who they are, in a line, for whoever writes the next episode
+    voice: Voice | None = None                                 # None: never speaks
+    wear: list[str] = []                                       # what else they can wear: names cast.py knows
+
+
+class Story(Strict):
+    """story.json of a story: who is in it besides the cast."""
     schema_version: Literal[1] = 1
     title: str
+    cast: dict[Who, Guest] = {}
+
+
+class Film(Strict):
+    schema_version: Literal[2] = 2
+    title: str
     subtitles: bool = True                                     # the words on the picture as they are spoken (subtitles.py)
-    voices: dict[Character, Voice] = {}
-    wear: dict[Character, str] = {}                            # an occasion of assets/wardrobe.json; left out: as the owner drew them
+    story: str | None = Field(default=None, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")      # <workspace>/stories/<story>: people, things and places of this story alone
+    voices: dict[Who, Voice] = {}
+    wear: dict[Who, str] = {}                                  # an occasion of assets/wardrobe.json, or of the story for its own people; left out: as they were drawn
+    when: list[Hour] = ["ngay"]
     music: str | None = None                                   # a tune of assets/music under the voices
     music_gain: float = Field(default=-6, ge=-30, le=6)        # dB; every tune is at -20 LUFS, the voices at -15
     air: str | None = None                                     # what the place sounds like: a sound of assets/sfx that goes round
-    places: dict[str, dict[Character | Animal, tuple[float, float, float]]] = {}       # set -> who -> x of the feet, y of the floor, height; the set's own units
     lines: list[Line]
     shots: list[FilmShot] = Field(min_length=1)
 
@@ -716,16 +835,6 @@ class CamKey(Strict):
     y: float
 
 
-class LensFrame(Strict):
-    """The window of the canvas that fills the picture, and how far it is blurred along its way while it whips."""
-    x: float
-    y: float
-    w: float
-    h: float
-    bx: float = 0
-    by: float = 0
-
-
 class Puppet(Strict):
     person: str = Field(pattern=PERSON)
     character: Character
@@ -754,27 +863,6 @@ class PropPath(Strict):
     shadow: OnFloor | None = None               # canvas units at the widest frame
 
 
-class AnimalFrame(Strict):
-    """Canvas units; sy: pressed flat or pulled up while it changes its pose; floor: where its shadow lies."""
-    x: float
-    y: float
-    s: float
-    sy: float = 1
-    floor: float
-    pose: str
-    step: int = 0
-    flip: bool = False
-    look: tuple[float, float] = (0, 0)
-    lid: float = 0
-    mouth: str = "flat"
-
-
-class AnimalPath(Strict):
-    who: Animal
-    behind: bool = False
-    frames: list[AnimalFrame]
-
-
 class CordPath(Strict):
     name: str
     width: float
@@ -792,14 +880,6 @@ class FloorSeen(Strict):
     deep: float
 
 
-class Subtitle(Strict):
-    """One phrase on frames start..end (exclusive) of the shot; y: the middle of its rows on the canvas; each word with the frame it is said on."""
-    start: int
-    end: int
-    y: int
-    rows: list[list[tuple[str, int]]]
-
-
 class Params(Strict):
     schema_version: Literal[1] = 1
     shot: str = Field(pattern=SHOT)
@@ -809,20 +889,22 @@ class Params(Strict):
     camera: Camera
     camera_path: list[CamKey] | None = None     # over the people, the props and the floor
     set_path: list[CamKey] | None = None        # over the rest of the set, further away; None: the same as camera_path
-    lens: list[LensFrame] | None = None         # over everything, sky and all: the camera of a film from a script
     people: list[Puppet]
-    animals: list[AnimalPath] = []
-    subtitles: list[Subtitle] = []
     cords: list[CordPath] = []
     floor: FloorSeen | None = None
     props: list[PropPath] = []                  # the ones that move, canvas units at the widest frame
+
+    @model_validator(mode="before")
+    @classmethod
+    def _older(cls, data):
+        return {k: v for k, v in data.items() if k not in ("lens", "animals", "subtitles")} if isinstance(data, dict) else data      # of films from a script, when they were drawn in 2D
 
     @model_validator(mode="after")
     def _lengths(self):
         for p in self.people:
             if len(p.frames) != self.frames:
                 raise ValueError(f"{p.person}: length {len(p.frames)} != frames {self.frames}")
-        for name, path in (("camera_path", self.camera_path), ("set_path", self.set_path), ("lens", self.lens)):
+        for name, path in (("camera_path", self.camera_path), ("set_path", self.set_path)):
             if path is not None and len(path) != self.frames:
                 raise ValueError(f"{name}: length {len(path)} != frames {self.frames}")
         return self
@@ -865,7 +947,10 @@ class SchemaVersionError(ValueError):
 def load(model: type[M], path: Path) -> M:
     data = read_json(path)
     version = data.get("schema_version") if isinstance(data, dict) else None
-    if isinstance(version, int) and version > 1:
+    known = get_args(model.model_fields["schema_version"].annotation)[0] if "schema_version" in model.model_fields else 1
+    if model is Film and version == 1:
+        raise SchemaVersionError(f"{Path(path).name} is a sheet for the 2D stage of an older version of this skill: write its shots again (references/film.md); lines and voices stay as they are")
+    if isinstance(version, int) and version > known:
         stage = next(s for m, s in SCHEMAS.values() if m is model)
         raise SchemaVersionError(f"{Path(path).name} has schema_version {version}, newer than this skill: rerun {stage}")
     return model.model_validate(data)

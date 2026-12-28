@@ -1,4 +1,4 @@
-# The voices (setup.py --voices): exact versions they were tested with, in a Python of their own.
+# The voices (setup.py --films): exact versions they were tested with, in a Python of their own.
 annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0

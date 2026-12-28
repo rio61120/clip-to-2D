@@ -1,6 +1,7 @@
 # Programs the installer downloads into the skill's own tools folder: tool, version, platform, sha256, url.
 # Read by install.sh, install.ps1 and scripts/setup.py. python: only when the machine has no usable one (always on Windows);
-# node: always; ffmpeg, ffprobe (GPL builds, not shipped with the skill) and browser: only when the machine has no usable ones.
+# node: always; ffmpeg, ffprobe (GPL builds, not shipped with the skill) and browser: only when the machine has no usable ones;
+# blender: with --films (there is none for Linux on ARM).
 python 3.13.18 darwin-arm64 d48c41b0e03bb060c3a87e18b00e4b1947671fb0286fa6c9066e1637f40c82c8 https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-aarch64-apple-darwin-install_only_stripped.tar.gz
 python 3.13.18 linux-x64 ff74eb4cbfedf13968cb04545b4626bbcd1c05bf976f7dbaa625cb5143ef44b7 https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz
 python 3.13.18 linux-arm64 6ba18019c976442543df14609e3c8d32943a85dff417900cea3fc9290a61748d https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz
@@ -26,3 +27,7 @@ browser 158.0.8127.107 linux-x64 a471489f6d63a8bf235009d2a74f4465e9adff3c79eb862
 browser 158.0.8127.107 linux-arm64 efa5fb5763113b9ef27ca815ec53550e20626c033681a59a7f00bbbde7a59bcd https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.107/linux-arm64/chrome-headless-shell-linux-arm64.zip
 browser 158.0.8127.107 win32-x64 8d16d67cab7cd6a45a90af8cb56446c02afad7e5d6f2e3741f026054607b7de8 https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.107/win64/chrome-headless-shell-win64.zip
 browser 158.0.8127.107 win32-arm64 8d16d67cab7cd6a45a90af8cb56446c02afad7e5d6f2e3741f026054607b7de8 https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.107/win64/chrome-headless-shell-win64.zip
+blender 5.2.6 darwin-arm64 443a85db32d012141f7420a656f6eea6199a93e29fa32d306de087bb4b48abde https://download.blender.org/release/Blender5.2/blender-5.2.6-macos-arm64.dmg
+blender 5.2.6 linux-x64 cb46b4a3f2cb033e4a1813d024ca5b184bd8738194e5aca8e6d313cd8a4cde4e https://download.blender.org/release/Blender5.2/blender-5.2.6-linux-x64.tar.xz
+blender 5.2.6 win32-x64 005457c5228eb777adadc3587a8d8eef864cac730b92001f6cffd1918c1f033e https://download.blender.org/release/Blender5.2/blender-5.2.6-windows-x64.zip
+blender 5.2.6 win32-arm64 8f53dbbbbae93344e283a7e8e083cdcb25f17fead12dd4517810db0ea6de4c11 https://download.blender.org/release/Blender5.2/blender-5.2.6-windows-arm64.zip

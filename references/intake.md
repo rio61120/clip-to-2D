@@ -7,7 +7,7 @@
 - Python: the machine's 3.11–3.14, else its own (always its own on Windows), with the versions of `requirements.lock` and the newest yt-dlp.
 - Node: always its own. FFmpeg and Chrome: the machine's when they work, else its own.
 - HyperFrames 0.10.41 + GSAP and four MediaPipe models.
-- **Only for films from a script:** `bash install.sh --voices` (`install.cmd --voices`) adds a Vietnamese speaking model and a recogniser in a Python of their own, about 1.7 GB more, pinned in `voices.lock` and `assets/voices.json`. They work without the network or an account. Later installs keep them up to date by themselves. `doctor` says whether they are there.
+- **Only for films from a script:** `bash install.sh --films` (`install.cmd --films`) adds about 2.7 GB: a Vietnamese speaking model and a recogniser in a Python of their own (`voices.lock`, `assets/voices.json`), and [Blender](https://www.blender.org) 5.2, its own even when the machine has one, because another version can build the models differently. They work without the network or an account. Later installs keep them up to date by themselves. `doctor` lets Blender draw a small picture and says under `films` whether all is well. There is no Blender for Linux on ARM: clips work there, scripts do not.
 
 It ends with `doctor --net`, which starts every program instead of only looking for it. It is safe to run again: after an interrupted install, when something of the machine it used is gone, or when a site stops downloading. `doctor` warns when the network filters a clip site: links from there will not download, ask the owner for the file.
 

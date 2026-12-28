@@ -1,8 +1,9 @@
-/* Checks the cast: node qa.cjs <node_modules with sharp> [exported characters dir] [ids...]
+/* Checks the cast: node qa.cjs <node_modules with sharp> [ids...]
  * 1. outline: in every view, pose and move the figure is one piece and its outline has no opening (a coloured pixel that touches the background)
- * 2. planted feet do not slide while walking, running or sneaking   3. exported files: valid vector SVG, unique ids, manifest and files agree   4. palette is the drawing's */
+ * 2. planted feet do not slide while walking, running or sneaking   3. the colours are the drawing's */
 const fs = require('fs'), path = require('path')
-const { R, A, NAMES } = require('./export.cjs')
+const R = require('./rig.js'), A = require('./anims.js'), NAMES = ['man', 'beou', 'milem', 'batam', 'boman', 'meman']
+for (const id of NAMES) require(`./chars/${id}.js`)(R)
 const PX = 1020
 
 /** Openings in the outline and loose pieces of one pose. */
@@ -68,37 +69,18 @@ function svgProblems(s) {
 }
 const near = (a, b) => Math.max(...[1, 3, 5].map((k) => Math.abs(parseInt(a.slice(k, k + 2), 16) - parseInt(b.slice(k, k + 2), 16))))
 
-/** Problems of an exported folder. */
-function checkFolder(dir, src) {
-  const bad = [], m = JSON.parse(fs.readFileSync(path.join(dir, 'character.json'), 'utf8')), read = (f) => fs.readFileSync(path.join(dir, f), 'utf8')
-  const walk = (d) => fs.readdirSync(path.join(dir, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]))
-  const files = walk('.'), listed = new Set()
-  for (const f of files) if (f.endsWith('.svg')) for (const p of svgProblems(read(f))) bad.push(`${f}: ${p}`)
-  JSON.stringify(m, (k, v) => { if (typeof v === 'string' && /^[a-z-]+\/.*\.(svg|json)$/.test(v)) listed.add(path.normalize(v)); return v })
-  for (const f of listed) if (!files.includes(f)) bad.push(`manifest names ${f}, which is not there`)
-  for (const f of files) if (/\.(svg|json)$/.test(f) && f !== 'character.json' && !listed.has(f)) bad.push(`${f} is not in the manifest`)
-  for (const [v, d] of Object.entries(m.views)) {
-    const ids = new Set([...read(d.file).matchAll(/\sid="([^"]+)"/g)].map((q) => q[1]))
-    for (const k of [...Object.keys(d.pivots), ...d.draw_order, ...Object.keys(m.body_parts[v])]) if (!ids.has(k)) bad.push(`${v}: ${k} is not in ${d.file}`)
-    for (const [k, f] of Object.entries(m.body_parts[v])) if (!read(f).includes(`id="${k}"`)) bad.push(`${f} has no ${k}`)
-    for (const [k, q] of Object.entries(d.pivots)) if (!Array.isArray(q) || q.some((n) => !Number.isFinite(n))) bad.push(`${v}: no pivot for ${k}`)
-    for (const k of Object.keys(d.pivots)) for (let p = k, n = 0; p !== 'root'; p = m.hierarchy[p]) if (!p || n++ > 12) { bad.push(`${k} does not lead to the root`); break }
-  }
-  // swappable sets share one anchor
-  const anchor = (f, id) => (read(f).match(new RegExp(`<g id="${id}"[^>]*data-pivot="([^"]+)"`)) || [])[1]
-  for (const v of ['front34', 'front', 'side']) {
-    if (new Set(Object.values(m.mouths).map((o) => anchor(o[v], 'mouth'))).size !== 1) bad.push(`mouths of ${v} do not share an anchor`)
-    if (new Set(Object.values(m.eyes).map((o) => anchor(o[v], 'eye_right'))).size !== 1) bad.push(`eyes of ${v} do not share an anchor`)
-  }
+/** Colours of a character that are not in the owner's drawing. */
+function palette(id) {
+  const bad = [], colours = R.characters[id].colors, src = path.join(__dirname, '../src', id + '.svg')
   const drawn = [...new Set((fs.readFileSync(src, 'utf8').match(/#[0-9a-fA-F]{6}\b/g) || []).map((x) => x.toLowerCase()))]
-  for (const k of ['skin', 'hair', 'shirt', 'pants', 'sole']) if (m.palette[k] && Math.min(...drawn.map((d) => near(d, m.palette[k]))) > 16) bad.push(`palette ${k} ${m.palette[k]} is not a colour of the drawing`)
+  for (const k of ['skin', 'hair', 'shirt', 'pants', 'sole']) if (colours[k] && Math.min(...drawn.map((d) => near(d, colours[k]))) > 16) bad.push(`palette ${k} ${colours[k]} is not a colour of the drawing`)
   return bad
 }
-module.exports = { outline, poses, footSlide, svgProblems, checkFolder, manifestSpeed: (id, n) => { const L = R.characters[id].limb, T = R.characters.teo.limb; return A.moves[n].speed * Math.min(1.25, (L.thigh + L.shin) / (T.thigh + T.shin)) } }
+module.exports = { outline, poses, footSlide, svgProblems, palette, NAMES, manifestSpeed: (id, n) => { const L = R.characters[id].limb, T = R.characters.man.limb; return A.moves[n].speed * Math.min(1.25, (L.thigh + L.shin) / (T.thigh + T.shin)) } }
 
 if (require.main === module) (async () => {
-  const [modules, dir, ...only] = process.argv.slice(2)
-  if (!modules) { console.error('usage: node qa.cjs <node_modules> [characters dir] [ids...]'); process.exit(2) }
+  const [modules, ...only] = process.argv.slice(2)
+  if (!modules) { console.error('usage: node qa.cjs <node_modules> [ids...]'); process.exit(2) }
   const sharp = require(path.join(path.resolve(modules), 'sharp')); let failed = 0
   for (const id of only.length ? only : NAMES) {
     const bad = [], list = poses(id)
@@ -111,7 +93,7 @@ if (require.main === module) (async () => {
       if (h.collar > 12) bad.push(`gap at the collar (${h.collar} px): ${name}`)
     }
     for (const n of ['walk', 'run', 'sneak']) { const d = footSlide(id, n); if (d > 1.5) bad.push(`${n}: a planted foot slides ${d.toFixed(1)} per frame`) }
-    if (dir) bad.push(...checkFolder(path.join(path.resolve(dir), id), path.join(__dirname, '../src', id + '.svg')))
+    bad.push(...palette(id))
     failed += bad.length
     console.log(`${id}: ${list.length} poses, ${bad.length} problems`); for (const b of bad) console.log('  ' + b)
   }

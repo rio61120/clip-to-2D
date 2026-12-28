@@ -17,8 +17,8 @@ sys.path.insert(0, str(HERE.parent / "scripts"))
 BG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="{} {} {} {}"><rect x="-2000" y="-2000" width="6000" height="6000" fill="#5a8fd0"/><g id="floor"><rect x="-2000" y="1100" width="6000" height="2000" fill="#b9a07a"/></g></svg>'
 
 
-def main() -> None:
-    from clip2d.ffmpeg import channels, count_frames, run as ff
+def launcher_step():
+    """(runs a step of the skill and stops at a failure, the workspace)"""
     from clip2d.machine import WINDOWS, use_tools
     from clip2d.workspace import Workspace, workspace_root
 
@@ -33,6 +33,13 @@ def main() -> None:
         if p.returncode not in ok:
             sys.exit(f"SMOKE FAILED at {args[0]}: {(out.get('messages') or p.stderr[-1500:])}")
         return out
+    return step, ws
+
+
+def main() -> None:
+    from clip2d.ffmpeg import channels, count_frames, run as ff
+
+    step, _ = launcher_step()
 
     with tempfile.TemporaryDirectory() as tmp:
         clip = Path(tmp) / "clip.mp4"

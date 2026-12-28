@@ -164,7 +164,7 @@ def test_many_loud_effects_over_a_loud_clip_do_not_clip(tmp_path):
 def test_unknown_effect_and_frame_outside_are_named():
     base = {"shot": "S01", "set_id": "a", "background": {"svg": "b.svg", "description": "b"}}
     sheet = ShotSheet.model_validate({**base, "sfx": [{"sound": "nope", "at": 0, "reason": "x"}, {"sound": "tada", "at": 30, "reason": "x"}]})
-    assert len(sound.problems(sheet, 30)) == 2
+    assert len(sound.problems(sheet.sfx, 30)) == 2
     assert ShotSheet.model_validate({**base, "sfx": None}).sfx == []   # sheets written before effects were optional
 
 
@@ -207,8 +207,8 @@ def test_voice_is_loud_where_the_sound_is(tmp_path):
 # ---------- under a script: music and the air of the place ----------
 
 def test_music_goes_on_over_a_cut_and_comes_back_in_time(tmp_path, monkeypatch):
-    quiet = {"id": "S03", "set": "near", "music": "none", "lead": 1, "people": []}
-    story = script(shots=[*SHOTS, quiet, {**quiet, "id": "S04", "music": None, "air": "rain"}], music="ren-ren")
+    quiet = {"id": "S03", "place": "bep", "camera": [{}], "music": "none", "lead": 1, "people": []}
+    story = script(shots=[*SHOTS, quiet, {**quiet, "id": "S04", "music": None, "air": "rain"}], music="ren-ren", air="none")
     _, d = script_job(tmp_path, monkeypatch, story)
     at = {s["id"]: (s["start"], s["end"]) for s in read_json(d / "clip.json")["shots"]}
     first, back, rain = sound.beds(d)
@@ -233,7 +233,7 @@ def test_changing_only_the_music_mixes_again_and_keeps_the_yes(tmp_path, monkeyp
 
 
 def test_a_tune_that_goes_round_is_as_long_as_the_film(tmp_path, monkeypatch):
-    _, d = script_job(tmp_path, monkeypatch, script(shots=[SHOTS[0], {**SHOTS[1], "tail": 9.9}, *({"id": f"S0{k}", "set": "near", "lead": 5, "tail": 10, "people": []} for k in (3, 4))], music="cuong-quit"))
+    _, d = script_job(tmp_path, monkeypatch, script(shots=[SHOTS[0], {**SHOTS[1], "tail": 9.9}, *({"id": f"S0{k}", "place": "bep", "camera": [{}], "lead": 5, "tail": 10, "people": []} for k in (3, 4))], music="cuong-quit"))
     frames = read_json(d / "clip.json")["shots"][-1]["end"]
     assert frames / 30 > 40                                             # the tune is 23 s
     inputs, graph = sound.mix(d, frames, 0)

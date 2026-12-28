@@ -39,7 +39,7 @@ def shot(people, n=40, **sheet):
     frames = [{"faces": [], "hands": [], "bodies": []} for _ in range(n)]
     track = whole_track("S01", frames, [{i: as_seen(f(i)) for i in range(n)} for f in people], H / W)
     cast = Cast.model_validate({"people": [{"id": f"P{k}", "character": c, "color_lab": (50, 0, 0), "tracklets": {"S01": [f"T{k}"]}, "crop": "x"}
-                                           for k, c in zip(range(1, len(people) + 1), ("teo", "beou", "ongcoc"))]})
+                                           for k, c in zip(range(1, len(people) + 1), ("man", "beou", "boman"))]})
     full = ShotSheet.model_validate({"shot": "S01", "set_id": "a", "background": {"svg": "a", "description": "a"}, **sheet})
     return retarget_shot(track, full, cast, W, H)
 
@@ -74,7 +74,7 @@ def test_a_standing_person_is_as_tall_as_in_the_clip_and_keeps_the_feet_still():
     rng = np.random.default_rng(1)
     params = shot([lambda i: person(360) + np.concatenate([rng.normal(0, 1.5, (33, 2)), np.zeros((33, 1))], axis=1)])
     f = params.people[0].frames
-    rig = rig_points("teo")
+    rig = rig_points("man")
     floors = [q.y + q.s * rig["floor"] for q in f]
     assert max(floors) - min(floors) < 3
     assert abs(np.mean(floors) - 1135) < 25                       # under the soles, half a face below the ankles
@@ -208,7 +208,7 @@ def test_glasses_slide_onto_the_eyes_and_stay_there():
 def test_who_comes_running_starts_small_and_far_and_arrives_where_the_clip_has_them():
     still = shot([lambda i: person(360)]).people[0].frames
     q = shot([lambda i: person(360)], overrides=[{"person": "P1", "start": 5, "end": 20, "field": "run", "value": "120 -150", "reason": "the owner wants him to run in"}]).people[0]
-    f, floor = q.frames, rig_points("teo")["floor"]
+    f, floor = q.frames, rig_points("man")["floor"]
     sole = lambda p: p.y + p.s * floor  # noqa: E731
     assert f[0].s / still[0].s < 0.85 and abs(sole(f[0]) - sole(still[0]) + 150) < 12
     assert all(b.s >= a.s for a, b in zip(f, f[1:]))
@@ -242,7 +242,7 @@ def test_older_tracks_still_load():
 def test_a_cord_round_a_neck_is_tied_until_it_comes_off():
     from clip2d.schemas import Camera, Cord, Puppet
 
-    who = {"P1": Puppet(person="P1", character="teo", frames=[None] * 30)}
+    who = {"P1": Puppet(person="P1", character="man", frames=[None] * 30)}
     c = Cord(name="rope", person="P1", start=0, end=29, middle=[{"at": 0, "on": "neck P3"}, {"at": 10, "on": "neck P3"}, {"at": 20, "on": "hands", "y": 80}])
     path = props.cord(c, who, [], 30, Camera(scale=1, x=0, y=0), lambda _p, _i, s: (100.0, 200.0) if s == "l" else (300.0, 200.0))
     assert path.around == "P3" and path.tied[:11] == [1.0] * 11 and path.tied[20:] == [0.0] * 10

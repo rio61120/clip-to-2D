@@ -23,8 +23,8 @@ from clip2d.result import Result
 from clip2d.schemas import Clip, ShotSheet, load
 from clip2d.workspace import Workspace
 
-RUNTIME = {"life.js": ASSETS / "life.js", "ambient.js": ASSETS / "ambient.js", "puppet.js": ASSETS / "puppet.js", "animals.js": ASSETS / "animals" / "animals.js", "subtitles.js": ASSETS / "subtitles.js",
-           "subtitles.ttf": ASSETS / "fonts" / "Baloo2-ExtraBold.ttf", **{p.name: p for p in TOON_RUNTIME}}
+RUNTIME = {"life.js": ASSETS / "life.js", "ambient.js": ASSETS / "ambient.js", "puppet.js": ASSETS / "puppet.js",
+           **{p.name: p for p in TOON_RUNTIME}}
 
 
 class RenderError(RuntimeError):
@@ -137,7 +137,7 @@ def run(job_dir: Path, ws: Workspace, r: Result, only: str | None = None, runner
             return
         r.info("the clip's own sound is not in this job (a mute clip, or an archive of an older version)")
     for shot in clip.shots:
-        for problem in sound.problems(load(ShotSheet, job_dir / "shots" / shot.id / "shot.json"), shot.end - shot.start):
+        for problem in sound.problems(load(ShotSheet, job_dir / "shots" / shot.id / "shot.json").sfx, shot.end - shot.start):
             r.error(f"{shot.id}: {problem}")
     if r.code >= 20:
         return

@@ -68,7 +68,7 @@ def test_two_people_beside_each_other_are_equally_tall_with_their_feet_on_one_fl
 def test_going_back_on_the_floor_makes_someone_smaller():
     where = {"person": "P1", "start": 0, "end": 39, "field": "floor", "reason": "further back in the room"}
     here, back = shot([lambda i: person(360)]).people[0].frames[20], shot([lambda i: person(360)], overrides=[{**where, "value": "0 -120"}]).people[0].frames[20]
-    sole = rig_points("teo")["floor"]
+    sole = rig_points("man")["floor"]
     assert (here.y + here.s * sole) - (back.y + back.s * sole) == pytest.approx(120, abs=2) and back.s < 0.9 * here.s
 
 
@@ -89,11 +89,11 @@ def test_the_edge_of_the_drawn_floor(tmp_path):
 
 
 def test_people_known_by_their_faces_stand_on_one_floor_too():
-    """Teo's body is longer than Beou's: level faces used to leave Beou's feet far above Teo's."""
+    """Mận's body is longer than Beou's: level faces used to leave Beou's feet far above Mận's."""
     t = build_track("S01", frames(40, lambda i: {"faces": [face(0.3, 0.35, w=0.25), face(0.7, 0.35, w=0.25)], "hands": [], "bodies": []}))
-    p = retarget_shot(t, sheet(), cast_for("teo", "beou"), 720, 1280)
+    p = retarget_shot(t, sheet(), cast_for("man", "beou"), 720, 1280)
     feet = {k: float(np.median(v)) for k, v in standing_on(p).items()}
     assert abs(feet["P1"] - feet["P2"]) < 5
     close = build_track("S01", frames(40, lambda i: {"faces": [face(0.3, 0.45, w=0.5), face(0.7, 0.45, w=0.5)], "hands": [], "bodies": []}))
-    q = retarget_shot(close, sheet(), cast_for("teo", "beou"), 720, 1280).people
+    q = retarget_shot(close, sheet(), cast_for("man", "beou"), 720, 1280).people
     assert q[0].frames[20].s == pytest.approx(q[1].frames[20].s, rel=0.02)          # close up, no feet to see: the faces are the clip's

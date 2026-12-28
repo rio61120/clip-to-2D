@@ -1,6 +1,6 @@
 ---
 name: clip-to-2d
-description: Make 2D cartoons with the owner's six toon characters (Tèo, Béo Ú, Mi Lém, Mẹ Tèo, Bà Tám, Ông Cộc). Two inputs. (1) A short clip (TikTok, Reels, Shorts link or a video file): everyone in it becomes one of the characters, with the clip's cuts, timing, gestures, contacts, expressions, clothes and sound. (2) A script, dialogue or story idea for these characters: script and storyboard with the owner, then the film with a Vietnamese voice for each character, moving lips, held poses, fixed Vietnamese places and their cat Cơm Nguội. Use for "biến clip này thành hoạt hình", "make this clip into animation", "re-animate this video with Tèo", "làm phim hoạt hình từ kịch bản này", "làm tập tiếp theo của Tèo", and to change a film made here. Not for narrated explainers without these characters.
+description: Make 2D cartoons with the owner's six toon characters (Mận, Béo Ú, Mi Lém, Mẹ Mận, Bà Tám, Bố Mận). Two inputs. (1) A short clip (TikTok, Reels, Shorts link or a video file): everyone in it becomes one of the characters, with the clip's cuts, timing, gestures, contacts, expressions, clothes and sound. (2) A script, dialogue or story idea for these characters: script and storyboard with the owner, then the film, drawn from 3D models with ink lines and flat colours, with a Vietnamese voice for each character, moving lips, fixed Vietnamese places and their cat Cơm Nguội. Use for "biến clip này thành hoạt hình", "make this clip into animation", "re-animate this video with Mận", "làm phim hoạt hình từ kịch bản này", "làm tập tiếp theo của Mận", and to change a film made here. Not for narrated explainers without these characters.
 ---
 
 # Clip to 2D
@@ -33,8 +33,8 @@ Clear: do it. Unclear: ask, never guess. Before starting, say in one line which 
 2. **The owner approves before you build**, and again after any change to what was approved.
 3. **One render at a time.**
 4. **Nothing of real people or brands in the picture:** no source frames, faces or on-screen text of a clip, no real logos, crests or sponsors. A clip's footage is never packaged, only its sound.
-5. **Characters stay as the owner drew them** (head, hair, body), one per person through the whole film. Clothes are what changes. No back views unless the owner asks.
-6. **Flat 2D, editable SVG.**
+5. **Characters stay as the owner drew them** (head, hair, body), one per person through the whole film. Clothes are what changes.
+6. **It looks drawn:** ink lines, flat colours, one step of shade. No gradients on people, no textures, nothing photographic.
 
 `C2D="<this skill>/scripts/clip-to-2d"` (Windows without Git Bash: `clip-to-2d.cmd`). Work happens in `$CLIP2D_WORKSPACE` (default `<project>/workspace/clip2d`). First use: `$C2D doctor --net`; when it does not PASS, [set up](references/intake.md#setup).
 
@@ -58,35 +58,35 @@ The clip's sound comes along by itself. Sound effects only when the owner asks: 
 
 ## 4. From a script
 
-The owner approves the words and the pictures; the voices are the clock; you choose poses, cuts and sets; the machine speaks, moves the lips, draws the changes between poses and measures what a viewer would trip over. One look for every film: [held poses](engines/motion/animation-principles/guide.md#held-poses), [cuts and a locked camera](engines/motion/shot-composition/guide.md#6-framing-a-script), [painted sets](engines/motion/set-drawing/guide.md#painted-sets). Result: `final.mp4`, 1080×1920, 30 fps.
+The owner approves the words and the pictures; the voices are the clock; you choose poses, places and cameras; the machine speaks, moves the lips, draws and measures what a viewer would trip over. People and places are 3D models that look drawn: build the scene as on a stage, then find the picture. Result: `final.mp4`, 1080×1920, 30 fps. It needs the voices and Blender (`doctor` says `films: installed`; else [set up](references/intake.md#setup)).
 
 | Step | Task | Open | Command | Done when |
 |---|---|---|---|---|
-| 1 | The script | [script](references/script.md#1-script) | | the owner said yes |
-| 2 | The storyboard | [storyboard](references/script.md#2-storyboard) | | the owner said yes |
+| 1 | The script, and [new people](references/story.md) in it | [script](references/script.md#1-script) | | the owner said yes to both |
+| 2 | Plan shots, clothes, music | [storyboard](references/script.md#2-storyboard), [Mận's world](references/world.md) | | every shot has a point |
 | 3 | Write it down for the machine | [film sheet](references/film.md) | `$C2D new film.json` | 0 |
 | 4 | Voices, and with them the time | [voices](references/film.md#voices) | `$C2D voice JOB` | no line that is hard to make out |
-| 5 | Record the owner's yes | [approval](references/film.md#approval) | `$C2D approve JOB` | after their yes to words, voices and storyboard |
-| 6 | Clothes for the occasion | [clothes](references/world.md#clothes) | `wear` in `film.json`, `$C2D dress JOB` | you checked `cast.png` |
-| 7 | Sets, things, sounds | [sets and things](references/film.md#sets-and-things) | write `set.json` and `shot.json`, `$C2D paint JOB`, `$C2D direct JOB` | 0 or 10 |
-| 8 | Poses | [what it reports](references/film.md#what-it-reports) | `$C2D retarget JOB` | nothing left in its report that is not meant |
-| 9 | Render | [render](references/render.md) | `$C2D render JOB` | frames match |
-| 10 | Review, hand over | [review](references/review.md) | `$C2D review JOB`, watch, `$C2D finish JOB` | `critic.md` filled, exported to `.outputs/clip2d/JOB/` |
+| 5 | Put it on the stage | [stage](references/film.md#stage) | `$C2D stage JOB` | you saw every sheet at full size; nothing left in its report that is not meant |
+| 6 | Owner approves | [approval](references/film.md#approval) | show the sheets and the sound, then `$C2D approve JOB` | the owner said yes |
+| 7 | Render | [render](references/render.md) | `$C2D render JOB` | frames match |
+| 8 | Review, hand over | [review](references/review.md) | `$C2D review JOB`, watch, `$C2D finish JOB` | `critic.md` filled, exported to `.outputs/clip2d/JOB/` |
 
 ## 5. Change a film
 
-- Still in the workspace: change its files and run again from the first step they belong to. A new `character`, different shots, and in a script other words or voices need a new approval; clothes, sets, props, poses and overrides do not.
+- Still in the workspace: change its files and run again from the first step they belong to. A new `character`, different shots, and in a script other words, voices, places or people in a shot need a new approval; clothes, things, poses, cameras and overrides do not.
 - Finished: `$C2D restore JOB` opens it as a new job ([restore](references/review.md#restore)).
 
 ## Where things are
 
 | Subject | Its one place |
 |---|---|
-| The film sheet of a script: words, voices, cuts, poses, camera | [film](references/film.md) |
-| The shot sheet: set, light, sounds; of a clip also camera and contacts | [direct](references/direct.md) |
-| Things people hold, wear, pull | [props](references/props.md) |
-| Changing what someone in a clip does; hand and face names for both | [overrides](references/overrides.md) |
-| How to frame, move, colour, draw | `engines/motion/`, `engines/hyperframes/rules/`: guides opened from a step, not steps |
-| Fixed places, Vietnamese things, the cat Cơm Nguội | [Tèo's world](references/world.md) |
-| The six characters and how they are built | [CHARACTERS](assets/toon/CHARACTERS.md); only `assets/toon/rig/` is edited |
+| The film sheet of a script: words, voices, cuts, poses, things, camera | [film](references/film.md) |
+| The shot sheet of a clip: set, light, camera, contacts, sounds | [direct](references/direct.md) |
+| Things people of a clip hold, wear, pull | [props](references/props.md) |
+| Changing what someone in a clip does; its hand and face names | [overrides](references/overrides.md) |
+| How to frame, move, colour, draw | `engines/motion/`, `engines/hyperframes/rules/` (clips): guides opened from a step, not steps |
+| Places, neighbours, clothes and the cat of films from a script | [Mận's world](references/world.md) |
+| Who a script brings in besides the cast; what only one story uses | [the people of one story](references/story.md) |
+| Vietnamese pieces for the drawn set of a clip | [painted](references/painted.md) |
+| The six characters and how they are built, for clips and in 3D | [CHARACTERS](assets/toon/CHARACTERS.md) |
 | Sound | [sound](references/sound.md) |

@@ -6,7 +6,7 @@ from clip2d.tracklets import build_track
 from test_tracklets import face, frames, hand
 
 CAST = Cast.model_validate({"schema_version": 1, "people": [
-    {"id": "P1", "character": "teo", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T1"]}, "crop": "cast/P1.jpg"},
+    {"id": "P1", "character": "man", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T1"]}, "crop": "cast/P1.jpg"},
     {"id": "P2", "character": "beou", "color_lab": [80, 5, 70], "tracklets": {"S01": ["T2"]}, "crop": "cast/P2.jpg"}]})
 
 
@@ -160,7 +160,7 @@ def test_validate_rejects_lean_that_is_not_an_angle(tmp_path):
 def test_no_contact_between_two_tracklets_of_one_person():
     """B's face was split in two tracklets: his hand must not be suggested as touching himself."""
     one = Cast.model_validate({"schema_version": 1, "people": [
-        {"id": "P1", "character": "teo", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T1", "T2"]}, "crop": "cast/P1.jpg"}]})
+        {"id": "P1", "character": "man", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T1", "T2"]}, "crop": "cast/P1.jpg"}]})
     assert suggest_contacts(two_people((0.33, 0.40 + 1.3 * 0.39)), one, "S01") == []
 
 

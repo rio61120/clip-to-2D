@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import threading
 import venv
 from pathlib import Path
@@ -57,7 +58,8 @@ def test_a_program_that_is_there_but_broken_does_not_count(tmp_path):
 
 def test_every_platform_has_every_program_pinned():
     rows = [x.split() for x in (ROOT / "toolchain.lock").read_text().splitlines() if not x.startswith("#")]
-    assert {(r[0], r[2]) for r in rows} == {(t, p) for t in TOOLS for p in PLATFORMS} and len(rows) == len(TOOLS) * len(PLATFORMS)
+    wanted = {(t, p) for t in TOOLS for p in PLATFORMS} | {("blender", p) for p in PLATFORMS - {"linux-arm64"}}     # Blender has no build for it
+    assert {(r[0], r[2]) for r in rows} == wanted and len(rows) == len(wanted) and len({r[1] for r in rows if r[0] == "blender"}) == 1
     assert all(len(r) == 5 and len(r[3]) == 64 and r[4].startswith("https://") and "latest" not in r[4] for r in rows)
 
 
@@ -112,3 +114,37 @@ def test_a_dropped_download_goes_on_where_it_stopped(tmp_path, monkeypatch):
             setup.download(url, tmp_path / "y", "0" * 64, None)
         server.shutdown()
     assert not (tmp_path / "y").exists() and not list((tmp_path / "tools").iterdir())
+
+
+def test_films_are_refused_before_anything_is_downloaded_where_there_is_no_blender(tmp_path, monkeypatch, capsys):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import setup
+    monkeypatch.setenv("CLIP2D_WORKSPACE", str(tmp_path))
+    monkeypatch.setattr(setup, "unsupported", lambda: None)
+    monkeypatch.setattr(setup.machine, "key", lambda: "linux-arm64")
+    monkeypatch.setattr(sys, "argv", ["setup.py", "--films"])
+    with pytest.raises(SystemExit) as stop:
+        setup.main()
+    assert stop.value.code == 40 and "without --films" in capsys.readouterr().err and not list(tmp_path.iterdir())
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a program of one line of shell")
+def test_blender_is_unpacked_once_and_replaced_by_another_version(tmp_path, monkeypatch):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import setup
+    pack, got = tmp_path / "pack/blender-9-linux-x64", []
+    pack.mkdir(parents=True)
+    (pack / "blender").write_text("#!/bin/sh\nexit 0\n")
+    (pack / "blender").chmod(0o755)
+    with tarfile.open(tmp_path / "b.tar.xz", "w:xz") as t:
+        t.add(pack, pack.name)
+    tools = tmp_path / "tools"
+    (tools / "blender/old").mkdir(parents=True)
+    monkeypatch.setattr(setup.machine, "blender", lambda tools: tools / "blender/blender")
+    monkeypatch.setattr(setup, "download", lambda url, dest, sha, cafile: got.append(url) or shutil.copyfile(tmp_path / "b.tar.xz", dest))
+    for version in ("9.0", "9.0", "9.1"):
+        monkeypatch.setattr(setup, "pinned", lambda tool: (version, "0" * 64, f"https://example.com/{version}.tar.xz"))
+        setup.install_blender(tools, None)
+        assert (tools / "blender/.version").read_text() == version and (tools / "blender/blender").is_file()
+    assert got == ["https://example.com/9.0.tar.xz", "https://example.com/9.1.tar.xz"] and not (tools / "blender/old").exists()
+    assert [p.name for p in tools.iterdir()] == ["blender"]

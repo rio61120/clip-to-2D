@@ -1,6 +1,6 @@
 # Direct each shot
 
-For a film from a script only [sets and things](film.md#sets-and-things) use this sheet. For a clip `$C2D direct JOB` creates `shots/Sxx/shot.json`, writes what the machine suggests to `suggestions.json` (contacts, camera anchor, floor), prints the region you have to draw (`draw_viewbox`), and checks everything. Work through the list below for every shot and rerun `direct` until it returns PASS; a warning you have read and accept is fine.
+For a film from a clip. `$C2D direct JOB` creates `shots/Sxx/shot.json`, writes what the machine suggests to `suggestions.json` (contacts, camera anchor, floor), prints the region you have to draw (`draw_viewbox`), and checks everything. Work through the list below for every shot and rerun `direct` until it returns PASS; a warning you have read and accept is fine.
 
 All places are in **work-video coordinates** (the clip's own pixels, `work` size in `clip.json`) unless a field says canvas pixels (the 720×1280 picture).
 
@@ -55,7 +55,7 @@ Where the machine read wrong, or the owner asks for something else: `overrides`,
 ## 6. Living set and light
 
 - `ambient`: one or two gentle motions of the set ([ambient world](../engines/hyperframes/rules/ambient-world.md)).
-- **Light** comes by itself ([render](render.md#light-and-shadow)). Only when it is plainly wrong, or the owner asks: `"light": {"side": "left|right|above", "colour": "#RRGGBB", "strength": 0–2}`, any of them; one shot's `light` counts for all shots of its `set_id` that have none. `strength` 0 gives flat colours without shadows. Look in `plate.jpg` which side the lamps and windows are on: the measured colours only know which side is brighter.
+- **Light** comes by itself ([render](render.md#light-and-shadow-of-a-clip)). Only when it is plainly wrong, or the owner asks: `"light": {"side": "left|right|above", "colour": "#RRGGBB", "strength": 0–2}`, any of them; one shot's `light` counts for all shots of its `set_id` that have none. `strength` 0 gives flat colours without shadows. Look in `plate.jpg` which side the lamps and windows are on: the measured colours only know which side is brighter.
 
 ## 7. The rest
 

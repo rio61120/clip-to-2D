@@ -6,7 +6,7 @@ import pytest
 from clip2d import finish as fin
 from clip2d import review
 from clip2d.cast import require_approval
-from clip2d.jsonio import atomic_write_json, read_json
+from clip2d.jsonio import read_json
 from clip2d.result import Result
 from clip2d.workspace import approve
 from test_review import setup

@@ -20,7 +20,7 @@
 
 ## Music and the air of a place
 
-For a script. **The air comes by itself** from the `when` of the set ([places](world.md#places)): birds on a fine day, crickets at night, wind before a storm, rain, and through a wall when the place is indoors. At the first shot of a storm there is lightning and a moment later its thunder. The music you choose, in `film.json`, for the whole film or for one shot (which then wins; `"none"` is silence):
+For a script. **The air comes by itself** from the [`when`](world.md#places) of the film or shot: birds on a fine day, crickets at night, wind before a storm, rain, and through a wall when the place is indoors. At the first shot of a storm there is lightning and a moment later its thunder. The music you choose, in `film.json`, for the whole film or for one shot (which then wins; `"none"` is silence):
 
 ```json
 {"music": "tung-tang", "shots": [{"id": "S04", "music": "none"}, {"id": "S06", "air": "sizzle"}]}
@@ -56,7 +56,7 @@ Changing them needs only `render` and `review`.
 
 For a clip only when the owner asks; for a script the few the approved storyboard names. They come only from `assets/sfx/` (free in monetised videos too; `manifest.json` gives the use and length of each, `LICENSES.md` the credits) and play over the clip's sound or the voices, which dips under each one and comes back.
 
-`$C2D retarget JOB` prints the **beats** of each shot (frame: who does what; of a script the frames of each pose). Place effects on them in `shot.json`:
+In a script they stand in `sfx` of the shot in `film.json`, `at` a word like everything there. For a clip `$C2D retarget JOB` prints the **beats** of each shot (frame: who does what); place effects on them in `shot.json`:
 
 ```json
 "sfx": [

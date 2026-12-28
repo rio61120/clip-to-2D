@@ -69,6 +69,6 @@ test('at night the set is dark, what is lit is not, and the ink stays ink', () =
 test('the guide lists every piece', () => {
   const guide = fs.readFileSync(path.join(__dirname, '../engines/motion/set-drawing/guide.md'), 'utf8')
   for (const n of names) assert.match(guide, new RegExp('^\\|.*`' + n + '`.*\\|', 'm'), n)
-  const world = fs.readFileSync(path.join(__dirname, '../references/world.md'), 'utf8')
-  for (const n of [...things, ...fs.readdirSync(path.join(__dirname, '../assets/places')).map((x) => x.slice(0, -5))]) assert.match(world, new RegExp('^\\|.*`' + n + '`.*\\|', 'm'), n)
+  const painted = fs.readFileSync(path.join(__dirname, '../references/painted.md'), 'utf8')
+  for (const n of [...things, ...fs.readdirSync(path.join(__dirname, '../assets/places')).map((x) => x.slice(0, -5))]) assert.match(painted, new RegExp('^\\|.*`' + n + '`.*\\|', 'm'), n)
 })

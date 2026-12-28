@@ -1,10 +1,10 @@
 /* People of the lane, for sets painted by paint.cjs: they fill a place, stay as they are and never speak. Built on the rig of the cast
  * (assets/toon), so that hands, feet, clothes and ink are the same hand's work; but every head, build and what they carry is their own.
  * Every one takes an id prefix, x, y of the feet, the size, and the side it looks to (1 right, -1 left), and gives SVG. Who there is:
- * references/world.md#people-of-the-lane. */
+ * references/painted.md#neighbours. */
 const Rig = require('../assets/toon/rig/rig.js')
 require('../assets/toon/toon.js')      // loads the cast and the clothes into the rig
-const { warp, oval, circle } = Rig.kit, { teo, metro } = Rig.characters
+const { warp, oval, circle } = Rig.kit, { man, meman } = Rig.characters
 const f = (v) => Math.round(v * 10) / 10
 const INK = '#020201', DARKER = 'rgba(40,20,30,.16)', TALL = 1010, SIZE = 450 / TALL      // a grown-up is 450 high at size 1
 
@@ -100,14 +100,14 @@ const folk = (name, body, { size = 1, wide = 1, limbs = 1 } = {}) => {
   return Rig.add({ ...body, id, body: body.id, name: id, expr: {}, colors: { ...body.colors, strand: '#a9a7a0', ...colors }, weaves: {}, poses: {}, limb: { ...body.limb, armW: body.limb.armW.map((w) => w * limbs), legW: body.limb.legW.map((w) => w * limbs) },
     views: { front34: { ...v, joints: J, neck: warp(v.neck, (x, y) => [507 + (x - 507) * neck, y]), torso_upper: of(v.torso_upper), torso_lower: of(v.torso_lower), pelvis: of(v.pelvis), torso_art: [], head } } })
 }
-folk('shopper', metro, { size: 0.86, wide: 1.3, limbs: 1.2 })
-folk('hawker', teo, { size: 0.82, limbs: 0.85 })
-folk('driver', teo, { size: 0.86, wide: 1.12, limbs: 1.25 })
-folk('thinker', teo, { size: 0.84, limbs: 0.75 })
-folk('player', teo, { size: 0.92, wide: 1.55, limbs: 1.3 })
-folk('boy', teo, { size: 0.95 })
-folk('girl', teo, { size: 0.95, limbs: 0.85 })
-folk('warden', metro, { size: 0.84, wide: 1.45, limbs: 1.05 })
+folk('shopper', meman, { size: 0.86, wide: 1.3, limbs: 1.2 })
+folk('hawker', man, { size: 0.82, limbs: 0.85 })
+folk('driver', man, { size: 0.86, wide: 1.12, limbs: 1.25 })
+folk('thinker', man, { size: 0.84, limbs: 0.75 })
+folk('player', man, { size: 0.92, wide: 1.55, limbs: 1.3 })
+folk('boy', man, { size: 0.95 })
+folk('girl', man, { size: 0.95, limbs: 0.85 })
+folk('warden', meman, { size: 0.84, wide: 1.45, limbs: 1.05 })
 
 // ---------- what they carry and sit on: 0, 0 at the feet, or in the hand ----------
 const p = (d, fill = 'none', w = 8) => `<path d="${d}" fill="${fill}"${w ? ` stroke="${INK}" stroke-width="${w}"` : ''}/>`

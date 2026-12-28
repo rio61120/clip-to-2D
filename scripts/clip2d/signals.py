@@ -78,7 +78,6 @@ def baselines(faces: list[dict]) -> dict[str, float]:
 def expressions(face: dict, baseline: dict[str, float] | None = None) -> dict[str, np.ndarray]:
     f = arrays(face)
     n = len(f["up"])
-    yaw = np.nan_to_num(f.get("yaw", np.zeros(n)), nan=0.0)
     openness, profile = _openness(f)
     own = baseline or {}
 

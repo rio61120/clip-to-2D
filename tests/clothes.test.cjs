@@ -49,15 +49,15 @@ test('clothes do not move the body: joints, hands and the floor stay', () => {
 
 test('sleeves: a long one is more cloth than a short one, and that more than none', () => {
   const cloth = (s) => {
-    const svg = Toon.render('teo', { down: 'lr', outfit: { top: { colour: C, sleeve: s, collar: 'round' } } }).split('teo-sleeve_right_ink"')[1]
-    return (svg.slice(0, svg.indexOf('<g id="teo-')).match(new RegExp(C, 'g')) || []).length
+    const svg = Toon.render('man', { down: 'lr', outfit: { top: { colour: C, sleeve: s, collar: 'round' } } }).split('man-sleeve_right_ink"')[1]
+    return (svg.slice(0, svg.indexOf('<g id="man-')).match(new RegExp(C, 'g')) || []).length
   }
   assert.ok(cloth('long') > cloth('short') && cloth('short') > cloth('none') && cloth('none') === 0, [cloth('long'), cloth('short'), cloth('none')].join(' '))
 })
 
 test('a watch stays on its side of the screen when the drawing is mirrored', () => {
   const face = '#5b6272', at = (view) => {
-    const svg = Toon.render('teo', { view, down: 'lr', outfit: { wrist: { side: 'right', colour: '#101010' } } }), a = svg.lastIndexOf('<g id="teo-forearm_', svg.indexOf(face))
+    const svg = Toon.render('man', { view, down: 'lr', outfit: { wrist: { side: 'right', colour: '#101010' } } }), a = svg.lastIndexOf('<g id="man-forearm_', svg.indexOf(face))
     return svg.slice(a, a + 40).includes('forearm_left') ? 'left' : 'right'
   }
   assert.deepStrictEqual([at('front'), at('right3'), at('left3')], ['left', 'left', 'right'])   // the character's own arm changes, the screen side does not

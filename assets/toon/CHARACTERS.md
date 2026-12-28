@@ -1,17 +1,19 @@
 # Toon cast
 
-The owner's six drawings (`src/<id>.svg`, untouched) rebuilt as jointed vector characters on one engine. Same proportions, colours, line weight and features as the drawings in every view and expression. Roles and traits come from [`characters/characteristic.md`](characters/characteristic.md); keep the two in step.
+The owner's six drawings (`src/<id>.svg`, untouched), rebuilt so that they can move. Same proportions, colours, line weight and features as the drawings in every view and expression. Roles and traits come from [`characters/characteristic.md`](characters/characteristic.md); keep the two in step.
 
 | Id | Name | Age | Role | Comic trait | Pose of the drawing |
 |---|---|---|---|---|---|
-| `teo` | Tèo | 15 | main character | pushy and quick to jump in, full of "bright" ideas that backfire | fist on hip, pointing |
-| `beou` | Béo Ú | 15 | Tèo's best friend | always hungry, gentle, yet often blurts out the plain truth | fist on hip, thumbs up |
-| `milem` | Mi Lém | 15 | Tèo's best friend | clever, deadpan, the one who exposes the other two | hand on hip, palm up |
-| `metro` | Mẹ Tèo | 35 | Tèo's mother | finds out everything, adds up the bill in a flash | hand on hip |
-| `batam` | Bà Tám | 60 | Tèo's grandmother | spoils her grandson no matter what, makes him eat more | arms crossed |
-| `ongcoc` | Ông Cộc | 65 | Tèo's grandfather | likes to act tech-savvy, always "back in my day…" | hand on cane, gesturing |
+| `man` | Mận | 15 | main character | pushy and quick to jump in, full of "bright" ideas that backfire | fist on hip, pointing |
+| `beou` | Béo Ú | 15 | Mận's best friend | always hungry, gentle, yet often blurts out the plain truth | fist on hip, thumbs up |
+| `milem` | Mi Lém | 15 | Mận's best friend | clever, deadpan, the one who exposes the other two | hand on hip, palm up |
+| `meman` | Mẹ Mận | 35 | Mận's mother | finds out everything, adds up the bill in a flash | hand on hip |
+| `batam` | Bà Tám | 60 | Mận's grandmother | spoils her grandson no matter what, makes him eat more | arms crossed |
+| `boman` | Bố Mận | 40 | Mận's father | mends everything himself and leaves it worse, "back in my day…", afraid of his wife | fist on hip, explaining |
 
-## Files
+They exist twice, after the same drawings: as jointed drawings for films from a clip (below), and as 3D models for films from a script: `scripts/toon3d/cast.py` (each one's sizes, face, hair, clothes), `people.py` (how a body is built), `acts.py` (poses, hands, faces). Whatever changes in one has to change in the other. After an edit look at `sheet.py` beside `src/<id>.svg`, at `poses.py` and at every occasion of the wardrobe with `wear.py` ([how](../../references/world.md#adding-to-it)).
+
+## Files of the drawn cast
 
 | Path | What it is |
 |---|---|
@@ -19,9 +21,7 @@ The owner's six drawings (`src/<id>.svg`, untouched) rebuilt as jointed vector c
 | `rig/chars/<id>.js` | one character: outlines per view, joints, colours, line weights. **Edit these** |
 | `rig/clothes.js` | other clothes on the same bodies (`ToonRig.dress`): tops, trousers, skirts, shoes, headwear, patterns, prints. The clothes in `chars/<id>.js` are only what a character wears when nothing else is said |
 | `rig/anims.js` | 29 moves (`ToonAnims`), written once and fitted to every body. The pipeline plays them through the `move` override ([acting moves](../../engines/hyperframes/rules/acting-moves.md)) |
-| `rig/export.cjs` | writes `characters/<id>/` |
-| `rig/qa.cjs` | checks outline, joints, feet, exported files, palette |
-| `characters/<id>/` | generated asset folder: model sheet, parts, expressions, eyes, mouths, hands, feet, accessories, animations, previews, `character.json`, `README.md`. Never edit by hand |
+| `rig/qa.cjs` | checks outline, joints, feet, colours |
 | `toon.js` | what the clip pipeline calls (`Toon.render`), 600×900 frame, face 280 wide centred at (300, 290), head tilts about (300, 403) |
 | `skeleton.json` | shoulders, resting hands, touchable parts per character; read by retarget |
 | `sheet.cjs` | review picture of every face, view and arm pose the pipeline uses |
@@ -31,12 +31,10 @@ The owner's six drawings (`src/<id>.svg`, untouched) rebuilt as jointed vector c
 ```bash
 M=<workspace>/clip2d/tools/hf/node_modules
 node assets/toon/toon.js                                  # skeleton.json
-node assets/toon/rig/export.cjs $M assets/toon/characters # folders and previews (ids to limit, --no-previews to skip pictures)
-node assets/toon/rig/qa.cjs $M assets/toon/characters     # must end with 0 problems for every character
+node assets/toon/rig/qa.cjs $M                            # must end with 0 problems for every character (ids to limit)
+node assets/toon/sheet.cjs $M <out.png>                   # every face, view and arm pose; look at it next to src/<id>.svg
 node --test tests/*.test.cjs
 ```
-
-Then look at `previews/model_sheet.png` next to the drawing and watch `previews/animations.mp4`.
 
 ## Why the lines hold together
 
@@ -49,4 +47,4 @@ Every hand has a back and a palm. Nobody chooses: the rig turns the wrist by the
 
 Which hands and faces a shot can ask for: [overrides](../../references/overrides.md); hands round a thing: [props](../../references/props.md#in-the-hand). The place in the hand where the thing sits is `grip_left` / `grip_right` of `joints()`.
 
-`live` moves the neutral face by degrees (eyes, brows, lids, closed mouth), which is what someone who follows the clip gets. The engine has more (20 expressions, 17 eye states, 22 mouths, 18 hands): `rig.render(id, pose)`, examples in each character's README.
+`live` moves the neutral face by degrees (eyes, brows, lids, closed mouth), which is what someone who follows the clip gets. The engine has more (20 expressions, 17 eye states, 22 mouths, 18 hands): `rig.render(id, pose)`.

@@ -96,7 +96,7 @@ def _seen(k, x, y):
                                    "camera": {"ref": len(k) - 1, "still": False, "k": list(k), "x": list(x), "y": list(y)}})
 
 
-ONE = Cast.model_validate({"schema_version": 1, "people": [{"id": "P1", "character": "teo", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T1"]}, "crop": "c.jpg"}]})
+ONE = Cast.model_validate({"schema_version": 1, "people": [{"id": "P1", "character": "man", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T1"]}, "crop": "c.jpg"}]})
 
 
 def test_shake_belongs_to_the_camera_and_a_nod_to_the_person():

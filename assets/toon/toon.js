@@ -23,17 +23,17 @@
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
     const rig = require('./rig/rig.js')
-    for (const id of ['teo', 'beou', 'milem', 'batam', 'ongcoc', 'metro']) require(`./rig/chars/${id}.js`)(rig)
+    for (const id of ['man', 'beou', 'milem', 'batam', 'boman', 'meman']) require(`./rig/chars/${id}.js`)(rig)
     require('./rig/clothes.js')(rig)
     module.exports = factory(rig, require('./rig/anims.js'))
   } else root.Toon = factory(root.ToonRig, root.ToonAnims)
 })(typeof self !== 'undefined' ? self : this, function (Rig, Anims) {
-  const IDS = ['teo', 'beou', 'milem', 'batam', 'ongcoc', 'metro']
+  const IDS = ['man', 'beou', 'milem', 'batam', 'boman', 'meman']
   const HEAD = [300, 290], NECK = [300, 403], FACE_W = 280
   const { at, inv, chain, T, S, R, f1, clamp } = Rig.kit
   // centre and width of the face on the owner's drawing, in the character's own units
-  const FACE = { teo: [474, 296.8], beou: [369.1, 190], milem: [300, 213.6], batam: [347.1, 255.4], ongcoc: [300.7, 211.6], metro: [482, 290] }
-  const WIDTH = { teo: 272.1, beou: 355.6, milem: 201.6, batam: 282.9, ongcoc: 256.2, metro: 262 }
+  const FACE = { man: [474, 296.8], beou: [369.1, 190], milem: [300, 213.6], batam: [347.1, 255.4], boman: [300.7, 211.6], meman: [482, 290] }
+  const WIDTH = { man: 272.1, beou: 355.6, milem: 201.6, batam: 282.9, boman: 256.2, meman: 262 }
   const VIEWS = { front: ['front', 1], right3: ['front34', 1], left3: ['front34', -1] }
   const FACES = {
     neutral: { expr: 'neutral' },
@@ -81,7 +81,7 @@
   }
   const screenSide = (facing, s) => ((s === 'l') === (facing === 1) ? 'right' : 'left')   // facing us, screen-left is their right
 
-  /** At rest a character stands the way the owner drew it (fist on hip, arms crossed, hand on cane). */
+  /** At rest a character stands the way the owner drew it (fist on hip, arms crossed). */
   function restPose(id, view, facing) {
     const c = chr(id), v = c.views[view].joints, a = c.views.front34.joints, ref = c.poses.reference.arms, arms = {}
     const mid = (j, i) => (j.shoulder_right[i] + j.shoulder_left[i]) / 2
@@ -89,26 +89,17 @@
       arms[side] = { ...ref[side] }
       if (ref[side].to) arms[side].to = ref[side].to.map((q, i) => q + mid(v, i) - mid(a, i))
     }
-    Object.assign(arms.right, hold(id, view))
     return { view, facing, arms }
   }
-  const crossed = (id) => { const c = chr(id), a = c.poses.reference.arms; return !c.carry && !!(a.right.to && a.left.to) }
-  /** a character's own prop stays in the right hand (Ông Cộc's cane) */
-  function hold(id, view) {
-    const k = chr(id).carry
-    return k ? { to: [k.at[view] || k.x, k.y], bend: -1, handAngle: 30, hand: 'fist' } : {}
-  }
+  const crossed = (id) => { const c = chr(id), a = c.poses.reference.arms; return !!(a.right.to && a.left.to) }
   function restWrists(id, view, facing, down = '', bend = null) {
-    const j = Rig.joints(id, bow(id, hang(id, restPose(id, view, facing), facing, down), facing, bend)), { m } = frame(id, view, facing)
+    const j = Rig.joints(id, bow(id, hang(restPose(id, view, facing), facing, down), facing, bend)), { m } = frame(id, view, facing)
     return { l: at(m, j['wrist_' + screenSide(facing, 'l')]), r: at(m, j['wrist_' + screenSide(facing, 'r')]) }
   }
 
-  /** Arms on these screen sides hang instead of holding the drawn pose; the hand with the cane stays on it. */
-  function hang(id, p, facing, down) {
-    for (const s of down || '') {
-      const side = screenSide(facing, s)
-      if (!(side === 'right' && chr(id).carry)) p.arms[side] = { ...REST[side] }
-    }
+  /** Arms on these screen sides hang instead of holding the drawn pose. */
+  function hang(p, facing, down) {
+    for (const s of down || '') { const side = screenSide(facing, s); p.arms[side] = { ...REST[side] } }
     return p
   }
 
@@ -206,7 +197,6 @@
     else if (o.mouth !== 'auto') p.mouth = o.mouth
     if (o.mouth === 'auto') p.mouthWide = 1
     if (o.open !== 1 && o.mouth !== 'auto' && o.face !== 'gasp') p.mouthOpen = o.open
-    if (c.carry && !(o.bend && o.bend.limbs)) p.props = { right: c.carry.prop }
     if (o.tilt) {   // the engine turns the head about its own joint; move it so that the turn is about NECK
       const n = [F.raw[0] + (NECK[0] - HEAD[0]) / F.k - v.joints.head[0], F.raw[1] + (NECK[1] - HEAD[1]) / F.k - v.joints.head[1]], q = at(R(o.tilt * facing), n)
       p.head = o.tilt * facing; p.headX = n[0] - q[0]; p.headY = n[1] - q[1]
@@ -221,7 +211,7 @@
       p['eye' + S1] = { up: shut, lo: 0 }
       if (!o['lid_' + (s === 'l' ? 'r' : 'l')]) p['brow' + S1] = [-0.22 * shut, 0]   // a wink pulls that brow down
     }
-    hang(id, p, facing, o.down)
+    hang(p, facing, o.down)
     if (o.bend) bow(id, p, facing, o.bend)
     if (o.flex) { p.sy = 1 + o.flex; p.sx = 1 / (1 + 0.8 * o.flex) }
     if (o.light) p.light = o.light
@@ -237,12 +227,11 @@
       const w = a.over || a.exact ? 0 : clamp(1 - d / sk.bone, 0, 1)   // near the resting hand, start from where it rests in this view
       const loose = o.flex && !a.over, foot = sk.views[o.view].ground
       const x0 = a.tx + (rest[s][0] - home[0]) * w, y0 = a.ty + (rest[s][1] - home[1]) * w, x = loose ? foot + (x0 - foot) * p.sx : x0, y = loose ? sk.floor + (y0 - sk.floor) * p.sy : y0
-      const held = side === 'right' && !!c.carry
       if (crossed(id) && !o['arm_' + (s === 'l' ? 'r' : 'l')]) p.arms[other] = { ...REST[other] }   // crossed arms come apart together
-      p.arms[side] = { to: at(back, [x, y]), space: 'canvas', stretch: 4, grow: a.grow || 1, hand: held ? 'fist' : HAND[a.hand] || a.hand, wide: a.wide, flip: a.palm, turning: a.turning,
-        ...(a.hand in THUMB && !held ? { thumb: THUMB[a.hand] * facing + (p.spine || 0) } : {}),
-        ...(a.angle === undefined || a.angle === null || held ? {} : { handAngle: a.angle * facing + (p.spine || 0), turn: a.turn === undefined ? 1 : a.turn }),
-        bend: 'auto', tuck: a.over && a.over !== 'self' ? (a.turn === undefined ? 1 : a.turn) : 0, layer: a.over && !(a.hand === 'wrap' && a.over === 'self' && !held) ? 'over' : Math.hypot(x - HEAD[0], y - HEAD[1]) < FACE_W * 0.85 ? 'top' : d > sk.bone * 0.3 || a.over ? 'mid' : undefined }
+      p.arms[side] = { to: at(back, [x, y]), space: 'canvas', stretch: 4, grow: a.grow || 1, hand: HAND[a.hand] || a.hand, wide: a.wide, flip: a.palm, turning: a.turning,
+        ...(a.hand in THUMB ? { thumb: THUMB[a.hand] * facing + (p.spine || 0) } : {}),
+        ...(a.angle === undefined || a.angle === null ? {} : { handAngle: a.angle * facing + (p.spine || 0), turn: a.turn === undefined ? 1 : a.turn }),
+        bend: 'auto', tuck: a.over && a.over !== 'self' ? (a.turn === undefined ? 1 : a.turn) : 0, layer: a.over && !(a.hand === 'wrap' && a.over === 'self') ? 'over' : Math.hypot(x - HEAD[0], y - HEAD[1]) < FACE_W * 0.85 ? 'top' : d > sk.bone * 0.3 || a.over ? 'mid' : undefined }
     }
     const q = o.move ? moved(id, p, o, facing) : p
     if (o.glasses) q.glasses = { ...o.glasses, dx: (o.glasses.dx || 0) * facing / F.k, dy: (o.glasses.dy || 0) / F.k, rot: (o.glasses.rot || 0) * facing }
@@ -295,8 +284,8 @@
   const fk = (p) => ['right', 'left'].some((s) => ((p.legs || {})[s] || {}).t !== undefined) || !!p.seated || !!p.onGround
   /** What retarget needs to know about each move: length, loop, and ground speed in rig-frame units per second. */
   function moves(id) {
-    const a = chr('teo').limb, b = chr(id).limb, stride = Math.min(1.25, (b.thigh + b.shin) / (a.thigh + a.shin)), carry = chr(id).carry
-    return Object.fromEntries(Anims.names.map((n) => [n, { dur: Anims.moves[n].dur, loop: Anims.moves[n].loop, speed: f1(Anims.moves[n].speed * stride * FACE_W / WIDTH[id]), ...(carry && !carry.moves.includes(n) ? { drops: true } : {}) }]))
+    const a = chr('man').limb, b = chr(id).limb, stride = Math.min(1.25, (b.thigh + b.shin) / (a.thigh + a.shin))
+    return Object.fromEntries(Anims.names.map((n) => [n, { dur: Anims.moves[n].dur, loop: Anims.moves[n].loop, speed: f1(Anims.moves[n].speed * stride * FACE_W / WIDTH[id]) }]))
   }
 
   /** Every colour of a drawing times [r, g, b]. */

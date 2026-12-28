@@ -88,21 +88,22 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
         cuts.append({"source": shot.start, "final": offset, "delta": delta})
         if delta is None or abs(delta) > 1:
             r.error(f"cut at source frame {shot.start} lands at {offset} in final.mp4")
-    asked: set[int] = set()
     if script:
-        from clip2d import held, weather
+        from clip2d import stage
 
         story = film.load_film(job_dir)
         if why := film.out_of_step(job_dir, story):
             r.error(why)
             return
         time = film.timeline(story, load(Speech, job_dir / film.LINES))
-        asked = held.meant(story, {s.id: load(ShotSheet, job_dir / "shots" / s.id / "shot.json") for s in clip.shots}, time)
-        asked |= {s.start + i for s in clip.shots if s.id in weather.storms(job_dir) for i in range(weather.FLASH)}
+        staged = stage.found(job_dir, story, time)
+        for level, problem in staged:
+            r.add(level, problem)
     # Re-detection is only a hint: shots that share a drawn set may change too little to score as a cut.
-    found = cut_frames(*scene_changes(final), fps=30)
+    # A film from a script is made of held poses that change at once, and cuts within a shot: there a jump means nothing.
+    found = [] if script else cut_frames(*scene_changes(final), fps=30)
     expected = {c["source"] for c in cuts}
-    for extra in sorted(f for f in found if f not in asked and all(abs(f - e) > 1 for e in expected)):
+    for extra in sorted(f for f in found if all(abs(f - e) > 1 for e in expected)):
         r.review(f"final.mp4 looks like it cuts at frame {extra}, where the source does not")
     still, light = look(final)
     if still > STILL_LIMIT and not script:       # a film from a script is made of held drawings
@@ -110,7 +111,7 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
     chroma, dark = colour(final)
     if dark > DARK_LIMIT:
         r.review(f"{dark:.0%} of the frames are dark: the look is bright (engines/motion/color-motion/guide.md)")
-    jumps = [f for f in pops(_grey(final), [c["source"] for c in cuts]) if f not in asked]
+    jumps = [] if script else pops(_grey(final), [c["source"] for c in cuts])
     if jumps:
         r.warn(f"the picture jumps on frames {', '.join(map(str, jumps))}: a pose or prop pops. In critic.md say why it is meant, "
                "or bridge it (engines/hyperframes/rules/acting-moves.md)")
@@ -124,7 +125,7 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
     elif heard is not None and heard < -50:
         r.review("final.mp4 is as good as silent: right only when the clip itself is")
 
-    coverage, missing, overrides, illustration, seen = {}, [], [], [], []
+    coverage, missing, overrides, illustration, seen = {}, [], [], [], [problem for _, problem in staged] if script else []
     for shot in clip.shots:
         folder = job_dir / "shots" / shot.id
         owner = people_in_shot(cast, shot.id)
@@ -159,9 +160,8 @@ def run(job_dir: Path, ws: Workspace, r: Result) -> None:
             overrides += [{"shot": shot.id, **o.model_dump()} for o in sheet.overrides]
             if sheet.illustration:
                 illustration.append(shot.id)
-            if (script or (folder / "track.json").is_file()) and (folder / "params.json").is_file():
-                params, track = load(Params, folder / "params.json"), None if script else load(Track, folder / "track.json")
-                for level, problem in sight.check(params, sheet, track, cast, job_dir) + (held.check(story, params, time) if script else []):
+            if (folder / "track.json").is_file() and (folder / "params.json").is_file():
+                for level, problem in sight.check(load(Params, folder / "params.json"), sheet, load(Track, folder / "track.json"), cast, job_dir):
                     r.add(level, problem)
                     seen.append(problem)
 

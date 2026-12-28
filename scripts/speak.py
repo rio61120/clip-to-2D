@@ -1,4 +1,4 @@
-"""Speaks the lines of a script and says when each letter falls. Runs in the voices' own Python (tools/voices, setup.py --voices),
+"""Speaks the lines of a script and says when each letter falls. Runs in the voices' own Python (tools/voices, setup.py --films),
 started by `voice` (clip2d/film.py): speak.py request.json folder -> folder/<line>.wav and folder/spoken.json.
 
 Every line is spoken several times; a Vietnamese recogniser listens, and the clearest take is kept. Its letters, found by forced

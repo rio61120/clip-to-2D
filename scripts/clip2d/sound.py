@@ -12,7 +12,7 @@ from clip2d.ffmpeg import channels, run as ff
 from clip2d.jsonio import digest, file_sha, read_json
 from clip2d.paths import ASSETS
 from clip2d.series import spans
-from clip2d.schemas import Clip, Film, Params, ShotSheet, load
+from clip2d.schemas import Clip, Film, Params, Sfx, ShotSheet, Speech, load
 from clip2d.workspace import FILM
 
 LIBRARY = ASSETS / "sfx"
@@ -53,7 +53,7 @@ def beds(job_dir: Path) -> list[dict]:
         for s in film.shots:
             name, walled = getattr(s, kind) or getattr(film, kind), False
             if name is None and kind == "air":
-                name, walled = weather.air(job_dir / "shots" / s.id / "set.json") or (None, False)
+                name, walled = weather.air(*weather.staged(job_dir, s.id))
             start, end = spans_[s.id].start, spans_[s.id].end
             if name in (None, SILENT):
                 last = None
@@ -71,9 +71,9 @@ def beds(job_dir: Path) -> list[dict]:
     return out
 
 
-def problems(sheet: ShotSheet, frames: int) -> list[str]:
+def problems(asked: list[Sfx], frames: int) -> list[str]:
     known, out = library(), []
-    for c in sheet.sfx:
+    for c in asked:
         if c.sound not in known:
             out.append(f"no sound {c.sound!r} in assets/sfx (have: {', '.join(sorted(known))})")
         if not 0 <= c.at < frames:
@@ -84,6 +84,13 @@ def problems(sheet: ShotSheet, frames: int) -> list[str]:
 def cues(job_dir: Path) -> list[dict]:
     """Every effect of the job in order, on the frames of the whole video."""
     out = []
+    if (job_dir / FILM).is_file():
+        from clip2d.film import LINES, timeline
+        from clip2d.stage import sfx
+
+        film = load(Film, job_dir / FILM)
+        time = timeline(film, load(Speech, job_dir / LINES))
+        return sorted(({"shot": s.id, "sound": c.sound, "frame": time.shots[s.id][0] + c.at, "gain": c.gain} for s in film.shots for c in sfx(s, time)), key=lambda c: c["frame"])
     for shot in load(Clip, job_dir / "clip.json").shots:
         path = job_dir / "shots" / shot.id / "shot.json"
         if path.is_file():

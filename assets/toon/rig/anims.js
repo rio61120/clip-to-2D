@@ -1,7 +1,7 @@
 /* Reusable moves for every toon character: ToonAnims.pose(name, t, opts) -> a pose for ToonRig.render.
  * Pure function of time. Each move is keyed on the body; forearms, hands, head, hair and shirt hem follow late
  * (overlap and follow-through are computed, not keyed). Feet are planted with inverse kinematics: they do not slide.
- * Units are the character's own: ground y 1022, standing centre x 510 (Tèo); other characters are scaled to match. */
+ * Units are the character's own: ground y 1022, standing centre x 510 (Mận); other characters are scaled to match. */
 (function (root, factory) {
   const api = factory()
   if (typeof module === 'object' && module.exports) module.exports = api
@@ -218,7 +218,7 @@
     return s
   }
 
-  /** The moves are keyed on Tèo's proportions; carry them over to another body: same angles, same gestures at the
+  /** The moves are keyed on Mận's proportions; carry them over to another body: same angles, same gestures at the
    *  same landmarks (face, temple, floor), steps and dips in proportion to the legs. */
   function carryBox(p, c) {   // both hands under the lower corners of a box held against the belly
     const j = c.views[p.view].joints, R1 = j.shoulder_right, L1 = j.shoulder_left, w = min(230, max(140, abs(L1[0] - R1[0]) * 0.62))
@@ -227,7 +227,7 @@
     return { ...p, arms: { right: { ...p.arms.right, ...at(cx - w / 2 - 12, 62) }, left: { ...p.arms.left, ...at(cx + w / 2 + 12, -62) } }, mid: BOX(cx - w / 2, base, w) }
   }
   function fit(p, rig, id) {
-    const a = rig.characters.teo, c = rig.characters[id]
+    const a = rig.characters.man, c = rig.characters[id]
     if (p.hold !== undefined) return carryBox(p, c)
     if (!c || c === a) return p
     const va = a.views[p.view], vc = c.views[p.view], kr = (c.limb.upper + c.limb.fore) / (a.limb.upper + a.limb.fore)
@@ -268,13 +268,6 @@
     if (opts.view) out.view = opts.view
     if (!opts.id && out.hold !== undefined) throw new Error('ToonAnims: hold_object needs { rig, id }')
     const done = opts.id ? fit(out, opts.rig, opts.id) : out
-    const ch = opts.id && opts.rig.characters[opts.id]
-    if (ch && ch.carry && ch.carry.moves.includes(name) && !(opts.pose && opts.pose.props)) {   // a walking stick: its tip stands on the floor
-      const k = ch.carry, V = ch.views[done.view], foot = done.legs.left || {}
-      const walks = k.steps.includes(name), dx = walks ? (foot.x || V.feet.left.x) - V.feet.left.x : 0
-      done.arms = { ...done.arms, right: { to: [(k.at[done.view] || k.x) + dx, k.y - (walks ? (foot.lift || 0) * 0.5 : 0)], bend: -1, handAngle: 30, hand: 'fist' } }
-      done.props = { ...done.props, right: k.prop }
-    }
     if (opts.facing) done.facing = opts.facing * (p.facing || 1)
     return merge(done, opts.pose || {})
   }

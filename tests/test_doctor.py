@@ -79,3 +79,28 @@ def test_workspace_ca_bundle_used_when_present(tmp_path, monkeypatch):
     assert doctor.ca_file(ws) == str(ws.tools / "ca.pem")
     monkeypatch.setenv("SSL_CERT_FILE", "/etc/own.pem")
     assert doctor.ca_file(ws) == "/etc/own.pem"
+
+
+def test_doctor_says_whether_films_can_be_made(ready, monkeypatch):
+    monkeypatch.setattr(doctor.machine, "key", lambda: "linux-x64")
+    monkeypatch.setattr(doctor.machine, "draws", lambda tools: True)
+
+    def films():
+        r = Result("doctor")
+        doctor.run(ready, r)
+        return r.outputs["films"], r.code
+
+    assert films() == ("not installed (only films from a script need it: run install again with --films)", 0)
+    blender, stamp, voices = doctor.machine.blender(ready.tools), ready.tools / "blender/.version", ready.tools / "voices/.ready"
+    blender.parent.mkdir(parents=True)
+    blender.write_text("")
+    voices.parent.mkdir()
+    voices.write_text(doctor.machine.voices_key(doctor.SKILL))
+    stamp.write_text("1.0")
+    assert films() == ("of an older version of the skill", 10)
+    stamp.write_text(next(x.split()[1] for x in (doctor.SKILL / "toolchain.lock").read_text().splitlines() if x.startswith("blender")))
+    assert films() == ("installed", 0)
+    monkeypatch.setattr(doctor.machine, "draws", lambda tools: False)
+    assert films() == ("Blender does not draw here", 10)
+    monkeypatch.setattr(doctor.machine, "key", lambda: "linux-arm64")
+    assert films()[0].startswith("not on this computer") and films()[1] == 0

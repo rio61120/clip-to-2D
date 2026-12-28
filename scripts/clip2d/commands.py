@@ -165,7 +165,7 @@ def cast_cmd(args: argparse.Namespace) -> int:
 def dress_cmd(args: argparse.Namespace) -> int:
     from clip2d import outfit
 
-    ws, r, d = _job(args, "dress")
+    ws, r, d = _job(args, "dress", "clip")
     if d:
         outfit.run(d, ws, r)
     return r.emit(args.json)
@@ -175,7 +175,7 @@ def dress_cmd(args: argparse.Namespace) -> int:
 def paint_cmd(args: argparse.Namespace) -> int:
     from clip2d import direct
 
-    ws, r, d = _job(args, "paint")
+    ws, r, d = _job(args, "paint", "clip")
     if d:
         direct.paint(d, ws, r)
     return r.emit(args.json)
@@ -185,7 +185,7 @@ def paint_cmd(args: argparse.Namespace) -> int:
 def direct_cmd(args: argparse.Namespace) -> int:
     from clip2d import direct
 
-    ws, r, d = _job(args, "direct")
+    ws, r, d = _job(args, "direct", "clip")
     if d:
         direct.run(d, r)
     return r.emit(args.json)
@@ -195,9 +195,24 @@ def direct_cmd(args: argparse.Namespace) -> int:
 def retarget_cmd(args: argparse.Namespace) -> int:
     from clip2d import retarget
 
-    ws, r, d = _job(args, "retarget")
+    ws, r, d = _job(args, "retarget", "clip")
     if d:
         retarget.run(d, ws, r)
+    return r.emit(args.json)
+
+
+def _stage_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("job_id")
+    p.add_argument("--shot", help="one shot only")
+
+
+@command("stage", _stage_args)
+def stage_cmd(args: argparse.Namespace) -> int:
+    from clip2d import stage
+
+    ws, r, d = _job(args, "stage", "script")
+    if d:
+        stage.run(d, ws, r, only=args.shot)
     return r.emit(args.json)
 
 
@@ -209,10 +224,12 @@ def _render_args(p: argparse.ArgumentParser) -> None:
 
 @command("render", _render_args)
 def render_cmd(args: argparse.Namespace) -> int:
-    from clip2d import render
+    from clip2d import render, stage
 
     ws, r, d = _job(args, "render")
-    if d:
+    if d and (d / FILM).is_file():
+        stage.render(d, ws, r, only=args.shot)
+    elif d:
         render.run(d, ws, r, only=args.shot, own_sound=None if args.clip_sound is None else args.clip_sound == "on")
     return r.emit(args.json)
 

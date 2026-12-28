@@ -8,11 +8,11 @@ import numpy as np
 
 from clip2d.jsonio import read_json
 from clip2d.paths import ASSETS
-from clip2d.schemas import Ambient, Clip, load
+from clip2d.schemas import Ambient, Clip, Film, load
 from clip2d.workspace import FILM
 
 STORM = ("giong", "mua")      # lightning at the first shot of each
-FLASH = 20                    # frames until its light is gone (assets/ambient.js)
+FLASH = 20                    # frames until its light is gone
 FAIR = "ngay"                 # what it is when a set says nothing
 
 
@@ -27,6 +27,16 @@ def asked(path: Path) -> tuple[list[str], bool]:
     return [names] if isinstance(names, str) else names, sheet.get("inside", read_json(place).get("inside", False) if place.is_file() else False)
 
 
+def staged(job_dir: Path, shot: str) -> tuple[list[str], bool]:
+    """The same for a shot of a film from a script."""
+    from clip2d.film import story_dir
+    from clip2d.stage import catalogue
+
+    film = load(Film, job_dir / FILM)
+    s = next(s for s in film.shots if s.id == shot)
+    return s.when or film.when, catalogue(story_dir(job_dir, film))["places"][s.place]["inside"]
+
+
 def hour(path: Path) -> list[float] | None:
     """What night or rain does to the people and things in front of a painted set: a factor for red, green, blue."""
     names, inside = asked(path)
@@ -36,11 +46,8 @@ def hour(path: Path) -> list[float] | None:
     return None if (out == 1).all() else [round(float(v), 3) for v in out]
 
 
-def air(path: Path) -> tuple[str, bool] | None:
-    """What a painted place sounds like, and whether it is heard through a wall. Of several the last in when.json drowns the others."""
-    if not path.is_file():
-        return None
-    names, inside = asked(path)
+def air(names: list[str], inside: bool) -> tuple[str, bool]:
+    """What a place sounds like at this hour, and whether it is heard through a wall. Of several the last in when.json drowns the others."""
     heard = [w["air"] for n, w in known().items() if n in names and "air" in w]
     return (heard or [known()[FAIR]["air"]])[-1], inside
 
@@ -51,7 +58,7 @@ def storms(job_dir: Path) -> dict[str, bool]:
     if not (job_dir / FILM).is_file():
         return out
     for shot in load(Clip, job_dir / "clip.json").shots:
-        names, inside = asked(job_dir / "shots" / shot.id / "set.json")
+        names, inside = staged(job_dir, shot.id)
         now = next((n for n in reversed(STORM) if n in names), None)
         if now and now != before:
             out[shot.id] = inside
@@ -60,11 +67,6 @@ def storms(job_dir: Path) -> dict[str, bool]:
 
 
 def falling(job_dir: Path, shot: str, given: list[Ambient]) -> list[Ambient]:
-    """The `ambient` of a shot with the rain and the lightning its set asks for."""
+    """The `ambient` of a clip's shot with the rain its set asks for."""
     names, inside = asked(job_dir / "shots" / shot / "set.json")
-    have, storm, more = {a.kind for a in given}, storms(job_dir), []
-    if "mua" in names and not inside and "rain" not in have:
-        more.append(Ambient(kind="rain"))
-    if shot in storm and "lightning" not in have:
-        more.append(Ambient(kind="lightning", amp=0.45 if storm[shot] else 1))
-    return [*given, *more]
+    return [*given, Ambient(kind="rain")] if "mua" in names and not inside and "rain" not in {a.kind for a in given} else given

@@ -103,22 +103,22 @@ def test_tracklet_without_shirt_colour_is_kept_and_flagged(tmp_path):
 def test_characters_by_presence():
     from clip2d.cast import assign_characters
 
-    assert assign_characters({"P1": 1.0, "P2": 5.0, "P3": 3.0}) == {"P2": "teo", "P3": "beou", "P1": "milem"}
+    assert assign_characters({"P1": 1.0, "P2": 5.0, "P3": 3.0}) == {"P2": "man", "P3": "beou", "P1": "milem"}
     six = assign_characters({f"P{k}": float(10 - k) for k in range(1, 7)})
-    assert [six[f"P{k}"] for k in range(1, 7)] == ["teo", "beou", "milem", "batam", "ongcoc", "metro"]
+    assert [six[f"P{k}"] for k in range(1, 7)] == ["man", "beou", "milem", "batam", "boman", "meman"]
 
 
-def test_single_person_clip_is_teo():
+def test_single_person_clip_is_man():
     from clip2d.cast import assign_characters
 
-    assert assign_characters({"P1": 2.0}) == {"P1": "teo"}
+    assert assign_characters({"P1": 2.0}) == {"P1": "man"}
 
 
-def test_cast_run_assigns_one_teo(tmp_path):
+def test_cast_run_assigns_one_man(tmp_path):
     ws, d = _job_with_tracks(tmp_path)
     run(d, ws, Result("cast"))
     people = read_json(d / "cast.json")["people"]
-    assert sorted(p["character"] for p in people) == ["beou", "teo"]
+    assert sorted(p["character"] for p in people) == ["beou", "man"]
 
 
 def test_character_edit_voids_approval_and_renders_as_written(tmp_path):
@@ -127,7 +127,7 @@ def test_character_edit_voids_approval_and_renders_as_written(tmp_path):
     approve(d, None)
     cast = read_json(d / "cast.json")
     for p in cast["people"]:
-        p["character"] = "ongcoc"
+        p["character"] = "boman"
     atomic_write_json(d / "cast.json", cast)
     r = Result("retarget")
     assert require_approval(d, r) is False and "approval stale" in r.messages[0]["msg"]
@@ -137,7 +137,7 @@ def test_character_edit_voids_approval_and_renders_as_written(tmp_path):
 
     sheet = ShotSheet.model_validate({"shot": "S01", "set_id": "x", "background": {"svg": "b.svg", "description": "x"}})
     params = retarget_shot(load(Track, d / "shots/S01/track.json"), sheet, load(Cast, d / "cast.json"), 180, 320)
-    assert [p.character for p in params.people] == ["ongcoc"]
+    assert [p.character for p in params.people] == ["boman"]
 
 
 def test_cast_and_params_carry_the_character():
@@ -159,3 +159,11 @@ def test_character_portrait_cache_follows_the_rig(tmp_path, monkeypatch):
     stale.write_bytes(b"old look")
     monkeypatch.setattr(cast_mod.machine, "node", lambda tools: tools / "none")   # no renderer: only a cache hit can answer
     assert cast_mod._portrait(ws, "beou") is None
+
+
+def test_a_job_made_before_the_characters_got_their_names_still_opens():
+    from pydantic import TypeAdapter
+
+    from clip2d.schemas import Character
+
+    assert [TypeAdapter(Character).validate_python(q) for q in ("teo", "metro", "boteo", "ongcoc", "beou")] == ["man", "meman", "boman", "boman", "beou"]

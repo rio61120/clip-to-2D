@@ -27,7 +27,7 @@ def setup(tmp_path, final_spans, work_spans=(("red", 1.0), ("blue", 1.0)), shots
         ids[s] = [t.id for t in track.people]
         atomic_write_json(d / "shots" / s / "track.json", track.model_dump())
     atomic_write_json(d / "cast.json", {"schema_version": 1, "people": [
-        {"id": "P1", "character": "teo", "color_lab": [50, 0, 0], "tracklets": ids, "crop": "c.jpg"}]})
+        {"id": "P1", "character": "man", "color_lab": [50, 0, 0], "tracklets": ids, "crop": "c.jpg"}]})
     return ws, d
 
 
@@ -69,7 +69,7 @@ def test_long_gap_between_tracklets_is_flagged(tmp_path):
     track = build_track("S01", det)
     atomic_write_json(d / "shots/S01/track.json", track.model_dump())
     atomic_write_json(d / "cast.json", {"schema_version": 1, "people": [
-        {"id": "P1", "character": "teo", "color_lab": [50, 0, 0], "tracklets": {"S01": [t.id for t in track.people]}, "crop": "c.jpg"}]})
+        {"id": "P1", "character": "man", "color_lab": [50, 0, 0], "tracklets": {"S01": [t.id for t in track.people]}, "crop": "c.jpg"}]})
     r = Result("review")
     review.run(d, ws, r)
     assert any("not drawn from frame 10 to 59" in m["msg"] for m in r.messages)

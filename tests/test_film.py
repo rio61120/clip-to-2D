@@ -49,9 +49,7 @@ def test_a_line_goes_on_over_a_cut():
     ({"music": "nhac-trend"}, "no music 'nhac-trend'"),
     ({"shots": [SHOTS[0], {**SHOTS[1], "air": "meow"}]}, "no air 'meow'"),
     ({"shots": [{**SHOTS[0], "until": 3}, SHOTS[1]]}, "no later shot goes on"),
-    ({"shots": [SHOTS[0], {**SHOTS[1], "until": 9}]}, "after the last word"),
-    ({"shots": [{**SHOTS[0], "set": "street"}, SHOTS[1]]}, "places.street does not say where teo stands"),
-    ({"shots": [{**SHOTS[0], "people": [{**p, "stand": "half"} for p in SHOTS[0]["people"]]}, SHOTS[1]]}, "`half` is for one person")])
+    ({"shots": [SHOTS[0], {**SHOTS[1], "until": 9}]}, "after the last word")])
 def test_a_wrong_film_sheet_is_told_before_anything_is_spoken(change, says):
     assert any(says in p for p in film.problems(script(**change))), film.problems(script(**change))
 
@@ -85,7 +83,7 @@ def test_the_yes_covers_words_voices_and_shots_not_poses_or_time(tmp_path, monke
     assert after(lambda f: f["shots"][1]["people"][0]["poses"][1].update(tilt=2)) == "valid"
     assert after(lambda f: f["lines"][1].update(text="Dạ thôi.")) == "stale"
     assert after(lambda f: f["lines"][1].update(text=LINES[1]["text"])) == "valid"
-    assert after(lambda f: f.update(voices={"teo": {"name": "Xuân Vĩnh"}})) == "stale"
+    assert after(lambda f: f.update(voices={"man": {"name": "Xuân Vĩnh"}})) == "stale"
 
 
 def test_a_step_of_the_other_kind_of_film_says_so(tmp_path, monkeypatch, capsys):
@@ -110,7 +108,7 @@ def test_without_the_voices_it_says_how_to_get_them(tmp_path, monkeypatch):
     monkeypatch.setattr(film, "_speak", real)
     r = Result("voice")
     film.voice(d, ws, r)
-    assert r.code == 40 and "--voices" in r.messages[-1]["msg"]
+    assert r.code == 40 and "--films" in r.messages[-1]["msg"]
 
 
 def test_a_recording_outside_the_job_is_refused(tmp_path, monkeypatch):
@@ -143,4 +141,4 @@ def test_an_old_voice_has_no_hiss_in_it(tmp_path):
 def test_every_made_up_voice_of_the_series_has_its_kept_sample():
     made = {who for who, v in film.VOICES.items() if (v.pitch, v.body, v.age) != (1, 1, 0)}
     assert {who for who, v in film.VOICES.items() if film._sample(v)} == made == {f.stem for f in (ROOT / "assets/voices").iterdir()}
-    assert film._sample(film.VOICES["teo"].model_copy(update={"rate": 4})) and film._sample(film.VOICES["teo"].model_copy(update={"pitch": 1.3})) is None
+    assert film._sample(film.VOICES["man"].model_copy(update={"rate": 4})) and film._sample(film.VOICES["man"].model_copy(update={"pitch": 1.3})) is None

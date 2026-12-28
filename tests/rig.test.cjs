@@ -1,17 +1,16 @@
-// node --test tests/rig.test.cjs   (the jointed rig, its moves and the exported character folders)
+// node --test tests/rig.test.cjs   (the jointed rig and its moves)
 const test = require('node:test')
 const assert = require('node:assert')
 const fs = require('fs')
-const os = require('os')
 const path = require('path')
 const TOON = path.join(__dirname, '..', 'assets', 'toon')
-const { R, A, NAMES, LIPSYNC, exportCharacter } = require(path.join(TOON, 'rig', 'export.cjs'))
-const QA = require(path.join(TOON, 'rig', 'qa.cjs'))
+const QA = require(path.join(TOON, 'rig', 'qa.cjs')), { NAMES } = QA      // loads the cast into the rig
+const R = require(path.join(TOON, 'rig', 'rig.js')), A = require(path.join(TOON, 'rig', 'anims.js'))
 const HF = path.join(process.env.CLIP2D_WORKSPACE || path.join(__dirname, '..', 'workspace', 'clip2d'), 'tools', 'hf', 'node_modules', 'sharp')
 
 test('the library is complete', () => {
   assert.ok(R.EXPR_IDS.length >= 20 && R.VIEWS.length === 5)
-  for (const m of Object.values(LIPSYNC)) assert.ok(R.MOUTH_IDS.includes(m), m)
+  for (const m of ['rest', 'a', 'e', 'i', 'o', 'u', 'mbp', 'fv', 'l', 'smile', 'laugh', 'scream']) assert.ok(R.MOUTH_IDS.includes(m), m)
   for (const h of ['relaxed', 'open_palm', 'fist', 'point', 'thumbs_up', 'thumbs_down', 'peace', 'wave', 'grab', 'hold_small', 'hold_large', 'pinch', 'stop', 'ok', 'crossed']) assert.ok(R.HAND_IDS.includes(h), h)
   for (const n of ['stand_idle', 'breathing', 'blinking', 'look_around', 'scratch_head', 'walk', 'run', 'sneak', 'jump', 'land', 'turn_around', 'wave', 'point', 'pick_up', 'hold_object', 'throw', 'push', 'pull', 'sit_down', 'stand_up',
     'slip', 'fall', 'dramatic_surprise', 'laugh_hard', 'angry_tantrum', 'facepalm', 'panic', 'embarrassed', 'talk']) assert.ok(A.names.includes(n), n)
@@ -39,17 +38,11 @@ test('loops close without a jump', () => {
   }
 })
 
-test('exported folders are valid, and are what the rig produces today', () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'toon-'))
-  try {
-    for (const id of NAMES) {
-      const dir = path.join(TOON, 'characters', id)
-      exportCharacter(id, tmp)
-      assert.deepStrictEqual(QA.checkFolder(dir, path.join(TOON, 'src', id + '.svg')), [])
-      const walk = (d) => fs.readdirSync(path.join(tmp, id, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]))
-      for (const f of walk('.')) assert.ok(fs.readFileSync(path.join(tmp, id, f), 'utf8') === fs.readFileSync(path.join(dir, f), 'utf8'), `${id}/${f} is old: run rig/export.cjs`)
-    }
-  } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
+test('every view is a sound drawing in the colours of the owner\'s', () => {
+  for (const id of NAMES) {
+    assert.deepStrictEqual(QA.palette(id), [])
+    for (const v of R.VIEWS) for (const [n, p] of Object.entries(A.POSES[v])) assert.deepStrictEqual(QA.svgProblems(R.render(id, p)), [], `${id} ${v} ${n}`)
+  }
 })
 
 test('the outline has no opening; the check does see one', { skip: !fs.existsSync(HF) }, async () => {
@@ -58,12 +51,12 @@ test('the outline has no opening; the check does see one', { skip: !fs.existsSyn
     const o = await QA.outline(sharp, id, A.pose(n, t, { rig: R, id }))
     assert.ok(o.leaks <= 4 && o.pieces === 1, `${id} ${n}: ${JSON.stringify(o)}`)
   }
-  const c = R.characters.teo, ink = c.ink
-  try { c.ink = 0; assert.ok((await QA.outline(sharp, 'teo', A.POSES.front.neutral)).leaks > 50) } finally { c.ink = ink }
+  const c = R.characters.man, ink = c.ink
+  try { c.ink = 0; assert.ok((await QA.outline(sharp, 'man', A.POSES.front.neutral)).leaks > 50) } finally { c.ink = ink }
 })
 
 test('a far arm folded in front of its own sleeve is not painted over by the shoulder cap', () => {
-  const draw = (f) => R.draw('ongcoc', { view: 'front34', arms: { left: { u: 0, f } } }, 'k-').body
+  const draw = (f) => R.draw('boman', { view: 'front34', arms: { left: { u: 0, f } } }, 'k-').body
   assert.ok(draw(140).includes('mask="url(#k-cap_left)"'))
   assert.ok(!draw(60).includes('<mask'))
 })

@@ -1,5 +1,5 @@
 """Round-trip for the retarget → render half: a synthetic track with a known head path is retargeted and
-rendered, then the head is found again in the video (largest skin-coloured blob: Tèo's face) and compared with the path.
+rendered, then the head is found again in the video (largest skin-coloured blob: Mận's face) and compared with the path.
 
 Usage: python -I bench/roundtrip.py [tools_dir]     (needs the installed runtime: HyperFrames + Chrome)
 The head blob's centroid is not the rig's head centre, so the check is on motion: after removing the
@@ -17,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "scripts"), str(HERE.parent / "tests")]
 TOL_PX = 4.0  # breath and sway pivot on the head centre, so the head itself stays on the tracked face
 N = 60
-SKIN = (252, 206, 168)  # Tèo's skin #fccea8, RGB like read_frames
+SKIN = (252, 206, 168)  # Mận's skin #fccea8, RGB like read_frames
 
 
 def main() -> None:
@@ -45,7 +45,7 @@ def main() -> None:
         path = [(0.45 + 0.12 * math.cos(2 * math.pi * i / N), 0.42 + 0.06 * math.sin(2 * math.pi * i / N)) for i in range(N)]
         track = build_track("S01", [{"faces": [face(x, y, w=0.35)], "hands": [], "bodies": []} for x, y in path])
         cast = Cast.model_validate({"schema_version": 1, "people": [
-            {"id": "P1", "character": "teo", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T1"]}, "crop": "c.jpg"}]})
+            {"id": "P1", "character": "man", "color_lab": [50, 0, 0], "tracklets": {"S01": ["T1"]}, "crop": "c.jpg"}]})
         folder = d / "shots" / "S01"
         sheet = ShotSheet.model_validate({"shot": "S01", "set_id": "x", "light": {"strength": 0},     # flat skin: shade would cut the blob
                                           "background": {"svg": "shots/S01/bg.svg", "description": "flat"}})
@@ -66,7 +66,7 @@ def main() -> None:
             n, labels, stats, cents = cv2.connectedComponentsWithStats(skin)
             k = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
             found.append(cents[k] * 720 / size.width)      # the page is 720 wide at every output size
-        expected = [flexed(f, "teo", drawn_head(f)) for f in (params.people[0].frames[i] for i in sample)]
+        expected = [flexed(f, "man", drawn_head(f)) for f in (params.people[0].frames[i] for i in sample)]
         off = np.array(found[0]) - np.array(expected[0])
         errors = [float(np.hypot(*(np.array(f) - np.array(e) - off))) for f, e in zip(found, expected)]
         worst = max(errors)

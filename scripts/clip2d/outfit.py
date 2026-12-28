@@ -15,8 +15,8 @@ from clip2d.ffmpeg import read_frames
 from clip2d.jsonio import atomic_write_json, read_json
 from clip2d.paths import ASSETS
 from clip2d.result import Result
-from clip2d.schemas import Cast, Clip, Film, Occasion, Track, Wardrobe, load
-from clip2d.workspace import FILM, Workspace
+from clip2d.schemas import Cast, Clip, Occasion, Track, Wardrobe, load
+from clip2d.workspace import Workspace
 
 FILE = "outfits.json"
 HOME = "o-nha"      # as the owner drew them
@@ -37,13 +37,8 @@ def closet() -> dict[str, Occasion]:
 
 
 def worn(job_dir: Path, shot: str | None = None) -> dict[str, dict]:
-    """Person id -> outfit, in this shot or most of the time: what the occasion asks for in a film from a script, and over it
-    the parts that outfits.json names."""
+    """Person id -> outfit of outfits.json, in this shot or most of the time."""
     w, out = wardrobe(job_dir), {}
-    if (job_dir / FILM).is_file():
-        film, have = load(Film, job_dir / FILM), closet()
-        wear = {**film.wear, **next((s.wear for s in film.shots if s.id == shot), {})}
-        out = {p.id: have[wear[p.character]].who[p.character].model_dump(exclude_none=True) for p in load(Cast, job_dir / "cast.json").people if wear.get(p.character, HOME) != HOME}
     for more in (w.people, w.shots.get(shot or "", {})):
         for person, o in more.items():
             out[person] = {**out.get(person, {}), **o.model_dump(exclude_none=True)}

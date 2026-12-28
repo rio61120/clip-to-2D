@@ -72,14 +72,14 @@ def match_across_shots(shots: dict[str, list[tuple]], max_delta_e: float = MAX_D
     return [[(s, t) for s, t, _, _ in p["members"]] for p in people]
 
 
-SUPPORTING = ("beou", "milem", "batam", "ongcoc", "metro")
-CHARACTER_NAMES = {"teo": "Tèo (vai chính)", "batam": "Bà Tám", "beou": "Béo Ú", "milem": "Mi Lém", "ongcoc": "Ông Cộc", "metro": "Mẹ Tèo"}
+SUPPORTING = ("beou", "milem", "batam", "boman", "meman")
+CHARACTER_NAMES = {"man": "Mận (vai chính)", "batam": "Bà Tám", "beou": "Béo Ú", "milem": "Mi Lém", "boman": "Bố Mận", "meman": "Mẹ Mận"}
 
 
 def assign_characters(presence: dict[str, float]) -> dict[str, str]:
-    """The most present person is Tèo; the others follow by presence through SUPPORTING (cycling)."""
+    """The most present person is Mận; the others follow by presence through SUPPORTING (cycling)."""
     ranked = sorted(presence, key=lambda pid: -presence[pid])
-    return {pid: "teo" if k == 0 else SUPPORTING[(k - 1) % len(SUPPORTING)] for k, pid in enumerate(ranked)}
+    return {pid: "man" if k == 0 else SUPPORTING[(k - 1) % len(SUPPORTING)] for k, pid in enumerate(ranked)}
 
 
 def require_approval(job_dir: Path, r: Result) -> bool:
@@ -126,7 +126,7 @@ def draw_sheet(job_dir: Path, ws: Workspace, cast: Cast, outfits: dict[str, dict
         y = 10 + k * row
         whole = job_dir / "cast" / f"{p.id}-clothes.jpg"
         crop = whole if whole.is_file() else job_dir / p.crop
-        if crop.is_file():        # nobody to compare with in a film from a script
+        if crop.is_file():        # gone in a restored job
             crop = Image.open(crop).convert("RGB")
             crop.thumbnail((320, 320))
             sheet.paste(crop, (10, y))

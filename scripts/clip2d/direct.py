@@ -10,11 +10,11 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from clip2d import film, machine, props, sound
+from clip2d import machine, props, sound
 from clip2d.jsonio import atomic_write_json
 from clip2d.paths import SKILL
 from clip2d.result import Result
-from clip2d.schemas import HAND_SHAPES, Cast, Clip, Contact, ShotSheet, Speech, Track, load
+from clip2d.schemas import HAND_SHAPES, Cast, Clip, Contact, ShotSheet, Track, load
 from clip2d.workspace import Workspace
 
 MIN_CONTACT_FRAMES = 4
@@ -134,14 +134,8 @@ def floor_edge(svg: Path) -> float | None:
 
 def scaffold(job_dir: Path) -> None:
     clip, cast = load(Clip, job_dir / "clip.json"), load(Cast, job_dir / "cast.json")
-    script = {s.id: s for s in film.load_film(job_dir).shots} if film.is_script(job_dir) else {}
     for shot in clip.shots:
         folder = job_dir / "shots" / shot.id
-        if script:
-            if not (folder / "shot.json").is_file():
-                sheet = ShotSheet(shot=shot.id, set_id=script[shot.id].set, background={"svg": f"shots/{shot.id}/bg.svg", "description": ""}, illustration=not (script[shot.id].people or script[shot.id].animals), ambient=[])
-                atomic_write_json(folder / "shot.json", sheet.model_dump())
-            continue
         track = load(Track, folder / "track.json")
         atomic_write_json(folder / "suggestions.json",
                           {"contacts": [c.model_dump() for c in suggest_contacts(track, cast, shot.id)],
@@ -191,7 +185,7 @@ def _check_svg(path: Path) -> str | None:
 def _check_move(shot: str, item, sheet: ShotSheet, cast: Cast, skeletons: dict, spec_of, r: Result) -> None:
     spec = spec_of(item.value)
     if spec is None:
-        r.error(f"{shot}: move for {item.person} must be '<name>' or '<name> <x>', name one of {', '.join(skeletons['teo']['moves'])}")
+        r.error(f"{shot}: move for {item.person} must be '<name>' or '<name> <x>', name one of {', '.join(skeletons['man']['moves'])}")
         return
     name, goal = spec
     who = next((p.character for p in cast.people if p.id == item.person), None)
@@ -208,8 +202,6 @@ def _check_move(shot: str, item, sheet: ShotSheet, cast: Cast, skeletons: dict, 
         r.warn(f"{shot}: {name} without an x stays on the spot and the feet slide: write '{name} <x>'")
     if not m["loop"] and item.end - item.start + 1 < round(m["dur"] * 30):
         r.warn(f"{shot}: {name} lasts {m['dur']} s ({round(m['dur'] * 30)} frames); {item.end - item.start + 1} frames cut it short")
-    if m.get("drops"):
-        r.warn(f"{shot}: {item.person} has no cane during {name}")
 
 
 AMBIENT_MAX = {"sway": 6, "cloth": 3, "bob": 8, "drift": 15, "flicker": 0.2}   # degrees, degrees, px, px/s, share of light
@@ -297,23 +289,8 @@ def _around(x0: float, y0: float, x1: float, y1: float) -> list[int]:
     return [math.floor(x0), math.floor(y0), math.ceil(x1) - math.floor(x0), math.ceil(y1) - math.floor(y0)]
 
 
-def _check_script(shot, sheet: ShotSheet, svg: Path, r: Result) -> None:
-    """What a film from a script says elsewhere, and how much of its set is seen."""
-    from clip2d.held import region
-
-    x, y, w, h = region(shot)
-    need = _around(x, y, x + w, y + h)
-    r.outputs[shot.id] = {"draw_viewbox": need}
-    _covers(shot.id, svg, need, "(the picture and 40 px round it, where the camera whips)", r)
-    if sheet.overrides or sheet.contacts or sheet.camera or sheet.floor:
-        r.error(f"{shot.id}: poses, touches and the camera of a script are in film.json; overrides, contacts, camera and floor in shot.json are for clips")
-    if sheet.set_id != shot.set:
-        r.error(f"{shot.id}: set_id is {sheet.set_id!r} here and {shot.set!r} in film.json")
-
-
 def validate(job_dir: Path, r: Result) -> None:
     clip, cast = load(Clip, job_dir / "clip.json"), load(Cast, job_dir / "cast.json")
-    script = {s.id: s for s in film.load_film(job_dir).shots} if film.is_script(job_dir) else {}
     for shot in clip.shots:
         folder = job_dir / "shots" / shot.id
         try:
@@ -324,8 +301,6 @@ def validate(job_dir: Path, r: Result) -> None:
         problem = _check_svg(job_dir / sheet.background.svg)
         if problem:
             r.error(f"{shot.id}: {problem} ({sheet.background.svg})")
-        elif script:
-            _check_script(script[shot.id], sheet, job_dir / sheet.background.svg, r)
         else:
             from clip2d.camera import shot_camera, visible_region
 
@@ -381,7 +356,7 @@ def validate(job_dir: Path, r: Result) -> None:
                 if m.on and m.on not in present:
                     r.error(f"{shot.id}: camera {m.kind} on {m.on}, who is not in this shot")
         _check_ambient(shot.id, sheet, job_dir, r)
-        for problem in sound.problems(sheet, frames):
+        for problem in sound.problems(sheet.sfx, frames):
             r.error(f"{shot.id}: {problem}")
         if sheet.layer_order is not None and set(sheet.layer_order) != present:
             r.error(f"{shot.id}: layer_order must list exactly {sorted(present)}")
@@ -396,17 +371,5 @@ def validate(job_dir: Path, r: Result) -> None:
 
 
 def run(job_dir: Path, r: Result) -> None:
-    if film.is_script(job_dir):
-        from clip2d.held import problems, warnings
-
-        script = film.load_film(job_dir)
-        if why := film.out_of_step(job_dir, script):
-            r.error(why)
-            return
-        time = film.timeline(script, load(Speech, job_dir / film.LINES))
-        for problem in problems(script, time):
-            r.error(problem)
-        for problem in warnings(script, time) if r.code < 30 else ():
-            r.warn(problem)
     scaffold(job_dir)
     validate(job_dir, r)

@@ -18,7 +18,7 @@ def test_engines_are_guides_with_their_licences():
     engines = SKILL / "engines"
     assert {p.name for p in engines.iterdir() if p.is_dir()} == {"motion", "hyperframes"}
     assert not list(engines.rglob("SKILL.md"))
-    assert all((engines / p).is_file() for p in ("motion/LICENSE", "motion/LICENSE.generative-illustration", "motion/LICENSE.animation-principles", "hyperframes/LICENSE"))
+    assert all((engines / p).is_file() for p in ("motion/LICENSE", "motion/LICENSE.generative-illustration", "motion/LICENSE.animation-principles", "motion/LICENSE.blender-procedural-animation", "hyperframes/LICENSE"))
 
 
 def test_links_lead_somewhere():
@@ -37,11 +37,11 @@ def test_links_lead_somewhere():
 def test_guides_name_what_the_code_has():
     rules = SKILL / "engines/hyperframes/rules"
     moves = (rules / "acting-moves.md").read_text()
-    assert all(f"`{m}`" in moves or f'"{m}"' in moves for m in json.loads((ASSETS / "toon/skeleton.json").read_text())["teo"]["moves"])
+    assert all(f"`{m}`" in moves or f'"{m}"' in moves for m in json.loads((ASSETS / "toon/skeleton.json").read_text())["man"]["moves"])
     assert all(f"`{s}`" in (rules / "moving-holds.md").read_text() for s in STILL)
     kinds = Ambient.model_fields["kind"].annotation.__args__
     assert all(f"`{k}`" in (rules / "ambient-world.md").read_text() for k in kinds)
-    assert set(kinds) == set(re.search(r"kinds: \[(.*?)\.\.\.", (ASSETS / "ambient.js").read_text()).group(1).replace("'", "").replace(" ", "").strip(",").split(",")) | {"motes", "rain", "snow", "lightning"}
+    assert set(kinds) == set(re.search(r"kinds: \[(.*?)\.\.\.", (ASSETS / "ambient.js").read_text()).group(1).replace("'", "").replace(" ", "").strip(",").split(",")) | {"motes", "rain", "snow"}
 
 
 def test_every_guide_is_reached_from_the_entry():
@@ -65,23 +65,28 @@ def test_the_guide_of_overrides_has_every_field_and_name_once():
 
 
 def test_the_guide_of_the_film_sheet_says_what_the_code_does():
+    from clip2d import schemas, stage
     from clip2d.film import VOICES as CAST, problems
-    from clip2d.held import SPOTS
-    from clip2d.schemas import Actor, Film, FilmShot, LensKey, Pose, Shake
+    from test_film import times
 
     text = (SKILL / "references/film.md").read_text(encoding="utf-8")
-    assert problems(Film.model_validate_json(re.search(r"```json\n(.*?)```", text, re.S)[1])) == []
-    fields = {f for m in (Actor, FilmShot, LensKey, Pose, Shake) for f in m.model_fields}
+    example = schemas.Film.model_validate_json(re.search(r"```json\n(.*?)```", text, re.S)[1])
+    assert problems(example) == stage.problems(example, times(example)) == stage.warnings(example, times(example)) == []
+    fields = {f for m in (schemas.FilmShot, schemas.Pose, schemas.Shake, schemas.HandDo, schemas.HandOn, schemas.Stuff, schemas.ThingKey, schemas.CameraKey, schemas.FilmSfx, schemas.Mood) for f in m.model_fields} - {"id"}
     assert {f for f in fields if not re.search(rf'[`"]{f}[`"]', text)} == set()
-    assert all(f"`{s}`" in text for s in SPOTS)
+    words = [v for f in ("do", "go", "legs") for v in schemas.Pose.model_fields[f].annotation.__args__[0].__args__] + [*schemas.CameraKey.model_fields["size"].annotation.__args__[0].__args__, *stage.catalogue()["fx"], *stage.catalogue()["moods"]]
+    assert [w for w in words if f"`{w}`" not in text] == []
     rows = {(name, *map(float, how)) for name, *how in re.findall(r"^\| [^|]+ \| ([^|]+) \| ([\d.]+) \| ([\d.]+) \| ([\d.]+) \|$", text, re.M)}
     assert rows == {(v.name, v.pitch, v.body, v.age) for v in CAST.values()}
 
 
-def test_the_guide_of_the_world_names_what_the_cat_can_do():
-    from clip2d.schemas import AnimalPose, Beast
+def test_the_guide_of_the_world_names_all_there_is():
+    from clip2d.jsonio import read_json
+    from clip2d.schemas import AnimalPose, Hour, Neighbour
+    from clip2d.stage import catalogue
 
     text = (SKILL / "references/world.md").read_text(encoding="utf-8")
-    names = [*Beast.model_fields, *AnimalPose.model_fields, "comnguoi"]
-    names += [v for f in ("pose", "mouth", "to") for v in AnimalPose.model_fields[f].annotation.__args__[0].__args__]
+    names = [f for f in AnimalPose.model_fields if f not in ("at", "over")] + [v for f in ("pose", "mouth") for v in AnimalPose.model_fields[f].annotation.__args__[0].__args__]
+    names += [*Hour.__args__, *Neighbour.__args__, *catalogue()["places"], *catalogue()["neighbours"], *read_json(ASSETS / "wardrobe.json"), "comnguoi"]
     assert [n for n in names if not re.search(rf'[`"]{n}[`"]', text)] == []
+    assert set(read_json(ASSETS / "when.json")) <= set(Hour.__args__)

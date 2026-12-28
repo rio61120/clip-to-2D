@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Install the clip-to-2d runtime on macOS or Linux (on Windows it hands over to install.ps1). Safe to run again.
 # Nothing has to be there already, and nothing of the machine is changed: all of it goes into $CLIP2D_WORKSPACE/tools.
+# bash install.sh: clips into animation. bash install.sh --films: films from a script too (Vietnamese voices and Blender).
 set -eu
 cd "$(dirname "$0")"
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"

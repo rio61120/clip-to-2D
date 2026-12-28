@@ -27,7 +27,6 @@ A prop is an SVG of its own in `props` of `shot.json`. One that moves is drawn a
 - Give a held thing a tight `viewBox`: `retarget` uses it to tell when the thing hides a face.
 - Back or palm comes by itself from the way the hand points. A hand held out or up shows the thing with the fingertips round it; one that hangs or lies in front of the body covers the thing with its back, so let the thing stick out, or raise the hand when it has to be seen. A long thing in a `wrap` lies along the hand: turn it with `rot` (a phone handed over sideways: about 70 one way or the other).
 - A microphone at the mouth: place the hand beside and under the mouth with `hand_left` / `hand_right`, so that its head and not the hand is in front of the face.
-- Ông Cộc's hand with the cane (screen-left from the front) always stays a fist: give him things in the other one.
 
 ## Glasses
 

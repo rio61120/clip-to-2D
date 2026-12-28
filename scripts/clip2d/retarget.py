@@ -16,7 +16,7 @@ from clip2d import sound
 from clip2d.paths import ASSETS
 from clip2d import face as live_face, ground, posing, props, whole
 from clip2d.acting import _drag, gestures, mumble, nods, talk, trail, whispers
-from clip2d.camera import camera_moves, CANVAS_H, CANVAS_W, fit_frame, shot_camera  # noqa: F401  (fit_frame re-exported)
+from clip2d.camera import camera_moves, CANVAS_H, CANVAS_W, shot_camera
 from clip2d.cast import require_approval
 from clip2d.direct import floor_edge, people_in_shot
 from clip2d.flex import MOST, flex
@@ -136,9 +136,6 @@ def flexed(f: PuppetFrame, character: str, q: tuple[float, float]) -> tuple[floa
 
 def on_screen(params: Params, i: int, pt: tuple[float, float]) -> tuple[float, float]:
     """A world point (canvas units at the widest frame) as seen on screen in frame i."""
-    if params.lens is not None:
-        e = params.lens[i]
-        return (pt[0] - e.x) * CANVAS_W / e.w, (pt[1] - e.y) * CANVAS_H / e.h
     if params.camera_path is None:
         return pt
     c = params.camera_path[i]
@@ -603,7 +600,7 @@ MOVE_IN = 8   # frames a move of the library takes to come in from the resting p
 def move_spec(value: str) -> tuple[str, float | None] | None:
     """The `move` override: "<name>", or "<name> <x>" to travel until the head is above canvas x."""
     name, _, x = value.strip().partition(" ")
-    if name not in _skeletons()["teo"]["moves"]:
+    if name not in _skeletons()["man"]["moves"]:
         return None
     try:
         return name, float(x) if x else None
@@ -1015,11 +1012,6 @@ def off_the_floor(params: Params, sheet: ShotSheet) -> list[str]:
 
 
 def run(job_dir: Path, ws: Workspace, r: Result) -> None:
-    from clip2d import film, held
-
-    if film.is_script(job_dir):
-        held.run(job_dir, ws, r)
-        return
     if not require_approval(job_dir, r):
         return
     from clip2d import sight      # it measures with this module

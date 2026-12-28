@@ -1,8 +1,8 @@
 # Drawing a set and its props
 
-Open before drawing `bg.svg` or a prop. Every set is drawn fresh for its film, but for the [places of Tèo's world](../../../references/world.md#places) in films from a script.
+Open before drawing `bg.svg` or a prop. For films from a clip: a script has [places in 3D](../../../references/world.md#places).
 
-1. **Layout.** From a clip: window, door, sofa, shelf where the clip has them. From a script: only what the lines and the storyboard need, where the action needs it.
+1. **Layout.** Window, door, sofa, shelf where the clip has them.
 2. **One system.** Same viewpoint, light source and line weight in every piece: outlines 3.5–7 px in a dark tint of the palette, thinner than the characters' ink so the set stays behind them.
 3. **Depth.** Far things paler and with less detail, near things darker. A near piece may be cut by the edge of the frame.
 4. **Dressed.** Two or three details that say who uses the place.
@@ -13,7 +13,7 @@ Open before drawing `bg.svg` or a prop. Every set is drawn fresh for its film, b
 
 ## Painted sets
 
-The look of films from a script: soft strokes of a wide brush for sky and light, round clouds, bushes in three greens, large plain fields, one dark outline. Write the set as a list in `shots/Sxx/set.json`; `$C2D paint JOB` makes `bg.svg` of every list. The same list gives the same picture.
+A quick way to a rich set: soft strokes of a wide brush for sky and light, round clouds, bushes in three greens, large plain fields, one dark outline. Write the set as a list in `shots/Sxx/set.json`; `$C2D paint JOB` makes `bg.svg` of every list. The same list gives the same picture.
 
 ```json
 {"viewBox": [-40, -40, 800, 1360], "line": 3.6, "seed": 11, "pieces": [
@@ -48,6 +48,6 @@ Pieces lie from far to near. After the name come its values in this order; what 
 - `viewBox` is what `direct` prints as `draw_viewbox`.
 - A nearer shot is a drawing of its own, never the wide set enlarged: its lines would get thick and its bushes huge. Two or three large pieces of the same place are enough (sky, a hedge, one leaf), out of the middle where the face is.
 - Rooms: walls and furniture as `box` and `path`, light on them as `brush`.
-- Ready-made [Vietnamese things](../../../references/world.md#things): roofs, windows, beds, a tea stall. One used in several films belongs there; one of a single film stays a `path`.
+- Ready-made [Vietnamese pieces](../../../references/painted.md): roofs, windows, beds, a tea stall, Mận's whole kitchen.
 
 Based on [Generative Illustration by iart.ai](https://github.com/iart-ai/generative-illustration-skills/tree/0663e9c405ebb3d9f06bdfbe212ab977a096ddd5), [MIT license](../LICENSE.generative-illustration).

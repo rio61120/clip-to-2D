@@ -4,11 +4,12 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
-from clip2d import film, outfit, render
+from clip2d import film, outfit, render, stage
 from clip2d.jsonio import atomic_write_json
 from clip2d.result import Result
 from clip2d.schemas import Print
 from scripts_media import SHOTS, script
+from test_film import times
 from test_cast import _job_with_tracks
 from test_render import job
 
@@ -68,16 +69,13 @@ def test_shots_change_single_parts(tmp_path):
 
 
 def test_a_script_names_the_occasion_and_a_shot_another(tmp_path):
-    shots = [SHOTS[0], {**SHOTS[1], "wear": {"teo": "di-ngu", "batam": "o-nha"}}]
-    story = script(shots=shots, wear={"teo": "tet", "batam": "tet"})
+    shots = [SHOTS[0], {**SHOTS[1], "wear": {"man": "di-ngu", "batam": "o-nha"}}]
+    story = script(shots=shots, wear={"man": "tet", "batam": "tet"})
     assert not film.problems(story)
-    atomic_write_json(tmp_path / film.FILM, story.model_dump(exclude_none=True))
-    atomic_write_json(tmp_path / "cast.json", film.cast_of(story).model_dump())
-    person = {p.character: p.id for p in film.cast_of(story).people}
-    first, second = outfit.worn(tmp_path, "S01"), outfit.worn(tmp_path, "S02")
-    assert first[person["teo"]]["head"]["kind"] == "turban" and person["batam"] in first
-    assert "head" not in second[person["teo"]] and person["batam"] not in second       # nothing of the feast is left at night
-    assert any("no occasion 'di-bien'" in p for p in film.problems(script(wear={"teo": "di-bien"})))
+    first, second = ({p["who"]: p["wear"] for p in stage.plan(story, s, times(story), tmp_path, (720, 1280))["people"]} for s in story.shots)
+    assert first["man"]["head"]["kind"] == "turban" and first["batam"]
+    assert "head" not in second["man"]       # nothing of the feast is left at night
+    assert any("no occasion 'di-bien'" in p for p in film.problems(script(wear={"man": "di-bien"})))
     assert any("batam has nothing for 'di-hoc'" in p for p in film.problems(script(wear={"batam": "di-hoc"})))
 
 

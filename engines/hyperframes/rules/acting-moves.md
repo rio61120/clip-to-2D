@@ -20,7 +20,7 @@ A `move` needs a `still` over the same frames. It comes in over 8 frames and goe
 | Doing | `wave` `point` `talk` `hold_object` `pick_up` `throw` `push` `pull` `sit_down` `stand_up` |
 | Comedy | `slip` `fall` `dramatic_surprise` `laugh_hard` `angry_tantrum` `facepalm` `panic` `embarrassed` |
 
-Watch them in `assets/toon/characters/<id>/previews/animations.mp4`; lengths are in that folder's `character.json`.
+Lengths in seconds: `moves` of the character in `assets/toon/skeleton.json`.
 
 ## Rules
 
@@ -28,7 +28,6 @@ Watch them in `assets/toon/characters/<id>/previews/animations.mp4`; lengths are
 - **Chains.** Two moves that touch (`end` 71, next `start` 72) join without a pause: `sit_down` then `stand_up`. Otherwise leave at least 20 frames between them.
 - **Walking.** `"walk 520"` walks until the head is above x 520 and the person stays there. The steps follow the distance, so feet never slide. At usual sizes a second covers about 150–250 px walking, three times that running, 60–100 sneaking; a longer way in the same time reads as a scurry, a shorter one as slow motion.
 - **Direction.** Moves face the way the person faces; `view` turns them.
-- **Cane.** Ông Cộc keeps it in the idle moves, `walk`, `sneak`, `wave`, `point` and `talk`. In the others it is gone, and `direct` says so.
 - **Hands on people.** Use `contacts`, not a move.
 - **Off the ground.** Every change of floor is a jump or a fall: never leave someone upright in mid-air.
 - **Back view.** `turn_around` shows the back for a moment; use it only when the owner asks.

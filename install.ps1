@@ -1,4 +1,5 @@
 # Install the clip-to-2d runtime on Windows 10 or 11. Start it with install.cmd (or install.sh from Git Bash). Safe to run again.
+# install.cmd: clips into animation. install.cmd --films: films from a script too (Vietnamese voices and Blender).
 # Nothing has to be there already, and nothing of the machine is changed: all of it goes into %CLIP2D_WORKSPACE%\tools.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'     # Windows PowerShell downloads many times slower with the bar

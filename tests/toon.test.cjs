@@ -9,7 +9,7 @@ const { svgProblems } = require(path.join(TOON, 'rig', 'qa.cjs'))
 const close = (a, b, d = 1) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= d
 
 test('the cast is the six of the series', () => {
-  assert.deepStrictEqual(Toon.ids.map((id) => Toon.characters[id].name), ['Tèo', 'Béo Ú', 'Mi Lém', 'Bà Tám', 'Ông Cộc', 'Mẹ Tèo'])
+  assert.deepStrictEqual(Toon.ids.map((id) => Toon.characters[id].name), ['Mận', 'Béo Ú', 'Mi Lém', 'Bà Tám', 'Bố Mận', 'Mẹ Mận'])
 })
 
 test('a shot can ask for every face, and the guide names them', () => {
@@ -32,7 +32,7 @@ test('every character renders every face, mouth and view as one valid svg', () =
 
 test('two puppets on one page never share an id, even as the same character', () => {
   const ids = (svg) => [...svg.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])
-  const a = ids(Toon.render('teo', { key: 'p0' })), b = new Set(ids(Toon.render('teo', { key: 'p1' })))
+  const a = ids(Toon.render('man', { key: 'p0' })), b = new Set(ids(Toon.render('man', { key: 'p1' })))
   assert.ok(a.length > 50 && a.every((x) => x.startsWith('p0-') && !b.has(x)))
 })
 
@@ -57,11 +57,11 @@ test('blink closes open eyes; a mouth overrides the face default; angry differs 
   assert.notStrictEqual(Toon.render('milem', { blink: true }), Toon.render('milem'))
   assert.ok(Toon.render('beou', { face: 'sleepy', mouth: 'o' }).includes('data-mouth="o"'))
   assert.ok(Toon.render('beou', { face: 'sleepy' }).includes('data-mouth="drool"'))
-  assert.notStrictEqual(Toon.render('teo', { face: 'angry' }), Toon.render('teo', { face: 'happy' }))
+  assert.notStrictEqual(Toon.render('man', { face: 'angry' }), Toon.render('man', { face: 'happy' }))
 })
 
 test('gasp breathes with the clock: the same second gives the same drawing, another one a different one', () => {
-  const at = (t) => Toon.render('ongcoc', { face: 'gasp', t })
+  const at = (t) => Toon.render('boman', { face: 'gasp', t })
   assert.strictEqual(at(1), at(1))
   assert.notStrictEqual(at(1), at(1.3))
 })
@@ -93,19 +93,18 @@ test('skeleton.json is the rig (node assets/toon/toon.js rewrites it)', () => {
 })
 
 test('deterministic, and unknown values throw', () => {
-  assert.strictEqual(Toon.render('ongcoc', { face: 'sleepy', t: 1.5 }), Toon.render('ongcoc', { face: 'sleepy', t: 1.5 }))
+  assert.strictEqual(Toon.render('boman', { face: 'sleepy', t: 1.5 }), Toon.render('boman', { face: 'sleepy', t: 1.5 }))
   assert.throws(() => Toon.render('ty'))
-  assert.throws(() => Toon.render('teo', { face: 'smug' }))
-  assert.throws(() => Toon.render('teo', { mouth: 'x' }))
+  assert.throws(() => Toon.render('man', { face: 'smug' }))
+  assert.throws(() => Toon.render('man', { mouth: 'x' }))
 })
 
-test('down lets an idle arm hang; a cane stays in the hand', () => {
+test('down lets an idle arm hang', () => {
   for (const view of Toon.views) {
-    const side = view === 'left3' ? 'right' : 'left', drawn = Toon.joints('teo', { view }), j = Toon.joints('teo', { view, down: 'r' })
+    const side = view === 'left3' ? 'right' : 'left', drawn = Toon.joints('man', { view }), j = Toon.joints('man', { view, down: 'r' })
     assert.ok(j['wrist_' + side][1] > drawn['wrist_' + side][1] + 50, view)
     assert.deepStrictEqual(j['wrist_' + (side === 'left' ? 'right' : 'left')], drawn['wrist_' + (side === 'left' ? 'right' : 'left')])
   }
-  assert.deepStrictEqual(Toon.joints('ongcoc', { down: 'lr' }).wrist_right, Toon.joints('ongcoc').wrist_right)
 })
 
 test('every move of the library plays on every character, comes in and goes out', () => {
@@ -138,11 +137,11 @@ test('a living face: every character, view and mouth is valid; eyes, brows and c
     for (const mouth of Toon.mouths) assert.deepStrictEqual(svgProblems(Toon.render(id, { view, live, mouth, open: 0.8 })), [], `${id} ${view} ${mouth}`)
     assert.deepStrictEqual(svgProblems(Toon.render(id, { view, live, face: 'happy', face2: 'neutral', mix: 0.4 })), [])
   }
-  const draw = (l) => Toon.render('teo', { key: 'k', live: { look: [0, 0], brow: [0, 0], up: 0, lo: 0, curve: 0, ...l } })
+  const draw = (l) => Toon.render('man', { key: 'k', live: { look: [0, 0], brow: [0, 0], up: 0, lo: 0, curve: 0, ...l } })
   const x = (l) => +draw(l).match(/id="k-pupil_right" transform="translate\(([-\d.]+)/)[1]
   assert.ok(x({ look: [-0.8, 0] }) < x({}) && x({}) < x({ look: [0.8, 0] }))
   for (const [name, l] of [['mouth', { curve: 1 }], ['eyebrow_right', { brow: [0.3, 0] }], ['eyelid_upper_right', { up: 0.5 }]]) assert.notStrictEqual(part(draw(l), name), part(draw({}), name), name)
-  assert.strictEqual(Toon.render('teo', { face: 'angry', live }), Toon.render('teo', { face: 'angry' }))   // a face asked for stays as drawn
+  assert.strictEqual(Toon.render('man', { face: 'angry', live }), Toon.render('man', { face: 'angry' }))   // a face asked for stays as drawn
 })
 
 test('screen-right is screen-right in a mirrored view too', () => {

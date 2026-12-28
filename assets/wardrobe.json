@@ -6,7 +6,7 @@
  "di-hoc": {
   "what": "to school: white shirt, red scarf; Mi Lém in the white áo dài of the upper school",
   "who": {
-   "teo": {
+   "man": {
     "top": {
      "colour": "#fbfaf6",
      "sleeve": "short",
@@ -65,9 +65,9 @@
   }
  },
  "di-ngu": {
-  "what": "for the night: a set of one patterned cloth; Ông Cộc in vest and shorts",
+  "what": "for the night: a set of one patterned cloth; Bố Mận in vest and shorts",
   "who": {
-   "teo": {
+   "man": {
     "top": {
      "colour": "#8fbfe0",
      "sleeve": "short",
@@ -171,7 +171,7 @@
      "colour": "#f3efe2"
     }
    },
-   "ongcoc": {
+   "boman": {
     "top": {
      "colour": "#fbfaf6",
      "sleeve": "none",
@@ -190,7 +190,7 @@
      "colour": "#f3efe2"
     }
    },
-   "metro": {
+   "meman": {
     "top": {
      "colour": "#b9a3dc",
      "sleeve": "short",
@@ -222,7 +222,7 @@
  "di-mua": {
   "what": "in the rain: a long raincoat, the hood up or a leaf hat",
   "who": {
-   "teo": {
+   "man": {
     "top": {
      "colour": "#f2c230",
      "sleeve": "long",
@@ -290,7 +290,7 @@
      "colour": "#f3efe2"
     }
    },
-   "ongcoc": {
+   "boman": {
     "top": {
      "colour": "#6f9a63",
      "sleeve": "long",
@@ -307,7 +307,7 @@
      "colour": "#f3efe2"
     }
    },
-   "metro": {
+   "meman": {
     "top": {
      "colour": "#e8604f",
      "sleeve": "long",
@@ -329,7 +329,7 @@
  "tet": {
   "what": "for Tết and weddings: áo dài, with a wound turban for all but Mi Lém",
   "who": {
-   "teo": {
+   "man": {
     "top": {
      "colour": "#c8262c",
      "sleeve": "long",
@@ -437,7 +437,7 @@
      "colour": "#6b2350"
     }
    },
-   "ongcoc": {
+   "boman": {
     "top": {
      "colour": "#26416f",
      "sleeve": "long",
@@ -465,7 +465,7 @@
      "colour": "#26416f"
     }
    },
-   "metro": {
+   "meman": {
     "top": {
      "colour": "#1f7a6c",
      "sleeve": "long",
@@ -498,7 +498,7 @@
  "nau-an": {
   "what": "an apron over what they have on",
   "who": {
-   "teo": {
+   "man": {
     "over": {
      "colour": "#7fb7a4",
      "pattern": {
@@ -534,7 +534,7 @@
      }
     }
    },
-   "ongcoc": {
+   "boman": {
     "over": {
      "colour": "#5d7fa8",
      "pattern": {
@@ -543,7 +543,7 @@
      }
     }
    },
-   "metro": {
+   "meman": {
     "over": {
      "colour": "#f6e7c8",
      "trim": "#e8604f",
@@ -558,7 +558,7 @@
  "ra-nang": {
   "what": "out in the sun: a leaf hat, or a cap",
   "who": {
-   "teo": {
+   "man": {
     "head": {
      "kind": "cap",
      "colour": "#3d6fb4"
@@ -582,16 +582,69 @@
      "colour": "#ecd593"
     }
    },
-   "ongcoc": {
+   "boman": {
     "head": {
      "kind": "conical",
      "colour": "#ecd593"
     }
    },
-   "metro": {
+   "meman": {
     "head": {
      "kind": "conical",
      "colour": "#ecd593"
+    }
+   }
+  }
+ },
+ "di-xe": {
+  "what": "on the scooter: helmets; Mẹ in her long jacket against the sun",
+  "who": {
+   "meman": {
+    "top": {
+     "colour": "#d97f9b",
+     "sleeve": "long",
+     "collar": "stand",
+     "closure": "zip",
+     "pattern": {
+      "kind": "flowers",
+      "colour": "#fdf0f2",
+      "colour2": "#f5c542",
+      "scale": 1.2
+     }
+    },
+    "head": {
+     "kind": "helmet",
+     "colour": "#3f78b8"
+    }
+   },
+   "man": {
+    "head": {
+     "kind": "helmet",
+     "colour": "#d8443c"
+    }
+   },
+   "beou": {
+    "head": {
+     "kind": "helmet",
+     "colour": "#3f8f5a"
+    }
+   },
+   "milem": {
+    "head": {
+     "kind": "helmet",
+     "colour": "#f0b43c"
+    }
+   },
+   "batam": {
+    "head": {
+     "kind": "helmet",
+     "colour": "#8a5aa8"
+    }
+   },
+   "boman": {
+    "head": {
+     "kind": "helmet",
+     "colour": "#5b6470"
     }
    }
   }

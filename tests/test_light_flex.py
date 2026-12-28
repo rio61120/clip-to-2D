@@ -57,27 +57,33 @@ def test_the_video_is_drawn_at_the_size_of_the_config(tmp_path, monkeypatch, con
 def test_the_hour_colours_people_and_gives_the_place_its_sound(tmp_path):
     path = tmp_path / "set.json"
     write = lambda **s: path.write_text(json.dumps(s))  # noqa: E731
-    write(place="nha-teo", when="dem")
+    write(place="nha-man", when="dem")
     r, g, b = weather.hour(path)
-    assert b > r and weather.air(path) == ("night", False)
+    assert b > r
     write(place="bep", when=["dem", "mua"])
     r, g, b = weather.hour(path)
-    assert r > b and weather.air(path) == ("rain", True)
-    write(place="nha-teo", when="tet")
-    assert weather.hour(path) is None and weather.air(path) == ("sparrows", False)
-    assert weather.hour(tmp_path / "none.json") is None and weather.air(tmp_path / "none.json") is None
+    assert r > b
+    write(place="nha-man", when="tet")
+    assert weather.hour(path) is None and weather.hour(tmp_path / "none.json") is None
+    assert [weather.air(*q) for q in ((["dem"], False), (["dem", "mua"], True), ([], False))] == [("night", False), ("rain", True), ("sparrows", False)]
     assert {w["air"] for w in weather.known().values() if "air" in w} <= set(sound.airs())
 
 
-def test_rain_falls_outside_and_lightning_strikes_where_the_storm_begins(tmp_path, monkeypatch):
-    still = {"set": "yard", "lead": 1, "people": []}
-    ws, d = script_job(tmp_path, monkeypatch, script(shots=[*SHOTS, *({"id": f"S0{k}", **still} for k in (3, 4, 5, 6))]))
-    for shot, when, place in (("S01", [], "dau-ngo"), ("S02", "giong", "dau-ngo"), ("S03", "giong", "nha-teo"), ("S04", "mua", "nha-teo"), ("S05", ["dem", "mua"], "bep"), ("S06", "mua", "dau-ngo")):
-        atomic_write_json(d / "shots" / shot / "set.json", {"place": place, "when": when})
+def test_rain_of_a_painted_set_falls_outside(tmp_path):
+    def kinds(place, when, given=()):
+        (tmp_path / "shots/S01").mkdir(parents=True, exist_ok=True)
+        atomic_write_json(tmp_path / "shots/S01/set.json", {"place": place, "when": when})
+        return [a.kind for a in weather.falling(tmp_path, "S01", list(given))]
+    assert kinds("nha-man", "mua") == ["rain"] and kinds("nha-man", []) == [] and kinds("bep", ["dem", "mua"]) == []
+    assert kinds("nha-man", "mua", [Ambient(kind="rain", count=60)]) == ["rain"]
+
+
+def test_a_storm_thunders_where_it_begins_and_is_heard_through_walls(tmp_path, monkeypatch):
+    rows = (("S01", [], "dau-ngo"), ("S02", ["giong"], "dau-ngo"), ("S03", ["giong"], "nha-man"), ("S04", ["mua"], "nha-man"), ("S05", ["dem", "mua"], "bep"), ("S06", ["mua"], "dau-ngo"))
+    old = {s["id"]: s for s in SHOTS}
+    shots = [{**old.get(i, {"id": i, "lead": 1, "camera": [{}]}), "place": place, "when": when} for i, when, place in rows]
+    ws, d = script_job(tmp_path, monkeypatch, script(shots=shots))
     assert weather.storms(d) == {"S02": False, "S04": False}
-    kinds = lambda shot, given=(): [a.kind for a in weather.falling(d, shot, list(given))]  # noqa: E731
-    assert [kinds(f"S0{k}") for k in range(1, 7)] == [[], ["lightning"], [], ["rain", "lightning"], [], ["rain"]]
-    assert kinds("S06", [Ambient(kind="rain", count=60)]) == ["rain"]
     under = [(b["name"], b["walled"]) for b in sound.beds(d)]
     assert under == [("sparrows", False), ("wind", False), ("rain", False), ("rain", True), ("rain", False), ("thunder", False), ("thunder", False)]
     atomic_write_json(d / "film.json", {**read_json(d / "film.json"), "air": "none"})

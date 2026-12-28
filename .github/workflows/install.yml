@@ -45,6 +45,35 @@ jobs:
         if: failure()
         run: printf '::error title=log::%s\n' "$(tail -c 3500 "$RUNNER_TEMP/log" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
 
+  # Voices, Blender and a short film from a script. Not on Windows: the machines there have no graphics driver Blender can draw with.
+  films:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with: { path: "dự án/.claude/skills/clip-to-2d" }
+      - name: Install
+        run: |
+          set -o pipefail
+          cd "dự án"
+          install() { bash .claude/skills/clip-to-2d/install.sh --films 2>&1 | tee "$RUNNER_TEMP/log"; }
+          install || true
+          libs="$(grep -o 'sudo apt install -y [a-z0-9. -]*' "$RUNNER_TEMP/log" | head -1)"
+          if [ -n "$libs" ]; then sudo apt-get update -q > /dev/null; $libs > /dev/null; install; fi
+          grep -q 'films: installed' "$RUNNER_TEMP/log"
+      - name: Make a film
+        run: |
+          set -o pipefail
+          cd "dự án"
+          workspace/clip2d/tools/venv/bin/python .claude/skills/clip-to-2d/bench/smoke_film.py 2>&1 | tee "$RUNNER_TEMP/log"
+      - name: Say what went wrong
+        if: failure()
+        run: printf '::error title=log::%s\n' "$(tail -c 3500 "$RUNNER_TEMP/log" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+
   bare-linux:
     runs-on: ubuntu-24.04
     container: ubuntu:24.04

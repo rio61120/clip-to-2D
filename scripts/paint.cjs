@@ -1,6 +1,6 @@
 /* Paints a set from a list of pieces (set.json -> bg.svg), so that every place of a series has one hand: soft strokes of a wide brush for
  * light and air, round clouds, bushes in three greens, one dark outline. Started by `clip-to-2d paint JOB`. What each piece takes:
- * engines/motion/set-drawing/guide.md#painted-sets; the things of things.cjs and the fixed places of assets/places: references/world.md.
+ * engines/motion/set-drawing/guide.md#painted-sets; the things of things.cjs and the fixed places of assets/places: references/painted.md.
  * The same list always gives the same picture.
  * usage: node paint.cjs set.json bg.svg */
 const fs = require('fs')

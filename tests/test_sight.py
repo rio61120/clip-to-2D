@@ -53,7 +53,7 @@ def seen(tmp_path, people, n=40, hand=None, **sheet):
     frames = [{"faces": [], "hands": [], "bodies": []} for _ in range(n)]
     track = whole_track("S01", frames, [{i: as_seen(f(i)) for i in range(n)} for f in people], H / W)
     cast = Cast.model_validate({"people": [{"id": f"P{k}", "character": c, "color_lab": (50, 0, 0), "tracklets": {"S01": [f"T{k}"]}, "crop": "x"}
-                                           for k, c in zip(range(1, len(people) + 1), ("teo", "beou"))]})
+                                           for k, c in zip(range(1, len(people) + 1), ("man", "beou"))]})
     full = ShotSheet.model_validate({"shot": "S01", "set_id": "a", "background": {"svg": "a", "description": "a"}, **sheet})
     params = retarget_shot(track, full, cast, W, H)
     return params, sight.check(params, full, track, cast, tmp_path)
@@ -70,7 +70,7 @@ def test_nothing_to_say_about_people_who_just_stand_there(tmp_path):
 def test_a_hand_on_its_own_face_is_reported_and_the_place_it_names_clears_it(tmp_path):
     params, _ = seen(tmp_path, [lambda i: person(360)])
     f = params.people[0].frames[20]
-    mouth = np.mean([sight._at(f, "teo", sight._grid(sight.rig_points("teo")["views"][f.view]["mouth"]))], axis=1)[0]
+    mouth = np.mean([sight._at(f, "man", sight._grid(sight.rig_points("man")["views"][f.view]["mouth"]))], axis=1)[0]
     _, said = seen(tmp_path, [lambda i: person(360)], overrides=[put("hand_right", f"{mouth[0]:.0f} {mouth[1]:.0f}")])
     (level, text), = said
     assert level == "review" and "P1's mouth behind their own right hand" in text and "the clip has no hand there" in text
@@ -85,7 +85,7 @@ def test_a_held_thing_in_front_of_the_face_is_reported(tmp_path):
     params, said = seen(tmp_path, [lambda i: person(360)], props=thing(0), overrides=beside)
     assert said == []
     f, h = params.people[0].frames[20], params.props[0].frames[20]
-    x, y = sight._at(f, "teo", np.array([[300, 290]]))[0]
+    x, y = sight._at(f, "man", np.array([[300, 290]]))[0]
     key = {"at": 0, "x": x - h.x, "y": y - h.y, "scale": 1.5}
     said = seen(tmp_path, [lambda i: person(360)], props=[{**thing(0)[0], "keys": [key]}], overrides=beside)[1]
     assert any("behind sign" in text for _, text in said)
@@ -96,7 +96,7 @@ def test_who_is_too_large_for_the_floor_is_reported_and_an_asked_for_size_only_n
     params, _ = seen(tmp_path, two)
     sheet = ShotSheet.model_validate({"shot": "S01", "set_id": "a", "background": {"svg": "a", "description": "a"}})
     large = params.model_copy(deep=True)
-    floor = sight.rig_points("teo")["floor"]
+    floor = sight.rig_points("man")["floor"]
     for f in large.people[0].frames:      # larger, the feet where they were
         f.y, f.s = f.y + f.s * floor - 1.5 * f.s * floor, 1.5 * f.s
     assert [level for level, text in sight.sizes(large, sheet) if "times as tall" in text] == ["review"]
@@ -113,7 +113,7 @@ def test_a_face_outside_the_picture_is_reported(tmp_path):
     for f in params.people[0].frames[10:30]:
         f.x += 400
     sheet = ShotSheet.model_validate({"shot": "S01", "set_id": "a", "background": {"svg": "a", "description": "a"}})
-    cast = Cast.model_validate({"people": [{"id": "P1", "character": "teo", "color_lab": (50, 0, 0), "tracklets": {"S01": ["T1"]}, "crop": "x"}]})
+    cast = Cast.model_validate({"people": [{"id": "P1", "character": "man", "color_lab": (50, 0, 0), "tracklets": {"S01": ["T1"]}, "crop": "x"}]})
     track = whole_track("S01", [{"faces": [], "hands": [], "bodies": []}] * 40, [{i: as_seen(person(360)) for i in range(40)}], H / W)
     assert [t for _, t in sight.faces(params, sheet, track, cast, tmp_path)] == ["S01 10..29: P1's face is outside the picture: camera.wide or aside, or stand"]
 

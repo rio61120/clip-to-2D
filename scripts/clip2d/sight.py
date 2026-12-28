@@ -33,21 +33,6 @@ def _at(f: PuppetFrame, who: str, pts: np.ndarray) -> np.ndarray:
     return np.array([flexed(f, who, on_body(f, _rot(p, NECK, f.tilt))) for p in pts])
 
 
-def face_spans(params: Params) -> list[tuple[float, float]]:
-    """From where to where down the picture each face is, people and animals, in the middle of the shot and at its ends."""
-    out = []
-    for i in sorted({0, params.frames // 2, params.frames - 1}):
-        for p in params.people:
-            if f := p.frames[i]:
-                v = rig_points(p.character)["views"][f.view]
-                ys = [on_screen(params, i, tuple(q))[1] for q in _at(f, p.character, np.concatenate([_grid(v["eyes"]), _grid(v["mouth"])]))]
-                out.append((min(ys), max(ys)))
-        for a in params.animals:        # the sitting cat is 220 high, its face the upper half
-            f = a.frames[i]
-            out.append((on_screen(params, i, (f.x, f.y - 220 * f.s))[1], on_screen(params, i, (f.x, f.y - 90 * f.s))[1]))
-    return out
-
-
 def _in_round(pts: np.ndarray, a, b, radius: float) -> np.ndarray:
     """Which points are closer than radius to the line from a to b."""
     a, d = np.asarray(a, float), np.asarray(b, float) - a
@@ -117,8 +102,8 @@ def _clip_too(track: Track, owner: dict[str, str], pid: str, a: int, b: int) -> 
     return sum(any(near(f, h, i) for f in faces for h in hands) for i in range(a, b + 1)) > 0.4 * (b - a + 1)
 
 
-def faces(params: Params, sheet: ShotSheet, track: Track | None, cast: Cast, job_dir: Path) -> list[tuple[str, str]]:
-    """(level, message) for each spell in which somebody's eyes or mouth cannot be seen. track: None for a film from a script."""
+def faces(params: Params, sheet: ShotSheet, track: Track, cast: Cast, job_dir: Path) -> list[tuple[str, str]]:
+    """(level, message) for each spell in which somebody's eyes or mouth cannot be seen."""
     out, owner = [], people_in_shot(cast, params.shot)
     boxes = {p.name: viewbox(job_dir / p.svg) for p in sheet.props if p.hold and p.z >= 0}      # a held thing is drawn tight in its viewBox; a loose one may be mostly air
     for p in params.people:
@@ -148,15 +133,12 @@ def faces(params: Params, sheet: ShotSheet, track: Track | None, cast: Cast, job
                     out.append(("review", f"{name}{who}: put {p.person} in front with layer_order, or part them"))
                     continue
                 whose = next(q for q in params.people if q.person == who)
-                screen, clip = "left" if side == "l" else "right", track is not None and _clip_too(track, owner, p.person, a, b)
-                if track is None:
-                    out.append(("review", f"{name}{'their own' if who == p.person else who + chr(39) + 's'} {screen} hand: move that hand in its pose, or say why it hides the face"))
-                    continue
+                screen, clip = "left" if side == "l" else "right", _clip_too(track, owner, p.person, a, b)
                 spot = _clear(params, p, next(i for i in range((a + b) // 2, b + 1) if whose.frames[i] and mask[i]), side, views["front"]["mouth"]) if who == p.person and mask[(a + b) // 2:b + 1].any() else None
                 out.append(("warning" if clip else "review", f"{name}{'their own' if who == p.person else who + chr(39) + 's'} {screen} hand"
                             + (": it is on the face in the clip too, so leave it when that is the story" if clip else ": the clip has no hand there")
                             + (f"; to clear it, hand_{screen} \"{spot}\"" if spot else f"; to clear it, hand_{screen} of {who}")))
-        out += [("review", f"{params.shot} {a}..{b - 1}: {p.person}'s face is outside the picture: {'camera.wide or aside, or stand' if track else 'move the lens or the person'}") for a, b in spans(gone, GAP, 12)]
+        out += [("review", f"{params.shot} {a}..{b - 1}: {p.person}'s face is outside the picture: camera.wide or aside, or stand") for a, b in spans(gone, GAP, 12)]
     return out
 
 
@@ -190,5 +172,5 @@ def sizes(params: Params, sheet: ShotSheet) -> list[tuple[str, str]]:
     return out
 
 
-def check(params: Params, sheet: ShotSheet, track: Track | None, cast: Cast, job_dir: Path) -> list[tuple[str, str]]:
+def check(params: Params, sheet: ShotSheet, track: Track, cast: Cast, job_dir: Path) -> list[tuple[str, str]]:
     return faces(params, sheet, track, cast, job_dir) + sizes(params, sheet)

@@ -31,7 +31,7 @@ def job(tmp_path, shots=(("S01", 0, 30),), people=True):
                  "blink": False, "roll_eyes": 0, "arm_l": None, "arm_r": None, "z": 0}
         atomic_write_json(folder / "params.json", {"schema_version": 1, "shot": s, "frames": b - a, "rig": "toon-v1",
                                                    "bg_extend": False, "camera": {"scale": 1, "x": 0, "y": 0},
-                                                   "people": [{"person": "P1", "character": "teo", "frames": [frame] * (b - a)}] if people else []})
+                                                   "people": [{"person": "P1", "character": "man", "frames": [frame] * (b - a)}] if people else []})
     return ws, d
 
 
@@ -39,8 +39,8 @@ def test_build_scene_embeds_params_and_background(tmp_path):
     ws, d = job(tmp_path)
     scene = render.build_scene(d, ws, "S01")
     html = (scene / "index.html").read_text()
-    assert 'id="wall"' in html and '"character":"teo"' in html and 'data-duration="1.0"' in html
-    assert all((scene / f).is_file() for f in ("gsap.min.js", "rig.js", "teo.js", "ongcoc.js", "toon.js", "life.js", "puppet.js"))
+    assert 'id="wall"' in html and '"character":"man"' in html and 'data-duration="1.0"' in html
+    assert all((scene / f).is_file() for f in ("gsap.min.js", "rig.js", "man.js", "boman.js", "toon.js", "life.js", "puppet.js"))
     assert not (scene / "chibi.js").exists()
 
 
@@ -116,7 +116,7 @@ def test_scene_ships_the_toon_rig(tmp_path):
     ws, d = job(tmp_path)
     scene = render.build_scene(d, ws, "S01")
     html = (scene / "index.html").read_text()
-    order = ["rig.js", "teo.js", "beou.js", "milem.js", "batam.js", "ongcoc.js", "metro.js", "toon.js", "puppet.js"]
+    order = ["rig.js", "man.js", "beou.js", "milem.js", "batam.js", "boman.js", "meman.js", "toon.js", "puppet.js"]
     assert all((scene / f).is_file() for f in order)
     assert (at := [html.index(f'<script src="{f}">') for f in order]) == sorted(at)
 

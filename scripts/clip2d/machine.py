@@ -30,7 +30,7 @@ def venv_python(tools: Path) -> Path:
 
 
 def voices_key(skill: Path) -> str:
-    """What the voices were installed from (setup.py --voices): another key, and they are out of date."""
+    """What the voices were installed from (setup.py --films): another key, and they are out of date."""
     return "".join(hashlib.sha256((skill / f).read_bytes()).hexdigest() for f in ("voices.lock", "assets/voices.json"))
 
 
@@ -44,6 +44,11 @@ def npm(tools: Path) -> list[str]:
 
 def hyperframes(tools: Path) -> list[str]:
     return [str(node(tools)), str(tools / "hf/node_modules/hyperframes/bin/hyperframes.mjs")]
+
+
+def blender(tools: Path) -> Path:
+    """The skill's own Blender, which draws films from a script."""
+    return tools / "blender" / {"darwin": "Blender.app/Contents/MacOS/Blender", "win32": "blender.exe"}.get(sys.platform, "blender")
 
 
 def use_tools(tools: Path) -> None:
@@ -62,12 +67,19 @@ def clean_env(tools: Path, **extra: str) -> dict[str, str]:
     return env
 
 
-def works(command: list[str]) -> bool:
+def works(command: list[str], timeout: float = 60) -> bool:
     """It starts and ends well. Being on PATH is not enough: an upgrade can leave a program without its libraries."""
     try:
-        return subprocess.run(command, capture_output=True, timeout=60, stdin=subprocess.DEVNULL).returncode == 0
+        return subprocess.run(command, capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
+
+
+def draws(tools: Path) -> bool:
+    """Blender starts and draws a small picture: without a usable graphics card or driver it starts and cannot draw."""
+    code = ("import bpy, os, sys, tempfile; r = bpy.context.scene.render; r.engine = 'BLENDER_EEVEE'; r.resolution_x = r.resolution_y = 32; "
+            "d = tempfile.mkdtemp(); r.filepath = os.path.join(d, 'x.png'); bpy.ops.render.render(write_still=True); os.remove(r.filepath); os.rmdir(d)")
+    return works([str(blender(tools)), "-b", "--factory-startup", "--python-exit-code", "1", "--python-expr", code], timeout=300)
 
 
 def installed_browser() -> str | None:
@@ -103,11 +115,12 @@ def missing_libraries(program: str) -> list[str]:
     return sorted({line.split()[0] for line in out.splitlines() if "not found" in line})
 
 
-# what the browser, OpenCV and MediaPipe need and a small Linux (a server, a container) lacks
+# what the browser, OpenCV, MediaPipe and Blender need and a small Linux (a server, a container) lacks
 APT = ("libnss3 libgbm1 libasound2{t} libatk1.0-0{t} libatk-bridge2.0-0{t} libatspi2.0-0{t} libcups2{t} libdbus-1-3 libxkbcommon0 libxcomposite1 "
-       "libxdamage1 libxfixes3 libxrandr2 libgl1 libgles2 libegl1 libglib2.0-0{t} libportaudio2")
+       "libxdamage1 libxfixes3 libxrandr2 libgl1 libgles2 libegl1 libglib2.0-0{t} libportaudio2 "
+       "libx11-6 libxi6 libxxf86vm1 libxrender1 libsm6 libice6 libgl1-mesa-dri")
 DNF = ("nss mesa-libgbm alsa-lib atk at-spi2-atk at-spi2-core cups-libs dbus-libs libxkbcommon libXcomposite libXdamage libXfixes libXrandr "
-       "libglvnd-glx libglvnd-gles libglvnd-egl glib2 portaudio")
+       "libglvnd-glx libglvnd-gles libglvnd-egl glib2 portaudio libX11 libXi libXxf86vm libXrender libSM libICE mesa-dri-drivers")
 
 
 def libraries_command() -> str:

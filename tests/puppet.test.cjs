@@ -14,9 +14,9 @@ test('draws the requested character at rig size', () => {
 })
 
 test('an arm target puts that wrist on the target', () => {
-  const svg = Puppet.frameSvg({ ...base, arm_l: { tx: 120, ty: 560, hand: 'fist', stretch: 1 } }, 0, 'teo')
-  assert.strictEqual(svg.replace(/^<svg [^>]*>/, ''), Toon.render('teo', { view: 'front', arm_l: { tx: 120, ty: 560, hand: 'fist' } }).replace(/^<svg [^>]*>/, ''))
-  const [x, y] = Toon.joints('teo', { arm_l: { tx: 120, ty: 560, hand: 'fist' } }).wrist_right
+  const svg = Puppet.frameSvg({ ...base, arm_l: { tx: 120, ty: 560, hand: 'fist', stretch: 1 } }, 0, 'man')
+  assert.strictEqual(svg.replace(/^<svg [^>]*>/, ''), Toon.render('man', { view: 'front', arm_l: { tx: 120, ty: 560, hand: 'fist' } }).replace(/^<svg [^>]*>/, ''))
+  const [x, y] = Toon.joints('man', { arm_l: { tx: 120, ty: 560, hand: 'fist' } }).wrist_right
   assert.ok(Math.hypot(x - 120, y - 560) < 1)
 })
 
@@ -32,7 +32,7 @@ test('placement: translate, scale, lean about the head', () => {
 })
 
 test('a still puppet is the same picture at any time; only the mouth changes it', () => {
-  const at = (t, o = {}) => Puppet.transform({ ...base, still: true }, t, 4) + Puppet.frameSvg({ ...base, still: true, ...o }, t, 'ongcoc')
+  const at = (t, o = {}) => Puppet.transform({ ...base, still: true }, t, 4) + Puppet.frameSvg({ ...base, still: true, ...o }, t, 'boman')
   assert.strictEqual(at(0.4), at(9.7))
   assert.notStrictEqual(at(0.4), at(0.4, { mouth: 'e' }))
   assert.notStrictEqual(Puppet.transform(base, 0.4, 4), Puppet.transform(base, 1.9, 4))
@@ -44,7 +44,7 @@ test('nod, wink and gesture change only the part that acts', () => {
   assert.strictEqual(nod[0], body); assert.notStrictEqual(nod[1], head)
   assert.strictEqual(wink[0], body); assert.notStrictEqual(wink[1], head)
   assert.notStrictEqual(wink[1], parts({ lid_l: 1, lid_r: 1 })[1])
-  const at = (swing) => Toon.joints('ongcoc', { view: 'left3', swing }), a = at({ u: 8, f: 118, wrist: -34, hand: 'offer' }), b = at({ u: 26, f: 132, wrist: 0, hand: 'point' })
+  const at = (swing) => Toon.joints('boman', { view: 'left3', swing }), a = at({ u: 8, f: 118, wrist: -34, hand: 'offer' }), b = at({ u: 26, f: 132, wrist: 0, hand: 'point' })
   assert.notDeepStrictEqual(a.wrist_left, b.wrist_left)
   for (const j of Object.keys(a)) if (!/^(elbow|wrist|hand|grip)_left$/.test(j)) assert.deepStrictEqual(a[j], b[j], j)
 })
@@ -61,7 +61,7 @@ test('the hand turns to the angle asked for as far as a wrist bends, in both fac
   const dir = (p, q) => Math.atan2(q[0] - p[0], q[1] - p[1]) * 180 / Math.PI, apart = (a, b) => Math.abs(((a - b + 540) % 360 + 360) % 360 - 180)
   let reached = 0
   for (const view of ['front', 'left3', 'right3']) for (const angle of [-150, -90, -45, 0, 60, 170]) {
-    const side = view === 'left3' ? 'left' : 'right', j = Toon.joints('teo', { view, arm_l: { tx: 200, ty: 600, hand: 'open', angle } })
+    const side = view === 'left3' ? 'left' : 'right', j = Toon.joints('man', { view, arm_l: { tx: 200, ty: 600, hand: 'open', angle } })
     const fore = dir(j['elbow_' + side], j['wrist_' + side]), got = dir(j['wrist_' + side], j['hand_' + side])
     assert.ok(apart(got, fore) < 67, `${view} ${angle}: wrist bent ${apart(got, fore)}`)
     if (apart(angle, fore) < 63) { reached++; assert.ok(apart(got, angle) < 2, `${view} ${angle}: ${got}`) }
@@ -86,19 +86,19 @@ test('the body bends over planted feet and the idle arm still starts from where 
     const want = [waist[0] + dx * Math.cos(r) - dy * Math.sin(r) + 10, waist[1] + dx * Math.sin(r) + dy * Math.cos(r) + 8]
     assert.ok(Math.hypot(b.neck[0] - want[0], b.neck[1] - want[1]) < 7, `${id} ${view}: ${b.neck} ${want}`)
   }
-  const walk = Toon.joints('teo', { bend: { spine: 0, px: 0, crouch: 0, feet: { l: [30, 20], r: [0, 0] } } }), rest = Toon.joints('teo', {})
+  const walk = Toon.joints('man', { bend: { spine: 0, px: 0, crouch: 0, feet: { l: [30, 20], r: [0, 0] } } }), rest = Toon.joints('man', {})
   assert.ok(walk.ankle_right[0] - rest.ankle_right[0] > 5 && walk.ankle_right[1] < rest.ankle_right[1] - 10 && walk.ankle_left[0] === rest.ankle_left[0])
 })
 
 test('one face turns into another by degrees', () => {
-  const at = (o) => Toon.render('teo', { view: 'front', ...o }), whole = new Set([0.2, 0.5, 0.85].map((mix) => at({ face: 'neutral', face2: 'doubt', mix })))
+  const at = (o) => Toon.render('man', { view: 'front', ...o }), whole = new Set([0.2, 0.5, 0.85].map((mix) => at({ face: 'neutral', face2: 'doubt', mix })))
   assert.strictEqual(whole.size, 3)
   assert.strictEqual(at({ face: 'neutral', face2: 'doubt', mix: 0 }), at({ face: 'neutral' }))
   for (const a of Toon.faces) for (const b of Toon.faces) assert.ok(!/NaN|undefined/.test(at({ face: a, face2: b, mix: 0.4 })), `${a} ${b}`)
 })
 
 test('a head is drawn again only above an arm that lies on that body', () => {
-  const arm = { tx: 200, ty: 600, hand: 'open', over: 'P1' }, head = (q) => Puppet.headSvg(base, 0, 'teo', 'p0', 0, 'P1', [base, q])
+  const arm = { tx: 200, ty: 600, hand: 'open', over: 'P1' }, head = (q) => Puppet.headSvg(base, 0, 'man', 'p0', 0, 'P1', [base, q])
   const svg = head({ ...base, arm_l: { ...arm, under: true } })
   assert.ok(svg.includes('id="p0h-head"') && !svg.includes('id="p0h-torso"'))
   assert.strictEqual(head({ ...base, arm_l: arm }), '')
@@ -123,7 +123,7 @@ test('a rope round a neck goes under the chin of every character and view, from 
 })
 
 test('the head in front of such a rope comes without its neck', () => {
-  const svg = Puppet.frameSvg({ view: 'front', face: 'neutral', mouth: 'auto', tilt: 0, blink: 0 }, 0, 'ongcoc', 'k', 3, 'face_only')
+  const svg = Puppet.frameSvg({ view: 'front', face: 'neutral', mouth: 'auto', tilt: 0, blink: 0 }, 0, 'boman', 'k', 3, 'face_only')
   assert.ok(svg.includes('k-head_base"') && !svg.includes('k-neck') && !svg.includes('k-torso'))
 })
 
@@ -167,10 +167,10 @@ test('matrix() reads the transforms of this page', () => {
 
 test('a shadow lies under the feet, shrinks under a jump and is not there without a floor or a light', () => {
   const f = { ...base, y: 100, bend: body, floor: true, light: LIGHT, air: 0 }, rx = (s) => Math.max(...[...s.matchAll(/ rx="([\d.]+)"/g)].map((m) => +m[1])), cy = (s) => +s.match(/ cy="([\d.]+)"/)[1]
-  const on = Puppet.shadow(f, 0, 'teo', 3), up = Puppet.shadow({ ...f, y: 0, air: 100 }, 0, 'teo', 3)
-  assert.ok(Math.abs(cy(on) - 100 - Toon.skeleton('teo').floor) < 2 && Math.abs(cy(up) - cy(on)) < 2, 'the shadow stays on the floor')
+  const on = Puppet.shadow(f, 0, 'man', 3), up = Puppet.shadow({ ...f, y: 0, air: 100 }, 0, 'man', 3)
+  assert.ok(Math.abs(cy(on) - 100 - Toon.skeleton('man').floor) < 2 && Math.abs(cy(up) - cy(on)) < 2, 'the shadow stays on the floor')
   assert.ok(rx(up) < 0.7 * rx(on))
-  assert.strictEqual(Puppet.shadow({ ...f, floor: false }, 0, 'teo', 3) + Puppet.shadow({ ...f, light: null }, 0, 'teo', 3), '')
+  assert.strictEqual(Puppet.shadow({ ...f, floor: false }, 0, 'man', 3) + Puppet.shadow({ ...f, light: null }, 0, 'man', 3), '')
   const plate = { shadow: { wide: 90, floor: 500 }, frames: [{ x: 10, y: 400, s: 1 }, { x: 10, y: 200, s: 1 }, null] }
   assert.ok(rx(Puppet.propShadow(plate, 1, LIGHT)) < rx(Puppet.propShadow(plate, 0, LIGHT)) && Puppet.propShadow(plate, 2, LIGHT) === '')
 })
@@ -194,17 +194,17 @@ test('a held thing goes to the hand as it is drawn', () => {
 
 test('fingers close round a thing on a layer in front of it, and the thing sits in the hand', () => {
   const arm = { tx: 100, ty: 600, hand: 'wrap', wide: 50, over: 'self', stretch: 1, angle: 40 }, pf = { ...base, arm_l: arm }
-  const body = Puppet.frameSvg(pf, 0, 'teo', 'p1'), over = Puppet.overSvg(pf, 0, 'teo', 'p1')
+  const body = Puppet.frameSvg(pf, 0, 'man', 'p1'), over = Puppet.overSvg(pf, 0, 'man', 'p1')
   assert.ok(body.includes('id="p1-hand_right"') && over && !over.includes('id="p1-hand_right"'))      // the palm stays behind
-  assert.notStrictEqual(over, Puppet.overSvg({ ...base, arm_l: { ...arm, wide: 90 } }, 0, 'teo', 'p1'))
-  const tip = (hand) => Puppet.hands({ ...base, arm_l: { ...arm, hand } }, 0, 'teo', 0, 'grip_').l, mid = Puppet.hands(pf, 0, 'teo', 0).l
+  assert.notStrictEqual(over, Puppet.overSvg({ ...base, arm_l: { ...arm, wide: 90 } }, 0, 'man', 'p1'))
+  const tip = (hand) => Puppet.hands({ ...base, arm_l: { ...arm, hand } }, 0, 'man', 0, 'grip_').l, mid = Puppet.hands(pf, 0, 'man', 0).l
   assert.ok(Math.hypot(tip('pinch')[0] - mid[0], tip('pinch')[1] - mid[1]) > 15 && Math.hypot(tip('fist')[0] - mid[0], tip('fist')[1] - mid[1]) < 0.2)
 })
 
 test('a thumb points up or down in the picture whichever way the arm goes', () => {
   const Rig = require(path.join(A, 'toon', 'rig', 'rig.js'))
   for (const facing of [1, -1]) for (const side of ['right', 'left']) for (const to of [[330, 760], [250, 560], [300, 380]]) for (const thumb of [180, 0]) {
-    const x = side === 'right' ? to[0] : 1000 - to[0], { info } = Rig.solve(Rig.characters.teo, { view: 'front', facing, arms: { [side]: { to: [x, to[1]], bend: 'auto', hand: 'fist', thumb } } }), a = info['arm_' + side]
+    const x = side === 'right' ? to[0] : 1000 - to[0], { info } = Rig.solve(Rig.characters.man, { view: 'front', facing, arms: { [side]: { to: [x, to[1]], bend: 'auto', hand: 'fist', thumb } } }), a = info['arm_' + side]
     const sgn = (side === 'right' ? 1 : -1) * (a.flip ? -1 : 1), way = a.u + a.f + a.wrist + (a.hand === 'thumbs_up_high' ? 0 : 90 * sgn)
     assert.ok(Math.cos((way - thumb) * Math.PI / 180) > 0.8, `${side} ${to} ${thumb}: ${way}`)
   }
@@ -213,19 +213,19 @@ test('a thumb points up or down in the picture whichever way the arm goes', () =
 test('the thumb is up, or in when the hand hangs, on every arm: back or palm is seen by the way a hand points', () => {
   const Rig = require(path.join(A, 'toon', 'rig', 'rig.js'))
   for (const facing of [1, -1]) for (const view of ['front', 'front34']) for (const side of ['right', 'left']) for (const [way, palm] of [[0, false], [60, false], [110, false], [-60, true], [-100, true], [180, true]]) {
-    const s = side === 'right' ? 1 : -1, { info } = Rig.solve(Rig.characters.teo, { view, facing, arms: { [side]: { u: way * s, f: 0, hand: 'open_palm' } } })
+    const s = side === 'right' ? 1 : -1, { info } = Rig.solve(Rig.characters.man, { view, facing, arms: { [side]: { u: way * s, f: 0, hand: 'open_palm' } } })
     assert.strictEqual(info['arm_' + side].flip, palm, `${view} ${side} ${way}`)
   }
   // an arm seen from the side swings with the thumb in front, the near one and the far one
-  for (const [side, palm] of [['right', false], ['left', true]]) assert.strictEqual(Rig.solve(Rig.characters.teo, { view: 'side', arms: { [side]: { u: 10, f: 5 } } }).info['arm_' + side].flip, palm)
-  const { hand } = Rig.kit, c = Rig.characters.teo
+  for (const [side, palm] of [['right', false], ['left', true]]) assert.strictEqual(Rig.solve(Rig.characters.man, { view: 'side', arms: { [side]: { u: 10, f: 5 } } }).info['arm_' + side].flip, palm)
+  const { hand } = Rig.kit, c = Rig.characters.man
   for (const k of ['open_palm', 'fist', 'point', 'thumbs_up', 'peace', 'wrap']) assert.notStrictEqual(hand(k, c, 50, true).fill + hand(k, c, 50, true).front, hand(k, c, 50, false).fill + hand(k, c, 50, false).front, k)
 })
 
 test('a hand turns over once, without flickering where either side will do', () => {
-  const s = Toon.skeleton('teo'), at = (deg) => ({ ...base, arm_l: { tx: s.shoulder_l[0] - Math.sin(deg * Math.PI / 180) * 1.9 * s.bone, ty: s.shoulder_l[1] + Math.cos(deg * Math.PI / 180) * 1.9 * s.bone, hand: 'open', exact: true } })
+  const s = Toon.skeleton('man'), at = (deg) => ({ ...base, arm_l: { tx: s.shoulder_l[0] - Math.sin(deg * Math.PI / 180) * 1.9 * s.bone, ty: s.shoulder_l[1] + Math.cos(deg * Math.PI / 180) * 1.9 * s.bone, hand: 'open', exact: true } })
   const frames = Array.from({ length: 60 }, (_, i) => at(10 + i * 1.5 + 6 * (i % 2)))
-  Puppet.turnHands(frames, 'teo', 0)
+  Puppet.turnHands(frames, 'man', 0)
   const palm = frames.map((f) => f.arm_l.palm)
   assert.ok(!palm[0] && palm[59] && palm.filter((v, i) => i && v !== palm[i - 1]).length === 1)
   assert.strictEqual(frames.filter((f) => f.arm_l.turning < 1).length, 2)
