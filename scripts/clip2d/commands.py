@@ -49,6 +49,8 @@ def approve_cmd(args: argparse.Namespace) -> int:
         elif missing:
             r.error("cast.json missing: run cast first")
         else:
+            if (d / FILM).is_file() and not any((d / "review" / "stage").glob("*-move.mp4")):
+                r.warn("nobody has seen a shot of this film move yet: stage JOB --shot Sxx --move, the hardest one (references/film.md#in-motion)")
             approve(d, args.note)
             r.info("script, voices and shots approved" if (d / FILM).is_file() else "cast and shot list approved")
             r.outputs["approval"] = approval_state(d)
@@ -204,6 +206,7 @@ def retarget_cmd(args: argparse.Namespace) -> int:
 def _stage_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("job_id")
     p.add_argument("--shot", help="one shot only")
+    p.add_argument("--move", action="store_true", help="that shot in motion, with its sound and without, before anything is approved")
 
 
 @command("stage", _stage_args)
@@ -211,8 +214,36 @@ def stage_cmd(args: argparse.Namespace) -> int:
     from clip2d import stage
 
     ws, r, d = _job(args, "stage", "script")
-    if d:
+    if d and args.move and not args.shot:
+        r.error("--move takes one shot: --shot Sxx, the hardest of the film")
+    elif d and args.move:
+        stage.move(d, ws, r, args.shot)
+    elif d:
         stage.run(d, ws, r, only=args.shot)
+    return r.emit(args.json)
+
+
+def _watch_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("film", help="a finished video, however it was made")
+    p.add_argument("--plan", help="JSON: scenes, moments, cuts, words (references/review.md)")
+    p.add_argument("--clip", help="the clip it was made after")
+    p.add_argument("--out", help="folder for the pictures and critic.md (reviews/<name of the film> of the workspace)")
+
+
+@command("watch", _watch_args)
+def watch_cmd(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from clip2d import watch
+    from clip2d.jsonio import read_json
+
+    ws, r = Workspace(workspace_root(args.workspace)), Result("watch")
+    film, clip, plan = (Path(p).expanduser().resolve() if p else None for p in (args.film, args.clip, args.plan))
+    for path in (film, clip, plan):
+        if path and not path.is_file():
+            r.error(f"file not found: {path}")
+    if r.code == 0:
+        watch.run(film, watch.Plan.model_validate(read_json(plan)) if plan else watch.Plan(), Path(args.out).expanduser().resolve() if args.out else ws.root / "reviews" / film.stem, r, clip)
     return r.emit(args.json)
 
 

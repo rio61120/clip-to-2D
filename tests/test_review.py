@@ -6,7 +6,7 @@ from clip2d.finish import finish
 from clip2d.jsonio import atomic_write_json, read_json
 from clip2d.result import Result
 from clip2d.tracklets import build_track
-from media import colors
+from media import answer, colors
 from test_render import job
 from test_tracklets import face, frames
 
@@ -82,7 +82,7 @@ def test_finish_refuses_unwatched(tmp_path):
     finish(d, ws, r)
     assert r.code == 30 and d.is_dir()
     critic = d / "review/critic.md"
-    critic.write_text(critic.read_text().replace("watched at real speed: no", "watched at real speed: yes, twice"))
+    answer(critic)
     r = Result("finish")
     finish(d, ws, r)
     assert r.code == 0 and not d.exists() and (ws.outputs / d.name / "final.mp4").is_file()
@@ -127,3 +127,34 @@ def test_a_single_jump_is_a_pop_but_a_cut_or_a_move_is_not():
     calm[20:] += 30
     assert review.pops(calm, []) == [20] and review.pops(calm, [20]) == []
     assert review.pops(np.cumsum(np.full((40, 160, 90), 15, np.float32), axis=0), []) == []
+
+
+def test_what_was_seen_stays_only_with_its_picture_and_its_film(tmp_path):
+    film, folder = colors(tmp_path / "a.mp4", [("red", 1.0)]), tmp_path / "r"
+    folder.mkdir()
+    for name in ("one.jpg", "two.jpg"):
+        (folder / name).write_bytes(name.encode())
+    rows = [("one.jpg", "a hand | on a\ncup"), ("two.jpg", "a blow")]
+    text = review.write_critic(folder, film, "a.mp4", rows)
+    assert len(review.open_points(text)) == 3 and "a hand on a cup" in text
+    for said in ("yes", "no", ""):
+        assert review.open_points(text.replace(review.UNWATCHED, f"{review.WATCHED} {said}"))[0].startswith("who watched")
+    loose = text.replace("a blow |  |", "a blow || it lands | hard")
+    assert review._answers(loose)["two.jpg"][1] == "it lands hard" and review._answers(text)["two.jpg"][1] == ""
+    answer(folder / "critic.md")
+    assert review._answers((folder / "critic.md").read_text())["one.jpg"][1] == "the hand lands"
+    with (folder / "critic.md").open("a") as f:
+        f.write("The cup is too small.\n")
+    text = review.write_critic(folder, film, "a.mp4", rows)
+    assert review.open_points(text) == [] and text.endswith("The cup is too small.\n")
+    (folder / "two.jpg").write_bytes(b"drawn anew")
+    assert review.open_points(review.write_critic(folder, film, "a.mp4", rows)) == ["what is to be seen in two.jpg"]
+    text = review.write_critic(folder, colors(tmp_path / "b.mp4", [("blue", 1.0)]), "b.mp4", rows)
+    assert [q[:11] for q in review.open_points(text)] == ["who watched", "what is to "] and "The cup is too small." in text
+
+
+def test_what_an_older_critic_says_is_kept_as_notes(tmp_path):
+    film = colors(tmp_path / "a.mp4", [("red", 1.0)])
+    (tmp_path / "critic.md").write_text("# Review\n\nChecked by `review`: frame count.\nStrips: review/strips/.\n\nwatched at real speed: yes\nHer sleeve flickers.\n")
+    text = review.write_critic(tmp_path, film, "a.mp4", [])
+    assert "Her sleeve flickers." in text.split("## Notes")[1] and review.open_points(text)

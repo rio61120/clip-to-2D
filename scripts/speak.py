@@ -1,5 +1,6 @@
 """Speaks the lines of a script and says when each letter falls. Runs in the voices' own Python (tools/voices, setup.py --films),
 started by `voice` (clip2d/film.py): speak.py request.json folder -> folder/<line>.wav and folder/spoken.json.
+speak.py --keep NAME VOICE FOLDER [PITCH BODY AGE]: the samples of a voice that is to stay the same in every film.
 
 Every line is spoken several times. A Vietnamese recogniser listens, and of the takes that are clear enough the one that sounds most
 like the line's `feel` is kept, not the clearest: that one is the flattest. Its letters, found by forced alignment, move the lips."""
@@ -34,17 +35,17 @@ UPSET = "Trời ơi, chết rồi! Chạy mau lên! Cái gì vậy hả? Mau lê
 
 
 class Feel(NamedTuple):
-    """The engine takes the feeling from the sample it is given, not from the words: so every feeling has a sample of its own."""
-    pitch: float = 1          # of the sample, times the voice's own
-    swing: float = 1          # how far the sample goes up and down
+    """The engine takes the feeling from the sample it is given, not from the words: so every feeling has a sample of its own, spoken by the
+    same voice and never bent. A sample with its pitch pushed up sounds cheap, and like somebody else."""
     tempo: float = 1
     loud: float = 0           # dB
     slack: float = 1.15       # how far the engine's own tempo may be from the wanted one before it is touched
     text: str = SAMPLE
+    level: bool = False       # the flattest take is the best one, not the liveliest
 
 
-FEELS = {"plain": Feel(slack=1.06), "bright": Feel(1.12, 1.25, 1.03, 1), "panic": Feel(1.3, 1.4, 1.15, 2.5, text=UPSET), "shout": Feel(1.4, 1.5, 1, 4, text=UPSET),
-         "dry": Feel(0.95, 0.75, 0.88, -1.5), "low": Feel(0.97, 1.1, 0.92, -3)}
+FEELS = {"plain": Feel(slack=1.06), "bright": Feel(1.03, 1), "panic": Feel(1.1, 2.5, text=UPSET), "shout": Feel(1, 4, text=UPSET),
+         "dry": Feel(0.92, -1.5, level=True), "low": Feel(0.94, -3)}
 
 
 class Listener:
@@ -166,10 +167,10 @@ def sample(engine, line: dict, out: Path) -> dict:
     """Whose voice the engine takes. A voice with another pitch, body or age than its preset is made up: a few seconds of the preset
     are bent once (`aged`), and the engine then speaks every line afresh in that voice. Bending the lines themselves sounds fake."""
     how = [line["pitch"], line["body"], line["age"]]
-    if how == [1, 1, 0]:
-        return {"voice": line["voice"]}
     if line["sample"]:
         return {"ref_audio": line["sample"]}
+    if how == [1, 1, 0]:
+        return {"voice": line["voice"]}
     name = "-".join(map(str, [line["voice"], *how])).encode()
     made = out / f"sample-{hashlib.sha256(name).hexdigest()[:10]}.wav"       # kept, so that somebody sounds the same all through the film
     if not made.is_file():
@@ -189,14 +190,17 @@ def moved(w: np.ndarray) -> tuple[float, float]:
 
 
 def felt(engine, line: dict, feel: str, out: Path) -> tuple[dict, float]:
-    """(whose voice in this feeling, how high it speaks)."""
+    """(whose voice in this feeling, how high it speaks). Kept beside the voice's sample as <id>-<feel>.flac, a feeling sounds the same in every film."""
     how, who = FEELS[feel], sample(engine, line, out)
+    if line["sample"]:
+        own = Path(line["sample"])
+        kept = own if feel == "plain" else own.with_name(f"{own.stem}-{feel}.flac")
+        if kept.is_file():
+            return {"ref_audio": str(kept)}, moved(soundfile.read(kept, dtype="float32")[0])[0]
     name = json.dumps([line["voice"], line["pitch"], line["body"], line["age"], line["sample"], how], ensure_ascii=False).encode()
     made = out / f"feel-{feel}-{hashlib.sha256(name).hexdigest()[:10]}.wav"
     if not made.is_file():
         w = spoken(engine, how.text, 0.8, **who)
-        if (how.pitch, how.swing) != (1, 1):
-            w = call(parselmouth.Sound(w.astype(float), RATE), "Change gender", HUM[0], 600, 1, moved(w)[0] * how.pitch, how.swing, 1).values[0].astype(np.float32)
         soundfile.write(made, w * 0.8 / np.abs(w).max(), RATE)
     return (who if feel == "plain" else {"ref_audio": str(made)}), moved(soundfile.read(made, dtype="float32")[0])[0]
 
@@ -204,7 +208,7 @@ def felt(engine, line: dict, feel: str, out: Path) -> tuple[dict, float]:
 def fits(take: np.ndarray, feel: Feel, high: float) -> float:
     """How much a take sounds like the feeling: near its pitch, and lively, or for a dry line level."""
     mid, swing = moved(take)
-    return (0.0 if not mid else -abs(12 * np.log2(mid / high)) / 6) + min(swing, 12) / 12 * (1 if feel.swing >= 1 else -1)
+    return (0.0 if not mid else -abs(12 * np.log2(mid / high)) / 6) + min(swing, 12) / 12 * (-1 if feel.level else 1)
 
 
 def pace(words: int, rate: float) -> float:
@@ -216,6 +220,21 @@ def finish(w: np.ndarray, feel: Feel) -> np.ndarray:
     w = through(w, "acompressor=threshold=-20dB:ratio=1.6:attack=8:release=120")
     w = w * LEVEL * 10 ** (feel.loud / 20) / np.sqrt(np.mean(w[np.abs(w) > 0.02 * np.abs(w).max()] ** 2))
     return np.tanh(w / 0.95) * 0.95
+
+
+def keep(name: str, line: dict, folder: Path) -> None:
+    """The voice of somebody who comes back, for good: folder/<name>.flac and one sample per feeling. What is there already stays."""
+    from vieneu import Vieneu
+
+    engine, plain = Vieneu(mode="v3turbo", precision="fp32"), folder / f"{name}.flac"
+    if not plain.is_file():
+        w = spoken(engine, SAMPLE, 0.7, **sample(engine, line, folder))
+        soundfile.write(plain, w * 0.8 / np.abs(w).max(), RATE)
+    for feel, how in FEELS.items():
+        made = folder / f"{name}-{feel}.flac"
+        if feel != "plain" and not made.is_file():
+            w = spoken(engine, how.text, 0.8, **({"voice": line["voice"]} if [line["pitch"], line["body"], line["age"]] == [1, 1, 0] else {"ref_audio": str(plain)}))
+            soundfile.write(made, w * 0.8 / np.abs(w).max(), RATE)
 
 
 def main(request: Path, out: Path) -> None:
@@ -237,7 +256,7 @@ def main(request: Path, out: Path) -> None:
                     break
                 w = close_up(spoken(engine, line["text"], TAKES[k % len(TAKES)], **who), PAUSE + 0.01)
                 off = len(w) / RATE * pace(len(words), line["rate"]) * feel.tempo / len(words)
-                tempo = float(np.clip(off / np.clip(off, 1 / feel.slack, feel.slack), 0.85, 1.55))
+                tempo = float(np.clip(off / np.clip(off, 1 / feel.slack, feel.slack), 0.85, 1.3))
                 w = close_up(through(w, f"atempo={tempo:.3f}") if abs(tempo - 1) > 0.01 else w, PAUSE)
                 w = w * 0.8 / max(1e-6, np.abs(w).max())
                 takes.append((listen(w, words)[0], fits(w, feel, high), w))
@@ -266,4 +285,8 @@ def through_file(path: str) -> np.ndarray:
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), Path(sys.argv[2]))
+    if sys.argv[1] == "--keep":      # --keep NAME VOICE FOLDER [PITCH BODY AGE]
+        how = [*map(float, sys.argv[5:8])] or [1, 1, 0]
+        keep(sys.argv[2], {"voice": sys.argv[3], "pitch": how[0], "body": how[1], "age": how[2], "sample": None}, Path(sys.argv[4]))
+    else:
+        main(Path(sys.argv[1]), Path(sys.argv[2]))

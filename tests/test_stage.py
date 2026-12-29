@@ -10,6 +10,8 @@ from clip2d.jsonio import atomic_write_json, read_json
 from clip2d.paths import SKILL
 from clip2d.result import Result
 from clip2d.workspace import approve
+from clip2d.ffmpeg import channels, run as ff
+from media import answer, frame_count
 from scripts_media import job, script
 from test_film import times
 
@@ -139,7 +141,7 @@ def test_from_stage_to_finish_and_back(tmp_path, monkeypatch):
     assert step(stage.render, d, ws).code == 0
     assert [m["msg"][:3] for m in step(review.run, d, ws).messages if "nobody has read" in m["msg"]] == ["S01", "S02"]      # drawn anew, to be read anew
     critic = d / "review/critic.md"
-    critic.write_text(critic.read_text().replace(review.UNWATCHED, "watched"))
+    answer(critic)
     r = step(finish.finish, d, ws)
     assert r.code == 0, r.messages
     kept = {p.relative_to(ws.outputs / d.name).as_posix() for p in (ws.outputs / d.name).rglob("*") if p.is_file()}
@@ -219,3 +221,35 @@ def test_the_catalogue_is_what_blender_has(blender, tmp_path):
     out = tmp_path / "catalogue.json"
     assert machine.works([*blender, "-P", str(stage.TOON3D / "catalogue.py"), "--", "names", str(out)], timeout=300)
     assert json.loads(out.read_text()) == stage.catalogue()
+
+
+def test_a_shot_can_be_seen_moving_before_anything_is_approved(tmp_path, monkeypatch):
+    ws, d = job(tmp_path, monkeypatch)
+    machine.blender(ws.tools).parent.mkdir(parents=True)
+    machine.blender(ws.tools).write_text("")
+    asked = []
+    monkeypatch.setattr(stage, "_blender", lambda ws, folder, mode: asked.append((folder.name, mode)) or drawn(ws, folder, mode))
+    info = read_json(d / "job.json")
+    atomic_write_json(d / "job.json", {k: v for k, v in info.items() if k != "approval"})
+    r = Result("stage")
+    stage.move(d, ws, r, "S02")
+    assert r.code == 20 and "inside a wall" in r.messages[0]["msg"], r.messages
+    n = read_json(d / "shots/S02/plan.json")["frames"]
+    said, dumb = d / "review/stage/S02-move.mp4", d / "review/stage/S02-move-silent.mp4"
+    assert frame_count(said) == frame_count(dumb) == n and channels(said) and not channels(dumb) and not list(said.parent.glob("*.tmp.mp4"))
+    assert abs(float(ff(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=duration", "-of", "csv=p=0", str(said)], "x").stdout) - n / 30) < 0.1
+    approve(d, None)
+    stage.render(d, ws, Result("render"))
+    assert asked == [("S02", "draw"), ("S01", "draw")]      # its pictures are those of the film
+    r = Result("stage")
+    stage.move(d, ws, r, "S09")
+    assert r.code == 30 and "S01, S02" in r.messages[0]["msg"]
+
+
+def test_every_blow_and_every_hand_over_gets_its_strip():
+    story = one(HERE, {"at": "b1.2", "hit": "right"}, things=[{"thing": "phone", "held": "man.right", "keys": [{"at": "b1.4", "held": "none", "over": 9, "spot": [2, 0]}, {"at": "end", "held": "man.left"}]}])
+    time = times(story)
+    zero, end = time.shots["S01"]
+    found = review._blows(story, time)["S01"]
+    assert [(kind, frame) for kind, frame, _ in found] == [("hit", zero + time.frame("S01", "b1.2") + 7), ("hand", zero + time.frame("S01", "b1.4") + 9), ("hand", end - 1)]
+    assert found[0][2] == "man strikes with the right hand: He hears it" and found[1][2].startswith("phone goes to none")

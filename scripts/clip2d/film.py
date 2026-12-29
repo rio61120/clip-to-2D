@@ -28,9 +28,9 @@ from clip2d.workspace import FILM, Workspace
 FPS = 30
 CANVAS = (720, 1280)
 LINES = "voice/lines.json"
-# whose voice is whose, all through the series; a film can say otherwise in `voices`. All but his parents' are made up (speak.py `sample`): assets/voices/<id>.flac
-VOICES = {"man": Voice(name="Hải Đăng", pitch=1.6, body=1.2), "beou": Voice(name="Adam bựa", pitch=1.4, body=1.18), "milem": Voice(name="Trúc Ly", pitch=1.15, body=1.15),
-          "meman": Voice(name="Mai Anh"),
+# whose voice is whose, all through the series; a film can say otherwise in `voices`. Béo Ú's, Mi Lém's and Bà Tám's are made up (speak.py `sample`). assets/voices/<id>.flac is each one's voice, <id>-<feel>.flac the same voice in a feeling
+VOICES = {"man": Voice(name="Mai Anh"), "beou": Voice(name="Adam bựa", pitch=1.4, body=1.18), "milem": Voice(name="Trúc Ly", pitch=1.15, body=1.15),
+          "meman": Voice(name="Đoan Trang"),
           "batam": Voice(name="Đoan Trang", pitch=0.8, body=0.94, age=0.8, rate=4.2), "boman": Voice(name="Phạm Tuyên")}
 CLEAR = 0.7          # share of a line's letters the recogniser has to get
 LEVEL = -15          # LUFS of the voices: right for phones
@@ -210,7 +210,7 @@ def cast_of(film: Film) -> Cast:
 
 
 def _sample(v: Voice, own: Path | None = None) -> str | None:
-    """The kept sample of a made-up voice of the series, or of somebody of a story (own); None: speak.py makes one."""
+    """The kept sample of a voice of the series, or of somebody of a story (own); None: speak.py makes one."""
     if own and own.is_file():
         return str(own)
     who = next((c for c, own in VOICES.items() if (own.name, own.pitch, own.body, own.age) == (v.name, v.pitch, v.body, v.age)), None)

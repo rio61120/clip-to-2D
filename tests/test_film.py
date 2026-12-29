@@ -138,9 +138,12 @@ def test_an_old_voice_has_no_hiss_in_it(tmp_path):
     assert float(got) < -40
 
 
-def test_every_made_up_voice_of_the_series_has_its_kept_sample():
-    made = {who for who, v in film.VOICES.items() if (v.pitch, v.body, v.age) != (1, 1, 0)}
-    assert {who for who, v in film.VOICES.items() if film._sample(v)} == made == {f.stem for f in (ROOT / "assets/voices").iterdir()}
+def test_everybody_has_one_kept_voice_and_it_in_every_feeling():
+    from typing import get_args
+    from clip2d.schemas import Feel
+    want = {who if feel == "plain" else f"{who}-{feel}" for who in film.VOICES for feel in get_args(Feel)}
+    assert {f.stem for f in (ROOT / "assets/voices").iterdir()} == want and all(film._sample(v).endswith(f"/{who}.flac") for who, v in film.VOICES.items())
+    assert len({(v.name, v.pitch, v.body, v.age) for v in film.VOICES.values()}) == len(film.VOICES)
     assert film._sample(film.VOICES["man"].model_copy(update={"rate": 4})) and film._sample(film.VOICES["man"].model_copy(update={"pitch": 1.3})) is None
 
 
@@ -150,6 +153,29 @@ def test_a_feeling_is_part_of_what_was_spoken_and_plain_lines_keep_their_takes(t
     line = lambda feel: film._key(f, NS(who="man", text="Chết rồi!", wav=None, feel=feel), tmp_path)
     assert line("plain") == film.digest(["Chết rồi!", film.VOICES["man"].model_dump()])
     assert len({line(k) for k in ("plain", "panic", "shout")}) == 3
+
+
+def test_a_kept_feeling_is_taken_as_it_is_and_no_sample_is_ever_bent_for_one(tmp_path):
+    python = venv_python(ROOT / "workspace/clip2d/tools/voices")
+    if not python.is_file():
+        pytest.skip("the voices are not installed")
+    code = """if True:
+        import sys; sys.path.insert(0, sys.argv[1])
+        from pathlib import Path
+        import numpy as np, soundfile, speak
+        d = Path(sys.argv[2]); t = np.arange(speak.RATE) / speak.RATE
+        for name, hz in (("x", 200), ("x-panic", 230)): soundfile.write(d / f"{name}.flac", 0.3 * np.sin(2 * np.pi * hz * t) + 0.1 * np.sin(4 * np.pi * hz * t), speak.RATE)
+        asked = []
+        class Engine:
+            def infer(self, text, **who): asked.append(who); return 0.3 * np.sin(2 * np.pi * 200 * t) + 0.1 * np.sin(4 * np.pi * 200 * t)
+        line = dict(voice="V", pitch=1, body=1, age=0, sample=str(d / "x.flac"))
+        for feel, name, hz in (("plain", "x", 200), ("panic", "x-panic", 230)):
+            who, high = speak.felt(Engine(), line, feel, d)
+            assert who == {"ref_audio": str(d / f"{name}.flac")} and abs(high - hz) < 3 and not asked
+        who, high = speak.felt(Engine(), line, "shout", d)
+        assert asked[0]["ref_audio"] == line["sample"] and abs(high - 200) < 3
+        assert speak.felt(Engine(), {**line, "sample": None}, "plain", d)[0] == {"voice": "V"}"""
+    subprocess.run([str(python), "-c", code, str(ROOT / "scripts"), str(tmp_path)], check=True)
 
 
 def test_the_speaker_knows_every_feeling_and_picks_the_livelier_take():

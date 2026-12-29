@@ -9,6 +9,7 @@ from clip2d.cast import require_approval
 from clip2d.jsonio import read_json
 from clip2d.result import Result
 from clip2d.workspace import approve
+from media import answer
 from test_review import setup
 
 
@@ -21,7 +22,7 @@ def done(tmp_path):
     approve(d, None)
     review.run(d, ws, Result("review"))
     critic = d / "review/critic.md"
-    critic.write_text(critic.read_text().replace(review.UNWATCHED, "watched at real speed: yes"))
+    answer(critic)
     return ws, d
 
 

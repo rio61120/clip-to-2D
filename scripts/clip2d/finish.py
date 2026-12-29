@@ -13,7 +13,7 @@ from pathlib import Path, PurePosixPath
 from clip2d.film import load_film, story_dir
 from clip2d.jsonio import atomic_write_json, file_sha, read_json
 from clip2d.result import Result
-from clip2d.review import UNWATCHED
+from clip2d.review import open_points
 from clip2d.schemas import Clip, ShotSheet, load
 from clip2d.sound import TRACK
 from clip2d.workspace import FILM, JOB_ID, Workspace
@@ -90,8 +90,9 @@ def finish(job_dir: Path, ws: Workspace, r: Result) -> None:
     if not (job_dir / "final.mp4").is_file() or data.get("final_sha") != file_sha(job_dir / "final.mp4"):
         r.error("final.mp4 is not the one that was reviewed: rerun review")
         return
-    if UNWATCHED in (job_dir / "review" / "critic.md").read_text(encoding="utf-8"):
-        r.error("watch review/compare.mp4 at real speed and record it in review/critic.md first")
+    critic = job_dir / "review" / "critic.md"
+    if left := open_points(critic.read_text(encoding="utf-8") if critic.is_file() else ""):
+        r.error(f"review/critic.md does not say yet: {'; '.join(left[:8])}")
         return
     dest = ws.outputs / job_dir.name
     if dest.exists():

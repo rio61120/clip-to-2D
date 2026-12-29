@@ -13,6 +13,12 @@ The owner's six drawings (`src/<id>.svg`, untouched), rebuilt so that they can m
 
 They exist twice, after the same drawings: as jointed drawings for films from a clip (below), and as 3D models for films from a script: `scripts/toon3d/cast.py` (each one's sizes, face, hair, clothes), `people.py` (how a body is built), `acts.py` (poses, hands, faces). Whatever changes in one has to change in the other. After an edit look at `sheet.py` beside `src/<id>.svg`, at `poses.py` and at every occasion of the wardrobe with `wear.py` ([how](../../references/world.md#adding-to-it)).
 
+## The pictures they are held against
+
+`refs/<id>.jpg` shows each of them six times, equally high: the owner's drawing, the jointed drawing from the front and three-quarter, the 3D model from the front, three-quarter and side. The owner has accepted these looks. Open the one of everybody in a film before judging its pictures, and hold head, hair, nose, ears and proportions against it. Where drawing and model differ, a film from a script follows the model as it is there: Mẹ Mận's bun sits on top of the head, not behind it, and Mận's hair is fuller at the back.
+
+After a change the owner asked for, make them again and look at old and new side by side: `node assets/toon/refs.cjs <workspace>/clip2d/tools/hf/node_modules <blender> [ids]`. Without such a wish a difference is a mistake in the edit, not a new reference.
+
 ## Files of the drawn cast
 
 | Path | What it is |
@@ -24,6 +30,7 @@ They exist twice, after the same drawings: as jointed drawings for films from a 
 | `rig/qa.cjs` | checks outline, joints, feet, colours |
 | `toon.js` | what the clip pipeline calls (`Toon.render`), 600×900 frame, face 280 wide centred at (300, 290), head tilts about (300, 403) |
 | `skeleton.json` | shoulders, resting hands, touchable parts per character; read by retarget |
+| `refs/`, `refs.cjs` | [the pictures they are held against](#the-pictures-they-are-held-against), and what makes them |
 | `sheet.cjs` | review picture of every face, view and arm pose the pipeline uses |
 
 ## After editing a character or the engine

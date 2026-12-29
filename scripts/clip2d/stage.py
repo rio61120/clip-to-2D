@@ -19,7 +19,7 @@ from clip2d import machine, sound, subtitles, weather
 from clip2d.acting import blinks
 from clip2d.cast import require_approval
 from clip2d.config import SIZES, load_config
-from clip2d.ffmpeg import count_frames
+from clip2d.ffmpeg import count_frames, run as ff
 from clip2d.film import CANVAS, FPS, LINES, Timeline, load_film, out_of_step, story_dir, story_of, timeline
 from clip2d.jsonio import atomic_write_json, digest, file_sha, read_json
 from clip2d.outfit import HOME, closet
@@ -436,6 +436,31 @@ def _film(folder: Path, got: dict, words: list, out: Path, size: tuple[int, int]
     said = proc.stderr.read().decode("utf-8", "replace")
     if proc.wait():
         raise RuntimeError(f"{out.name}: {said.strip()[-300:]}")
+
+
+def move(job_dir: Path, ws: Workspace, r: Result, only: str) -> None:
+    """One shot as it will be in the film, to be judged in motion before the rest is built: with words and sound, and without either. Its pictures are kept for `render`."""
+    if not (ready := _ready(job_dir, ws, r)):
+        return
+    film, time = ready
+    if only not in time.shots:
+        r.error(f"no shot {only}: {', '.join(time.shots)}")
+        return
+    size, (zero, end) = SIZES[load_config(ws.root).output.size][:2], time.shots[only]
+    folder, got = _draw(job_dir, ws, film, time, "draw", only)[only]
+    for level, text in findings(only, got):
+        r.add(level, text)
+    out = job_dir / "review" / "stage"
+    out.mkdir(parents=True, exist_ok=True)
+    said, dumb, part = out / f"{only}-move.mp4", out / f"{only}-move-silent.mp4", out / f"{only}-move.tmp.mp4"
+    _film(folder, got, [], dumb, size)
+    _film(folder, got, subtitles.of_shot(film, only, _faces(got), time), part, size)
+    mixed = sound.mix(job_dir, max(b for _, b in time.shots.values()), 1)
+    inputs, audio = (mixed[0], ["-filter_complex", f"{mixed[1]};[sound]atrim=start={zero / FPS:.6f}:end={end / FPS:.6f},asetpts=PTS-STARTPTS[part]", "-map", "0:v", "-map", "[part]", "-c:a", "aac", "-b:a", "192k"]) if mixed else ([], ["-an"])
+    ff(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(part), *inputs, *audio, "-c:v", "copy", "-movflags", "+faststart", str(said)], "sound of the shot")
+    part.unlink()
+    r.outputs.update(silent=str(dumb), spoken=str(said), seconds=round((end - zero) / FPS, 2))
+    r.info("let the owner watch it at real speed: first the silent one, then the spoken one; what they say belongs into film.json, then again until it is right")
 
 
 def render(job_dir: Path, ws: Workspace, r: Result, only: str | None = None) -> None:

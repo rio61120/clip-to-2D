@@ -14,12 +14,12 @@ def asked():
     return v
 def plain(s, colour="#dddddd"):
     t = s.world.node_tree; t.nodes["Background"].inputs[0].default_value = lin(colour); [t.links.remove(l) for l in list(t.links) if l.to_node.type == "BACKGROUND" and l.to_socket.name == "Color"]
-def sheet(out, id, wear=None, size=(700, 1000)):
+def sheet(out, id, wear=None, size=(820, 1000)):
     reset(); s = stage(size=size, samples=12); b = person(id, wear)
     plain(s)
     k = b.k; q = 1/math.sqrt(2); arms = [{"to": (i*(b.sh[0]+sum(b.al)*q), -.05, b.sh[1]-sum(b.al)*q), "pole": (0, 1, -.3)} for i in (-1, 1)]; hands = [{"curl": .05, "spread": .7, "back": (0, 1, 0)} for _ in (0, 1)]; files = []
     for name, a, up in (("front", 0, 1), ("front34", .65, 1), ("side", math.pi/2, 0), ("back34", math.pi-.65, 0), ("back", math.pi, 1)):
-        b.pose((0, 0, 0), a, arms=arms if up else None, hands=hands if up else None); look((0, -60, 5.4*k), (0, 0, 5.4*k), 11.2*k); f = f"{out}/{id}-{name}.png"; shot(f); files.append(f)
+        b.pose((0, 0, 0), a, arms=arms if up else None, hands=hands if up else None); look((0, -60, 5.9*k), (0, 0, 5.9*k), 13.2*k); f = f"{out}/{id}-{name}.png"; shot(f); files.append(f)
 if __name__ == "__main__":
     v = asked(); wear = None
     if "--wear" in v: i = v.index("--wear"); occ = v[i+1]; v = v[:i]; wear = {**{q: occ for q in v[1:] if q not in CAST}, **json.loads((Path(__file__).parents[2]/"assets/wardrobe.json").read_text()).get(occ, {}).get("who", {})}

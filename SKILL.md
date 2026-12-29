@@ -52,7 +52,7 @@ The machine measures (cuts, faces, hands, bodies, camera, colours); you judge (w
 | 6 | Draw and direct each shot | [direct](references/direct.md) and what it tells you to read | write `bg.svg` and `shot.json`, `$C2D direct JOB` | 0 or 10; 20 only for a shot without people |
 | 7 | Put the movement on the characters | [retarget](references/retarget.md) | `$C2D retarget JOB` | nothing left in its report that is not meant |
 | 8 | Render | [render](references/render.md) | `$C2D render JOB` | frames match |
-| 9 | Review, hand over | [review](references/review.md) | `$C2D review JOB`, watch, `$C2D finish JOB` | `critic.md` filled, exported to `.outputs/clip2d/JOB/` |
+| 9 | Review, hand over | [review](references/review.md) | `$C2D review JOB`, the owner watches it, `$C2D finish JOB` | `critic.md` filled, exported to `.outputs/clip2d/JOB/` |
 
 The clip's sound comes along by itself. Sound effects only when the owner asks: after step 7 ([sound](references/sound.md#sound-effects)). When you hand the film over, say the line about [rights](references/sound.md#the-clips-own-sound).
 
@@ -67,14 +67,15 @@ The owner approves the words and the pictures; the voices are the clock; you cho
 | 3 | Write it down for the machine | [film sheet](references/film.md) | `$C2D new film.json` | 0 |
 | 4 | Voices, and with them the time | [voices](references/film.md#voices) | `$C2D voice JOB` | no line that is hard to make out |
 | 5 | Put it on the stage | [stage](references/film.md#stage) | `$C2D stage JOB` | you saw every sheet at full size; nothing left in its report that is not meant |
-| 6 | Owner approves | [approval](references/film.md#approval) | show the sheets and the sound, then `$C2D approve JOB` | the owner said yes |
+| 6 | Owner approves | [the hardest shot in motion](references/film.md#in-motion), [approval](references/film.md#approval) | `$C2D stage JOB --shot Sxx --move`; show it with the sheets and the sound, then `$C2D approve JOB` | the owner watched it at real speed and said yes |
 | 7 | Render | [render](references/render.md) | `$C2D render JOB` | frames match |
-| 8 | Review, hand over | [review](references/review.md) | `$C2D review JOB`, watch, `$C2D finish JOB` | `critic.md` filled, exported to `.outputs/clip2d/JOB/` |
+| 8 | Review, hand over | [review](references/review.md) | `$C2D review JOB`, the owner watches it, `$C2D finish JOB` | `critic.md` filled, exported to `.outputs/clip2d/JOB/` |
 
 ## 5. Change a film
 
 - Still in the workspace: change its files and run again from the first step they belong to. A new `character`, different shots, and in a script other words, voices, places or people in a shot need a new approval; clothes, things, poses, cameras and overrides do not.
 - Finished: `$C2D restore JOB` opens it as a new job ([restore](references/review.md#restore)).
+- Made with its own scripts, outside these steps: change it there. It still needs a [shot in motion](references/film.md#in-motion) before the whole is built, and `$C2D watch FILM.mp4 --plan plan.json` before it is handed over ([how](references/review.md#a-film-made-any-other-way)).
 
 ## Where things are
 

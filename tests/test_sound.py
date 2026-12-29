@@ -8,7 +8,7 @@ from clip2d.jsonio import atomic_write_json, read_json
 from clip2d.result import Result
 from clip2d.schemas import ShotSheet
 from clip2d.workspace import Workspace, approval_state
-from media import colors, ff, frame_count
+from media import answer, colors, ff, frame_count
 from scripts_media import SHOTS, job as script_job, script
 from test_render import job
 from test_review import setup
@@ -122,7 +122,7 @@ def test_a_restored_job_still_has_the_clips_sound(tmp_path):
     render.assemble(d)
     review.run(d, ws, Result("review"))
     critic = d / "review/critic.md"
-    critic.write_text(critic.read_text().replace(review.UNWATCHED, "watched at real speed: yes"))
+    answer(critic)
     done, r = Result("finish"), Result("restore")
     finish.finish(d, ws, done)
     assert done.code == 0, done.messages

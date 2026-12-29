@@ -9,16 +9,16 @@ The skill keeps only who comes back in every film: the six characters, their cat
 | A voice nobody belongs to: a narrator, a loudspeaker | Somebody of the story too, in `story.json` alone: never put into a shot |
 | Somebody the owner wants to keep for good | Only when they say so: move the drawing into the skill ([adding to the world](world.md#adding-to-it)) and take them out of the story |
 
-A film names its story with `"story": "cong-ty-man"` beside `title`; then `who`, `on`, `wear` and `voices` take its people like the cast. When a story is over, ask before deleting its folder. A finished film takes a copy along, and `restore` puts it back.
+A film names its story with `"story": "tiem-banh"` beside `title`; then `who`, `on`, `wear` and `voices` take its people like the cast. When a story is over, ask before deleting its folder. A finished film takes a copy along, and `restore` puts it back.
 
 ## Its folder
 
 | File | What it is |
 |---|---|
-| `story.json` | `{"schema_version": 1, "title", "cast": {"nao": {"name", "what", "voice", "wear"}}}`. `what`: who they are and how they behave, for the next episode. `voice`: as in [`voices`](film.md#voices); left out, they never speak. `wear`: names of the costumes `cast.py` can draw |
+| `story.json` | `{"schema_version": 1, "title", "cast": {"thobanh": {"name", "what", "voice", "wear"}}}`. `what`: who they are and how they behave, for the next episode. `voice`: as in [`voices`](film.md#voices); left out, they never speak. `wear`: names of the costumes `cast.py` can draw |
 | `cast.py` | How they look: `person(who, wear=None)` gives a body |
 | `things.py`, `places.py` | What several of its episodes use, written like [a thing of one film](film.md#things); `places.py` ends with `PLACES = {"van-phong": office}`, functions as in `scripts/toon3d/places.py` |
-| `voices/<id>.flac` | The sample of a made-up voice the owner chose, so that it stays the same in every episode |
+| `voices/<id>.flac` | The voice the owner chose, `<id>-<feel>.flac` the same voice in a feeling ([how](film.md#voices)): so it stays the same in every episode |
 
 These are programs that `stage` runs: never take a folder from somebody else unread.
 

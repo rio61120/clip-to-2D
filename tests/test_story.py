@@ -9,6 +9,7 @@ from clip2d import film, finish, machine, review, stage, weather
 from clip2d.jsonio import atomic_write_json, read_json
 from clip2d.result import Result
 from clip2d.schemas import Story
+from media import answer
 from scripts_media import SHOTS, job, script
 from test_film import times
 from test_stage import blender, drawn, plan  # noqa: F401  blender is a fixture
@@ -83,7 +84,7 @@ def test_a_story_goes_along_with_a_film_and_comes_back(tmp_path, folder, monkeyp
     for run in (stage.render, review.run):
         run(d, ws, Result("x"))
     critic = d / "review/critic.md"
-    critic.write_text(critic.read_text().replace(review.UNWATCHED, "watched"))
+    answer(critic)
     r = Result("finish")
     finish.finish(d, ws, r)
     assert r.code == 0, r.messages

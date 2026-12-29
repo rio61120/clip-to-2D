@@ -71,7 +71,7 @@ Chưa rõ bạn muốn kiểu nào thì agent sẽ hỏi. Với một clip, agen
 4. Đưa video so sánh cạnh clip gốc để bạn xem.
 5. Xuất vào `.outputs/clip2d/<mã job>/`.
 
-Với một kịch bản, bạn duyệt hai lần: lời thoại, rồi bảng phân cảnh. Bảng phân cảnh là hình thật của phim kèm giọng thật, nên duyệt xong là agent dựng phim và xuất vào cùng chỗ đó.
+Với một kịch bản, bạn duyệt hai lần: lời thoại, rồi bảng phân cảnh. Bảng phân cảnh là hình thật của phim kèm giọng thật, và có một cảnh khó nhất đã chuyển động để bạn xem ở tốc độ thật; duyệt xong là agent dựng phim và xuất vào cùng chỗ đó. Dựng xong bạn xem lại lần cuối, agent ghi nhận xét của bạn rồi mới giao phim.
 
 Vài câu hay dùng:
 

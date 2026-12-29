@@ -36,14 +36,18 @@ People, places and things are 3D models that Blender draws with ink lines and fl
 
 | Character | Voice | `pitch` | `body` | `age` |
 |---|---|---|---|---|
-| Mận | Hải Đăng | 1.6 | 1.2 | 0 |
+| Mận | Mai Anh | 1 | 1 | 0 |
 | Béo Ú | Adam bựa | 1.4 | 1.18 | 0 |
 | Mi Lém | Trúc Ly | 1.15 | 1.15 | 0 |
-| Mẹ Mận | Mai Anh | 1 | 1 | 0 |
+| Mẹ Mận | Đoan Trang | 1 | 1 | 0 |
 | Bà Tám | Đoan Trang | 0.8 | 0.94 | 0.8 |
 | Bố Mận | Phạm Tuyên | 1 | 1 | 0 |
 
-These stay the same in every film (`VOICES` in `scripts/clip2d/film.py`): chosen by the owner's ear. All but Mẹ Mận's and Bố Mận's are made up, nobody's own: a few seconds of a preset were bent once into a child's or an old person's voice (`assets/voices/`), and the engine speaks every line afresh in it. Lines are never bent themselves: that sounds fake. Only when the owner asks: `"voices": {"man": {"name": "Xuân Vĩnh", "pitch": 1.2, "body": 1.08, "rate": 5}}`, all of it, as nothing is taken over from the table; the job makes and keeps a sample of it.
+**One voice each, for good** (`VOICES` in `scripts/clip2d/film.py`, chosen by the owner's ear). `assets/voices/` holds it: `<id>.flac` the voice, `<id>-<feel>.flac` the same voice in each feeling. The engine speaks every line afresh from these files, so somebody sounds the same in every film. Never give anybody a second voice, not when they play an old man, dream or shout: they act it, with another `feel` and `rate`. Never bend a line or a sample for a feeling: that sounds cheap, and like somebody else.
+
+The files are made once and stay. Only when the owner has chosen another voice: put it into `VOICES`, throw away the files of that id and make them again, `<workspace>/tools/voices/venv/bin/python scripts/speak.py --keep man "Mai Anh" assets/voices` (`HF_HOME=<workspace>/tools/voices/hf`; for a made-up voice `pitch body age` behind it). First let them hear two or three voices with the same lines, unbent; a woman's voice suits a boy better than a man's pushed up.
+
+Béo Ú's, Mi Lém's and Bà Tám's are made up: a few seconds of a preset, bent once into a child's or an old person's. For one film only, when the owner asks: `"voices": {"man": {"name": "Xuân Vĩnh", "pitch": 1.2, "body": 1.08, "rate": 5}}`, all of it, as nothing is taken over from the table; the job makes and keeps a sample of it.
 
 - `pitch`: how high the voice is. `body`: the size of the throat, above 1 a younger one. For a younger voice raise both; `pitch` alone sounds like a tape run too fast.
 - `age`, 0 to 1: how much the voice trembles. A lower `pitch` and a slower `rate` say "old" too; nothing noisy (breath, hoarseness) is ever added.
@@ -52,7 +56,7 @@ These stay the same in every film (`VOICES` in `scripts/clip2d/film.py`): chosen
 
 `$C2D voice JOB` speaks every new or changed line several times on this machine, keeps the take that fits its `feel` best among the clear ones, times the shots round it and writes `sound.flac`. It needs the voices installed ([setup](intake.md#setup)).
 
-- `feel` of a line, or it sounds read out: `plain`, `bright` (glad, asking, teasing), `panic`, `shout`, `dry` (tired, unimpressed), `low` (secret, dread, sly). It changes pitch, liveliness, tempo and loudness. Give most lines one, and never the same to a whole scene. A scream is written short: `"Áá!"`; longer ones come out as other words.
+- `feel` of a line, or it sounds read out: `plain`, `bright` (glad, asking, teasing), `panic`, `shout`, `dry` (tired, unimpressed), `low` (secret, dread, sly). It changes liveliness, tempo and loudness, never whose voice it is. Give most lines one, and never the same to a whole scene. A scream is written short: `"Áá!"`; longer ones come out as other words.
 - `?` hard to make out: it says what a listener understood. Simpler words help most, then another voice; when you cannot listen to `voice/<line>.wav` yourself, ask the owner to.
 - The owner's own recording: put it into the job and name it in the line, `"wav": "voice/my-bt1.wav"`. The text stays what is said in it; the lips follow it. Never clone or imitate a real person's voice.
 
@@ -100,6 +104,16 @@ The first pose is at frame 0 and has a `spot`. What a later one leaves out stays
 While they speak the lips come by themselves, and so do blinks.
 
 `shakes`: `{"start", "end", "do": {...}, "every": 4}`, to and fro between the pose and what `do` changes in it: scratching, waving, laughing, trembling.
+
+### A turn
+
+A feeling that changes needs three poses, some frames apart, not one with everything new: first `look` (and `face`), 6 to 10 frames later the hand, then the body or the step away. Hold the pose before it long enough to be read, and the last one longer.
+
+```json
+{"at": "mi2", "look": "milem"},
+{"at": "mi2+8", "face": "sad", "right": {"to": "belly"}},
+{"at": "mi2+16", "lean": 8, "look": [0, -0.7]}
+```
 
 ### Marks
 
@@ -182,6 +196,12 @@ They come by themselves: a phrase at a time, the word being said in yellow, low 
 
 What it cannot measure, you look for: a pose that does not read, a thing nobody recognises, two in a row that look the same.
 
+### In motion
+
+Pictures do not show whether a throw has weight, a hand meets the cup or a pause is long enough. Before the approval take the hardest shot of the film: `$C2D stage JOB --shot Sxx --move` draws it as it will be, with the real people, camera and things, and writes `review/stage/Sxx-move-silent.mp4` (no sound, no words) and `Sxx-move.mp4` (with both). It costs what the shot costs in the render, which then uses the same pictures.
+
+**The owner watches both at real speed**, the silent one first: what happens, who does it to whom, is it funny? Then the spoken one: does the act fall on the word? You see single frames only, so say so and ask. Correct `film.json`, draw it again, until they are content; what was learnt (longer holds, a nearer camera) goes into the other shots too. A second shot when the film has two kinds of difficulty.
+
 ## Approval
 
-The owner's yes covers the words, who speaks them, the voices, the places and who is in each shot. Show the stage sheets and let them hear `sound.flac`; run `$C2D approve JOB` when they have said yes. Changing any of these voids it; poses, camera, things, timing and clothes do not.
+The owner's yes covers the words, who speaks them, the voices, the places and who is in each shot. Show the stage sheets and the [shot in motion](#in-motion), and let them hear `sound.flac`; run `$C2D approve JOB` when they have said yes. Changing any of these voids it; poses, camera, things, timing and clothes do not.

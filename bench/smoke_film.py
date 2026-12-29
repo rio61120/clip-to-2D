@@ -30,6 +30,7 @@ def main() -> None:
     job, folder = new["job_id"], Path(new["outputs"]["job_dir"])
     step("voice", job, ok=(0, 10, 20))
     step("stage", job)
+    step("stage", job, "--shot", "S01", "--move")
     step("approve", job)
     step("render", job)
     step("review", job, ok=(0, 10, 20))      # nobody reads the pictures without their words here
